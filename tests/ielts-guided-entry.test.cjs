@@ -88,6 +88,18 @@ test('guided entry resumes a worked matching draft ahead of a newer untouched ta
  assert.equal(h.state().sessions.find(a=>a.id===opened.id).completedAt,0);
 });
 
+test('a suggested Writing step reuses an opened-only short task without inventing work or another attempt',async()=>{
+ const state=E.fresh(),opened=attempt(state,'writing');E.pause(state,NOW-50000);
+ const before=copy(opened),h=await screen({search:'?guided=1&skill=writing',initial:state}),resumed=h.active();
+ assert.equal(resumed.id,opened.id);assert.equal(h.state().sessions.length,1);
+ assert.equal(h.url().searchParams.get('session'),opened.id);assert.equal(h.url().hash,'#session');
+ for(const field of ['taskIds','startedAt','texts','answers','audioProgress','completedAt','results','wordCount'])assert.deepEqual(resumed[field],before[field]);
+ assert.equal(resumed.completedAt,0);assert.deepEqual(resumed.texts,{});assert.deepEqual(h.state().evaluations,[]);
+ assert.match(h.main.innerHTML,/Your own response/);assert.match(h.main.innerHTML,/draft saved as you type/);
+ const again=await screen({search:'?guided=1&skill=writing',initial:h.state()});
+ assert.equal(again.active().id,opened.id);assert.equal(again.state().sessions.length,1);assert.equal(again.active().completedAt,0);
+});
+
 test('saved selections and submitted result survive exact guided URL reload without another attempt',async()=>{
  const h=await screen({search:'?guided=1&skill=writing'}),a=h.active();
  h.input(a.taskIds[0],'This is a synthetic paragraph in the learner’s own words.');

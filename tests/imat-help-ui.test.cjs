@@ -13,12 +13,13 @@ test('Worked example is opt-in; opening it records support. Ordinary questions h
   other.click('select','0');
   assert.ok(other.main.innerHTML.includes('data-session="'+noteKey+'"'), 'same local note after answer redraw');
   const h=screen('xlinked');
-  assert.doesNotMatch(h.main.innerHTML,/Trace one chromosome/);
+  assert.doesNotMatch(h.main.innerHTML,/First choose the group/);
   h.click('family-example');
-  assert.match(h.main.innerHTML,/Trace one chromosome/);
+  assert.match(h.main.innerHTML,/First choose the group/);
+  assert.match(h.main.innerHTML,/Both boxes already represent sons/);
   assert.equal(E.active(h.read()).assisted,true);
   h.click('family-example');
-  assert.doesNotMatch(h.main.innerHTML,/Trace one chromosome/);
+  assert.doesNotMatch(h.main.innerHTML,/First choose the group/);
   const saved=E.restore(h.read(),B);
   assert.equal(E.active(saved).familyExampleSeen,true);
   assert.equal(E.active(saved).assisted,true);

@@ -92,6 +92,26 @@
    c.probeQuestions.push(base);c.supportQuestions.push(base+1);c.transferQuestions.push(base+2);
   }
  if(typeof bank.installChallenges==='function')bank.installChallenges(bank);
+ // Append only: historical indices, answer keys and unfinished routes stay valid.
+ // The full conditional-probability skill needs a numerical/group check; merely
+ // naming the parent who supplies X is useful prerequisite evidence, not repair.
+ const sons=bank.concepts.find(c=>c.id==='xlinked'),sonsSkill='xlinked-among-sons-probability';
+ if(sons&&!sons.questions.some(q=>q.id==='xlinked-among-sons-probe')){
+  const base=sons.questions.length;
+  const rows=[
+   ['probe','basic','In a fully penetrant X-linked recessive model, a mother is XᴿXʳ and a father is XʳY. Their child is already known to be a SON. What is the probability that he expresses the recessive trait, and why?',
+    ['1/4: multiply the chance of a son by the chance of maternal Xʳ','1: the father expresses the trait','1/2: only the two equally likely maternal X chromosomes remain to consider','0: sons receive no X chromosome','3/4: three of the four chromosome combinations express the trait'],2,
+    'First choose the group: this child is already known to be a son. His father supplies Y, so only the maternal X remains uncertain. The mother supplies Xᴿ or Xʳ with equal probability; one of those two son outcomes expresses the trait. The answer is 1/2. Multiplying by a further 1/2 would answer a different question about all children.'],
+   ['check','retry','A model follows 80 SONS of carrier mothers XᴿXʳ and fathers XᴿY, with a fully penetrant X-linked recessive trait. Which calculation gives the expected number of affected sons?',
+    ['80 × 1/2 × 1/2 = 20, because a child must also be a son','80 × 1/2 = 40, because all 80 are already sons','80 × 1 = 80, because every son receives an X','80 × 0 = 0, because the fathers are unaffected','80 × 3/4 = 60, because three chromosome combinations are affected'],1,
+    'Start with the denominator: the group contains 80 sons, not 80 children of unknown sex. For each son, one of his mother’s two equally likely X chromosomes carries the variant. Half of the sons are therefore expected to be affected: 80 × 1/2 = 40. This is an expected count, not a guarantee of exactly 40. The extra factor for being a son would count the sex condition twice.'],
+   ['later','application','In a fully penetrant X-linked recessive model, a mother is XʳXʳ and a father is XᴿY. A student says, “Half their sons express the trait, because half their children are sons.” Which correction is justified?',
+    ['Keep 1/2: the probability of being a son must always be included','Use 1/4: multiply two factors of 1/2','Use 0: the unaffected father protects every son','Use 1: every son receives maternal Xʳ; the denominator is sons','Use 3/4: there are four equally likely affected-son outcomes'],3,
+    'Decide whose outcomes you are counting before calculating. Among sons, the paternal chromosome is already Y. This mother supplies Xʳ to every son, so every son is XʳY and the affected proportion among sons is 1. The fraction of all children who are sons is irrelevant to that conditional proportion. A remembered answer of 1/2 cannot replace checking the mother’s genotype and the specified group.']
+  ];
+  sons.questions.push(...rows.map(([role,level,prompt,options,answer,explanation])=>({id:'xlinked-among-sons-'+role,level,prompt,options:options.map(en=>({en,why:explanation})),answer,explanation,task:'Identify the group being counted, then trace the possible maternal X chromosomes.',clue:'Is the child already known to be a son? Use that group as the denominator.',language:'en',skill:sonsSkill,practiceRelease:'2026-11-22',practiceRole:role})));
+  sons.matchedRoutes=[{skill:sonsSkill,sourceIndices:[0,2,3,8],probeIndex:base,supportIndex:base+1,laterIndex:base+2}];
+ }
  return bank;};
  if(root.IMAT_CONTENT)apply(root.IMAT_CONTENT);if(typeof module==='object'&&module.exports)module.exports=apply;
 })(typeof window!=='undefined'?window:globalThis);

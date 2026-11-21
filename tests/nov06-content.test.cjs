@@ -26,10 +26,10 @@ test('All 135 historical question meanings, option order and keys are preserved 
 
 test('Twelve original English questions append to the four existing topics and role pools once',()=>{
  assert.equal(B.concepts.length,30);
- assert.equal(B.concepts.reduce((n,c)=>n+c.questions.length,0),163);
- const ids=B.concepts.flatMap(c=>c.questions.map(q=>q.id));assert.equal(new Set(ids).size,163);
+ assert.equal(B.concepts.reduce((n,c)=>n+c.questions.length,0),166);
+ const ids=B.concepts.flatMap(c=>c.questions.map(q=>q.id));assert.equal(new Set(ids).size,166);
  for(const [id,base] of Object.entries(added)){
-  const c=concept(id);assert.equal(c.questions.length,base+3+(c.challengeRoutes?4:0));
+  const c=concept(id);assert.equal(c.questions.length,base+3+(c.challengeRoutes?4:0)+(c.matchedRoutes?3:0));
   for(const [i,role] of ['probe','support','transfer'].entries()){
    const q=c.questions[base+i];assert.equal(q.id,`${id}-nov06-${role}`);
    assert.equal(q.practiceRelease,'2026-11-06');assert.equal(q.language,'en');
@@ -84,15 +84,21 @@ test('Division and gas keys distinguish quantity, direction and proportional rat
 
 test('The adaptive engine reaches every new role and preserves wrong follow-up checks on restore',()=>{
  for(const [id,base] of Object.entries(added)){
-  const s=E.fresh(),seen=new Set();
-  for(let i=0;i<6;i++){
+  const seen=new Set(),c=concept(id);
+  // Exercise each answer branch through a full rotation. The exact-skill
+  // route may insert at most two matched probes between ordinary facets;
+  // its remediation must never make the older roles unreachable.
+  for(const right of [true,false]){
+   const s=E.fresh(),turns=c.probeQuestions.length*(c.matchedRoutes?3:1);
+   for(let i=0;i<turns;i++){
    const now=Date.UTC(2026,10,6)+i*2*E.DAY,a=E.start(s,B,now,id);
-   seen.add(a.questionIndex);a.selected=i<3?E.question(B,a).answer:(E.question(B,a).answer+1)%5;a.confidence=i<3?'sure':'unsure';
+   seen.add(a.questionIndex);a.selected=right?E.question(B,a).answer:(E.question(B,a).answer+1)%5;a.confidence=right?'sure':'unsure';
    assert.equal(E.submit(s,B,now+1),true);seen.add(a.retryIndex);
    E.beginRetry(s);a.retrySelected=(E.retryQuestion(B,a).answer+1)%5;assert.equal(E.retry(s,B,now+2),true);
    assert.equal(a.stage,'done');assert.equal(a.checkCorrect,false);E.stop(s);
+   }
+   assert.ok(E.restore(s,B).sessions.every(a=>a.checkCorrect===false));
   }
   for(const index of [base,base+1,base+2])assert.ok(seen.has(index),`${id} index ${index} remains reachable`);
-  assert.ok(E.restore(s,B).sessions.every(a=>a.checkCorrect===false));
  }
 });

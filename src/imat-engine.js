@@ -51,6 +51,50 @@
  // uses explicit item references; old inferred indices and topic totals cannot
  // establish a skill. Checks after teaching never count as independent success.
  const challengeRoute=(c,index)=>c.challengeRoutes?.find(r=>r.challengeIndices.includes(index))||null;
+ const matchedRoute=(c,index)=>c.matchedRoutes?.find(r=>[...r.sourceIndices,r.probeIndex,r.laterIndex].includes(index))||null;
+ // Replay the exact item, not the topic card. A successful prerequisite check
+ // cannot settle a probability miss, and immediate taught checks cannot settle
+ // it either. This only selects an invitation; it creates no mastery record.
+ function matchedChoice(s,c,now=Date.now()){
+   if(!c.matchedRoutes?.length||!Number.isFinite(now))return null;
+   const events=[],seen=new Set();
+   for(const a of s.sessions.filter(a=>a.concept===c.id)){
+     if(seen.has(a.id)||a.participant&&!['hendrik','learner'].includes(a.participant))continue;seen.add(a.id);
+     if(!Number.isFinite(a.startedAt)||a.startedAt<=0||a.startedAt>now)return null;
+     for(const at of [a.answeredAt,a.completedAt])if(at&&(!Number.isFinite(at)||at<a.startedAt||at>now))return null;
+     if(a.answeredAt){const index=Number.isInteger(a.questionIndex)?a.questionIndex:null;events.push({kind:'first',at:a.answeredAt,index,correct:index!==null&&c.questions[index]&&Number.isInteger(a.selected)?a.selected===c.questions[index].answer:null,a});}
+     if(a.completedAt){const index=Number.isInteger(a.retryIndex)?a.retryIndex:null;events.push({kind:'check',at:a.completedAt,index,correct:index!==null&&c.questions[index]&&a.retryAnswers?.length?a.retryAnswers.at(-1)===c.questions[index].answer:null,a});}
+   }
+   events.sort((a,b)=>a.at-b.at||(a.kind==='first'?0:1)-(b.kind==='first'?0:1)||String(a.a.id).localeCompare(String(b.a.id)));
+   for(const r of c.matchedRoutes){
+     const indices=[...r.sourceIndices,r.probeIndex,r.supportIndex,r.laterIndex];
+     let needed=false,exposure=0,probed=false;
+     for(const e of events){
+       if(indices.includes(e.index)){
+         if(e.correct===false)needed=true;
+         // Both the opening and answer must be a day after prior exposure.
+         // All same-concept exposure is conservatively considered here.
+         if(e.kind==='first'&&e.correct===true&&e.a.assisted===false&&e.a.confidence==='sure'&&e.a.delayedProbe===true&&exposure>0&&e.a.startedAt-exposure>=DAY&&e.at-exposure>=DAY)needed=false;
+         if(e.kind==='first'&&[r.probeIndex,r.laterIndex].includes(e.index))probed=true;
+       }
+       exposure=Math.max(exposure,e.at);
+     }
+     if(!needed)continue;
+     // A persistent gap must not monopolise every deliberate visit to this
+     // topic. After two route probes, allow the ordinary rotating question
+     // pool to offer another facet; the miss itself remains in the replay.
+     const recent=events.filter(e=>e.kind==='first').slice(-2);
+     if(recent.length===2&&recent.every(e=>[r.probeIndex,r.laterIndex].includes(e.index)))continue;
+     // One new matched problem can repair the old mismatched route now. Its
+     // second variant remains reserved for a later eligible visit. Explicit
+     // ordinary/familiar practice remains available while it is not due.
+     if(!probed)return {skill:r.skill,index:r.probeIndex,route:r};
+     const card=s.cards[c.id];
+     if(!card||!Number.isFinite(card.due)||card.due>now||!Number.isFinite(card.lastExposure)||now-Math.max(exposure,card.lastExposure)<DAY)continue;
+     return {skill:r.skill,index:leastRecent(s,c,[r.probeIndex,r.laterIndex]),route:r};
+   }
+   return null;
+ }
  function challengeChoice(s,c,now=Date.now()){
    const card=s.cards[c.id];
    if(!c.challengeRoutes?.length||!Number.isFinite(now)||!card||!Number.isFinite(card.due)||card.due>now||!Number.isFinite(card.lastExposure)||card.lastExposure<=0||now-card.lastExposure<DAY)return null;
@@ -102,11 +146,12 @@
    const last=[...s.sessions].filter(a=>a.completedAt).sort((a,b)=>b.completedAt-a.completedAt)[0];
    const available=c=>c.targeted?(!bank.concepts.find(x=>x.id===last?.concept)?.targeted&&!(s.cards[c.id]?.lastExposure>now-DAY)):!c.questionFirst||!(s.cards[c.id]?.lastExposure>now-DAY);
    const due=bank.concepts.filter(c=>s.cards[c.id]&&s.cards[c.id].due<=now&&available(c)).sort((a,b)=>s.cards[a.id].due-s.cards[b.id].due);
+   const matchedFocus=bank.concepts.find(c=>available(c)&&matchedChoice(s,c,now));
    const focus=due.find(c=>c.targeted&&(s.cards[c.id].failures>0||s.cards[c.id].highPending));
    const unseen=bank.concepts.find(c=>!s.cards[c.id]&&available(c));
    // A completed review must not let the due backlog consume every short block.
    if(last?.review&&unseen)return unseen;
-   return focus||due[0]||unseen||null;
+   return matchedFocus||focus||due[0]||unseen||null;
  }
  function start(s,bank,now=Date.now(),preferred=null,allowPractice=false){
    const old=active(s);if(old&&!old.closed){if(old.stage!=='done'||now-old.completedAt<12*HOUR)return old;old.closed=true;s.activeId=null;}
@@ -122,6 +167,13 @@
        session.questionIndex=leastRecent(s,concept,[3,4]);
      }
    }
+   const matched=matchedChoice(s,concept,now);
+   if(matched){session.questionIndex=matched.index;session.level='application';delete session.familyPedigree;}
+   const route=matchedRoute(concept,session.questionIndex);
+   // The appended support reference also freezes the new routing contract.
+   // An old unfinished first answer with its original retryIndex keeps the
+   // historical selection behaviour; feedback/retry stages are never changed.
+   if(route)session.retryIndex=route.supportIndex;
    s.sessions.push(session);s.activeId=session.id;return session;
  }
  function expose(s,now=Date.now()){const a=active(s);if(!a)return;if(!a.answeredAt)a.assisted=true;const c=s.cards[a.concept];if(c)c.lastExposure=now;}
@@ -130,7 +182,7 @@
    const concept=bank.concepts.find(c=>c.id===a.concept),q=question(bank,a),c=s.cards[a.concept]||card();
    const delayed=c.attempts>0&&a.startedAt-c.lastExposure>=DAY&&!a.assisted;
    const eligible=delayed&&a.startedAt>=c.due,previousDue=c.due;
-   a.delayedProbe=eligible;a.correct=a.selected===q.answer;a.answeredAt=now;if(a.targetedPractice){const r=challengeRoute(concept,a.questionIndex);a.retryIndex=r?(a.correct&&a.confidence==='sure'?r.applicationIndex:r.supportIndex):leastRecent(s,concept,a.correct&&a.confidence==='sure'?concept.transferQuestions:concept.supportQuestions,a.questionIndex);}a.stage='feedback';c.attempts++;
+   a.delayedProbe=eligible;a.correct=a.selected===q.answer;a.answeredAt=now;if(a.targetedPractice){const matched=matchedRoute(concept,a.questionIndex),r=challengeRoute(concept,a.questionIndex);a.retryIndex=matched&&(a.retryIndex===matched.supportIndex||[matched.probeIndex,matched.laterIndex].includes(a.questionIndex))?matched.supportIndex:r?(a.correct&&a.confidence==='sure'?r.applicationIndex:r.supportIndex):leastRecent(s,concept,a.correct&&a.confidence==='sure'?concept.transferQuestions:concept.supportQuestions,a.questionIndex);}a.stage='feedback';c.attempts++;
    if(a.correct){
      c.failures=0;c.successes=a.confidence==='sure'?c.successes+1:0;
      if(a.confidence==='sure'){if(eligible)c.recalls++;c.interval=eligible?Math.min(60*DAY,Math.max(DAY,c.interval*2)):Math.max(DAY,c.interval);}else{c.recalls=0;c.interval=4*HOUR;}
@@ -158,5 +210,5 @@
  function stop(s){const a=active(s);if(a)a.closed=true;s.activeId=null;}
  function more(s,bank,now=Date.now()){const a=active(s);if(!a||a.stage!=='done')return null;a.moreChosen=true;a.closed=true;s.activeId=null;return start(s,bank,now,null,true);}
  function progress(s,bank){return {starts:s.sessions.length,completions:s.sessions.filter(a=>a.completedAt).length,more:s.sessions.filter(a=>a.moreChosen).length,reading:s.sessions.filter(a=>a.error==='Lugesin valesti').length+s.sessions.reduce((n,a)=>n+a.retryErrors.filter(x=>x==='Lugesin valesti').length,0),remembered:Object.values(s.cards).filter(c=>c.rememberedAt).length,corrected:Object.values(s.cards).filter(c=>c.correctedAt&&!c.highPending).length,areas:bank.areas.map(area=>({...area,encountered:new Set(s.sessions.filter(a=>bank.concepts.find(c=>c.id===a.concept)?.area===area.id).map(a=>a.concept)).size,total:bank.concepts.filter(c=>c.area===area.id).length}))};}
- const api={KEY,DAY,HOUR,ERRORS,fresh,restore,active,start,expose,submit,classify,beginRetry,retry,retryAgain,classifyRetry,stop,more,progress,recommend,question,retryQuestion,challengeChoice};root.ImatEngine=api;if(typeof module==='object'&&module.exports)module.exports=api;
+ const api={KEY,DAY,HOUR,ERRORS,fresh,restore,active,start,expose,submit,classify,beginRetry,retry,retryAgain,classifyRetry,stop,more,progress,recommend,question,retryQuestion,challengeChoice,matchedChoice,matchedRoute};root.ImatEngine=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
