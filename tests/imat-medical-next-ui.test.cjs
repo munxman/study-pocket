@@ -40,7 +40,7 @@ function unresolvedDilution() {
 
 // Runs the actual UI and shared recommendation engines with synthetic storage
 // and DOM nodes. This is not a physical-device or browser rendering check.
-function screen({initial = completedBiology(), modules = {}, search = '', hash = '#learn', plan = null} = {}) {
+function screen({initial = completedBiology(), modules = {}, search = '', hash = '#learn', plan = null, encouragement} = {}) {
   const demo = new URLSearchParams(search).has('demo'), key = E.KEY + (demo ? '-demo' : '');
   const data = new Map(Object.entries({...modules, [key]: initial}).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
   const local = new Map(plan ? [[G.KEY, JSON.stringify(plan)]] : []), writes = [], events = {};
@@ -59,7 +59,7 @@ function screen({initial = completedBiology(), modules = {}, search = '', hash =
     expose: (s, now = NOW) => E.expose(s, now)
   };
   const context = {
-    IMAT_CONTENT: B, ImatEngine: engine, Date: Clock, Intl, URL, URLSearchParams,
+    IMAT_CONTENT: B, ImatEngine: engine, StudyEncouragement: encouragement, Date: Clock, Intl, URL, URLSearchParams,
     location, history: {replaceState(_state, _title, path) {url = new URL(path, url);}},
     localStorage: localStore, StudySync: {storage: store, subscribe() {}},
     document: {activeElement: null, getElementById: () => main,
@@ -176,4 +176,16 @@ test('matched probability help explains the sons denominator only when opened an
     h.click(action);
     assert.equal(E.active(h.read()).assisted, true, 'hiding support cannot restore independence');
   }
+});
+
+test('new saved biology check signals encouragement once without changing continuation or replaying on reload', () => {
+ const initial=E.fresh(),a=E.start(initial,B,NOW-1000,'division'),calls=[];
+ a.selected=E.question(B,a).answer;a.confidence='sure';E.submit(initial,B,NOW-900);E.beginRetry(initial);
+ a.retrySelected=E.retryQuestion(B,a).answer;
+ const encouragement={completed:key=>calls.push(key),render:()=>'<p>Synthetic encouragement</p>'};
+ const h=screen({initial,encouragement});assert.deepEqual(calls,[]);
+ h.click('retry-submit');assert.deepEqual(calls,['biology:'+a.id]);
+ assert.ok(E.active(h.read()).completedAt);assert.match(h.main.innerHTML,/Synthetic encouragement/);
+ const saved=h.read();screen({initial:saved,encouragement});assert.deepEqual(calls,['biology:'+a.id]);
+ h.click('more');assert.equal(h.read().sessions.length,2);assert.deepEqual(calls,['biology:'+a.id]);
 });

@@ -1,0 +1,14 @@
+.study-encouragement { margin-block: 1rem; color: #173c40; }
+.study-encouragement-feedback { border-inline-start: 4px solid #167c72; padding: .75rem 1rem; background: #edf6ee; border-radius: 0 .5rem .5rem 0; }
+.study-hug { box-sizing: border-box; max-width: 100%; padding: 1.25rem; margin-block: 1rem; border: 1px solid #dbbcb6; border-radius: 1rem; background: #fff3ef; text-align: center; }
+.study-hug[hidden] { display: none; }
+.study-hug-emoji { font-size: clamp(2.75rem, 12vw, 4.75rem); line-height: 1.35; overflow-wrap: anywhere; }
+.study-hug-message { margin-block: .75rem; font-size: 1.15rem; font-weight: 650; }
+.study-hug-note, .study-encouragement-settings p { font-size: .9rem; line-height: 1.5; }
+.study-encouragement-settings { margin-block: .75rem; font-size: .9rem; }
+.study-encouragement-settings summary { width: fit-content; min-height: 44px; display: list-item; padding: .65rem .2rem; cursor: pointer; }
+.study-encouragement-settings p { max-width: 50ch; }
+.study-hug button, .study-encouragement-settings button { box-sizing: border-box; min-height: 44px; max-width: 100%; padding: .6rem .85rem; border: 1px solid #567b79; border-radius: .5rem; background: #fff; color: #173c40; font: inherit; line-height: 1.4; cursor: pointer; white-space: normal; }
+.study-hug button:focus-visible, .study-encouragement-settings button:focus-visible, .study-encouragement-settings summary:focus-visible { outline: 3px solid #126b62; outline-offset: 3px; }
+.study-encouragement-setting-status:empty { display: none; }
+/* No movement, sound, overlay, timer or automatic focus, including reduced-motion use. */

@@ -5,7 +5,7 @@ const SCRIPT=fs.readFileSync(require.resolve('../src/ielts.js'),'utf8');
 
 // Executes the actual IELTS UI handlers and engine with simulated DOM nodes.
 // It does not claim physical-device rendering, speech, microphone or browser QA.
-async function screen({search='',hash='',initial=null,medicalNext}={}){
+async function screen({search='',hash='',initial=null,medicalNext,encouragement}={}){
  const rows=new Map(initial===null?[]:[[E.KEY,typeof initial==='string'?initial:JSON.stringify(initial)]]),writes=[],events={},subscribers={},nodes=new Map();
  let url=new URL('https://example.test/study-pocket/ielts.html'+search+hash);
  const node=id=>({id,innerHTML:'',textContent:'',events:{},focus(){},scrollIntoView(){},insertAdjacentHTML(){},querySelector(){return null;},querySelectorAll(){return [];},addEventListener(type,fn){this.events[type]=fn;}});
@@ -14,7 +14,7 @@ async function screen({search='',hash='',initial=null,medicalNext}={}){
  const location={get search(){return url.search;},get hash(){return url.hash;},set hash(value){url.hash=value;events.hashchange?.();}};
  class Clock extends Date{static now(){return NOW;}}
  const engine={...E,start:(s,args)=>E.start(s,args,NOW),resume:(s,id)=>E.resume(s,id,NOW),pause:s=>E.pause(s,NOW),submit:(s,q,now,timed)=>E.submit(s,q,now??NOW,timed),edit:(s,k,v)=>E.edit(s,k,v,NOW)};
- const context={IELTSEngine:engine,IELTS_CONTENT:C,IELTS_LISTENING:L,MedicalNext:medicalNext,
+ const context={IELTSEngine:engine,IELTS_CONTENT:C,IELTS_LISTENING:L,MedicalNext:medicalNext,StudyEncouragement:encouragement,
   StudySync:{storage:store,subscribe(key,fn){subscribers[key]=fn;}},
   IELTSAudioStorage:{createRecordingStore(){return {purgeExpired:async()=>{},record:async()=>null,keys:async()=>[]};}},
   document:{hidden:false,activeElement:null,getElementById(id){if(!nodes.has(id))nodes.set(id,node(id));return nodes.get(id);},querySelectorAll(){return [];},querySelector(){return null;},addEventListener(){},dispatchEvent(){return true;}},
@@ -267,4 +267,22 @@ test('guided IELTS result links directly to the shared next recommendation using
  assert.match(h.main.innerHTML,/href="\.\/quant.html\?subject=chemistry&amp;concept=concentration_dilution">Continue · chemistry/);
  assert.match(h.main.innerHTML,/Another short Writing task/);
  assert.equal(h.state().sessions.length,1,'recommending chemistry does not create another subject attempt');
+});
+
+// The optional presentation hook must not fire for opening, typing or sync.
+test('encouragement follows a saved IELTS submission and leaves further study available',async()=>{
+ const calls=[], renders=[],encouragement={completed:key=>calls.push(key),render:args=>{renders.push(args.session.id);return '<p>Synthetic encouragement</p>';}};
+ const h=await screen({search:'?guided=1&skill=writing',encouragement}),a=h.active();
+ assert.deepEqual(calls,[]);assert.deepEqual(renders,[]);
+ h.input(a.taskIds[0],'My own synthetic paragraph for practice.');assert.deepEqual(calls,[]);
+ await h.click('submit');
+ assert.deepEqual(calls,['ielts:'+a.id]);assert.ok(h.active().completedAt);
+ assert.match(h.main.innerHTML,/Synthetic encouragement/);assert.match(h.main.innerHTML,/Another short Writing task/);
+ assert.match(h.main.innerHTML,/Choose another IELTS skill/);
+ h.sync(h.state());assert.deepEqual(calls,['ielts:'+a.id]);
+ const before=h.state(),reload=await screen({initial:before,hash:'#result',encouragement});
+ assert.deepEqual(calls,['ielts:'+a.id]);assert.deepEqual(reload.state(),before);
+ await h.click('start',{kind:'writing',taskkind:'task2'});
+ assert.equal(h.active().completedAt,0);assert.equal(h.state().sessions.length,2);
+ assert.deepEqual(calls,['ielts:'+a.id]);
 });

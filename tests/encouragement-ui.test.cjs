@@ -1,0 +1,253 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const create = require('../src/encouragement.js');
+const KEY = 'opitasku-encouragement-local-v1';
+const HUG = 'Isalt suur kalli ja musi. Olen sinu poolt.';
+const at = day => Date.parse(day + 'T12:00:00Z');
+
+function fixture(overrides = {}) {
+  let time = overrides.time ?? at('2026-11-27'), roll = overrides.roll ?? 0.2, calls = 0;
+  const values = new Map(), writes = [];
+  const storage = overrides.storage || {
+    getItem(key) { return values.get(key) ?? null; },
+    setItem(key, value) { writes.push(key); values.set(key, value); }
+  };
+  const options = {storage, now: () => time, random: () => { calls++; return roll; },
+    model: {message: () => 'Selles ülesandes valisid sobiva seose.'}, ...overrides};
+  const api = create(options);
+  return {api, values, storage, writes, options, calls: () => calls,
+    time(value) {time = typeof value === 'number' ? value : at(value);},
+    roll(value) {roll = value;}, saved: () => JSON.parse(values.get(KEY)),
+    args(key, extra = {}) { return {key, module: 'chemistry', session: {id: key, stage: 'done', completedAt: time, correct: false, checkCorrect: false}, ...extra}; },
+    complete(key, extra = {}) { api.completed(key); return api.render(this.args(key, extra)); }
+  };
+}
+
+test('a newly submitted wrong completed answer can receive affection, independent of factual praise', () => {
+  const f = fixture({model: {message: () => ''}});
+  const html = f.complete('chem-wrong');
+  assert.ok(html.includes(HUG));
+  assert.ok(html.includes('Isa palus sul seda aeg-ajalt näha.'));
+  assert.ok(html.includes('🤗😘❤️'));
+  assert.ok(!html.includes('study-encouragement-feedback'));
+  assert.equal(f.calls(), 1);
+  assert.deepEqual(f.writes, [KEY]);
+  assert.equal(f.saved().shownDay, '2026-11-27');
+});
+
+test('old results, sync renders and duplicate completion signals never replay a hug', () => {
+  const f = fixture();
+  assert.ok(!f.api.render(f.args('old')).includes(HUG));
+  assert.equal(f.calls(), 0);
+  assert.ok(f.complete('new').includes(HUG));
+  assert.ok(!f.api.render(f.args('new')).includes(HUG));
+  assert.ok(!f.complete('new').includes(HUG));
+  const reloaded = create(f.options);
+  assert.ok(!reloaded.render(f.args('new')).includes(HUG));
+  reloaded.completed('another-real-result');
+  assert.ok(!reloaded.render(f.args('another-real-result')).includes(HUG));
+  assert.equal(f.calls(), 1);
+});
+
+test('one skip decision per Tallinn day cannot be rerolled by answering more questions', () => {
+  const f = fixture({roll: 0.8});
+  assert.ok(!f.complete('first').includes(HUG));
+  f.roll(0.1);
+  for (let n = 0; n < 20; n++) assert.ok(!f.complete('more-' + n).includes(HUG));
+  assert.equal(f.calls(), 1);
+  assert.equal(f.saved().decidedDay, '2026-11-27');
+  assert.equal(f.saved().shownDay, null);
+  f.time('2026-11-28');
+  assert.ok(f.complete('tomorrow').includes(HUG));
+  assert.equal(f.calls(), 2);
+});
+
+test('Tallinn date, rather than UTC date, controls the next daily opportunity', () => {
+  const f = fixture({time: Date.parse('2026-11-27T21:59:00Z')});
+  assert.ok(f.complete('before-midnight').includes(HUG));
+  f.time(Date.parse('2026-11-27T22:01:00Z'));
+  assert.ok(f.complete('after-midnight').includes(HUG));
+  assert.equal(f.saved().shownDay, '2026-11-28');
+  assert.equal(f.saved().consecutive, 2);
+});
+
+test('three consecutive calendar-day greetings are followed by two quiet days', () => {
+  const f = fixture();
+  for (const day of ['2026-11-27', '2026-11-28', '2026-11-29']) {
+    f.time(day); assert.ok(f.complete(day).includes(HUG));
+  }
+  assert.equal(f.saved().pauseUntil, '2026-12-01');
+  for (const day of ['2026-11-30', '2026-12-01']) {
+    f.time(day); assert.ok(!f.complete(day).includes(HUG));
+  }
+  assert.equal(f.calls(), 3);
+  f.time('2026-12-02');
+  assert.ok(f.complete('after-pause').includes(HUG));
+  assert.equal(f.saved().consecutive, 1);
+  assert.equal(f.calls(), 4);
+});
+
+test('absence produces neither catch-up messages nor multiple random decisions', () => {
+  const f = fixture();
+  f.complete('start');
+  f.time('2026-12-08');
+  const html = f.complete('return');
+  assert.equal(html.split(HUG).length - 1, 1);
+  assert.equal(f.calls(), 2);
+  assert.equal(f.saved().consecutive, 1);
+});
+
+test('question, partial timed session, wrong-key and expired markers cannot queue greetings', () => {
+  const f = fixture();
+  f.api.completed('active');
+  assert.equal(f.api.render(f.args('active', {session: {id: 'active', stage: 'question', completedAt: 0, timed: true}})), '');
+  assert.ok(!f.api.render(f.args('active')).includes(HUG));
+  f.api.completed('not-this-result');
+  assert.ok(!f.api.render(f.args('other')).includes(HUG));
+  assert.ok(!f.api.render(f.args('not-this-result')).includes(HUG));
+  f.api.completed('expired');
+  f.time(at('2026-11-27') + 10001);
+  assert.ok(!f.api.render(f.args('expired')).includes(HUG));
+  assert.equal(f.calls(), 0);
+  f.api.completed('trial');
+  assert.equal(f.api.render(f.args('trial', {module: 'trial'})), '');
+  assert.equal(f.calls(), 0);
+  assert.ok(f.complete('real-completion').includes(HUG));
+});
+
+test('a marker is not carried over midnight, and a clock rollback never yields another hug', () => {
+  const f = fixture({time: Date.parse('2026-11-27T21:59:59Z')});
+  f.api.completed('midnight');
+  f.time(Date.parse('2026-11-27T22:00:01Z'));
+  assert.ok(!f.api.render(f.args('midnight')).includes(HUG));
+  assert.equal(f.calls(), 0);
+  assert.ok(f.complete('new-day').includes(HUG));
+  f.time('2026-11-26');
+  assert.ok(!f.complete('clock-rollback').includes(HUG));
+  assert.equal(f.calls(), 1);
+});
+
+test('guest, unidentified participant and trial records cannot receive personal encouragement', () => {
+  const f = fixture();
+  for (const extra of [{participant: 'guest'}, {participant: 'unknown'}, {id: 'trial-confirmed'}, {paperId: 'official-paper'}]) {
+    const key = JSON.stringify(extra);
+    const session = {...f.args(key).session, ...extra};
+    assert.equal(f.complete(key, {session}), '');
+  }
+  assert.equal(f.calls(), 0);
+  assert.equal(f.writes.length, 0);
+});
+
+test('storage read/write errors fail closed for hugs without hiding useful feedback', () => {
+  for (const storage of [
+    () => { throw Error('getter denied'); },
+    {getItem() {throw Error('read denied');}, setItem() {throw Error('write denied');}},
+    {getItem() {return null;}, setItem() {throw Error('quota');}}
+  ]) {
+    const f = fixture({storage});
+    const html = f.complete('saved-learning-result');
+    assert.ok(!html.includes(HUG));
+    assert.ok(html.includes('Selles ülesandes valisid sobiva seose.'));
+    assert.ok(html.includes('Julgustus'));
+    assert.ok(html.includes('Õppimist saad jätkata.'));
+  }
+});
+
+test('malformed local preferences are preserved, not replaced with a fresh random schedule', () => {
+  const f = fixture();
+  f.values.set(KEY, '{broken');
+  assert.ok(!f.complete('answer').includes(HUG));
+  assert.equal(f.values.get(KEY), '{broken');
+  assert.equal(f.writes.length, 0);
+});
+
+test('model text is escaped and a missing or failed model cannot block completion UI', () => {
+  const f = fixture({model: {message: () => '<img src=x onerror="bad()"> & "ok"'}});
+  const html = f.complete('escaped');
+  assert.ok(html.includes('&lt;img src=x onerror=&quot;bad()&quot;&gt; &amp; &quot;ok&quot;'));
+  assert.ok(!html.includes('<img'));
+  for (const model of [undefined, {message() {throw Error('optional model failed');}}]) {
+    const other = fixture({model});
+    assert.ok(other.complete('safe').includes(HUG));
+  }
+});
+
+function documentFixture() {
+  const listeners = {}, card = {hidden: false}, label = {textContent: ''}, status = {textContent: ''}, mount = {innerHTML: ''};
+  const button = {
+    action: 'toggle', attributes: {}, setAttribute(k, v) {this.attributes[k] = v;},
+    getAttribute(k) {return k === 'data-encouragement-action' ? this.action : this.attributes[k];},
+    closest(selector) { return selector === '[data-encouragement-hug]' ? card : this; },
+    focus() {throw Error('must not move focus');}
+  };
+  const document = {
+    readyState: 'complete',
+    addEventListener(type, fn) {(listeners[type] ||= []).push(fn);},
+    querySelectorAll(selector) {return ({
+      '[data-encouragement-action="toggle"]': [button], '[data-encouragement-setting-label]': [label],
+      '[data-encouragement-setting-status]': [status], '[data-encouragement-hug]': [card],
+      '[data-encouragement-preferences]': [mount]
+    })[selector] || [];}
+  };
+  return {document, button, card, label, status, mount, listeners,
+    click(action) {button.action = action; for (const fn of listeners.click || []) fn({target: button});}
+  };
+}
+
+test('delegated dismissal and settings work without focus, navigation, study state or replay', () => {
+  const dom = documentFixture(), f = fixture({document: dom.document});
+  f.api.install(); f.api.install();
+  assert.equal(dom.listeners.click.length, 1);
+  assert.ok(dom.mount.innerHTML.includes('Julgustus'));
+  assert.ok(f.complete('first').includes(HUG));
+  dom.click('dismiss');
+  assert.equal(dom.card.hidden, true);
+  assert.ok(!f.api.render(f.args('first')).includes(HUG));
+  dom.click('toggle');
+  assert.equal(f.saved().enabled, false);
+  assert.equal(dom.button.attributes['aria-checked'], 'false');
+  assert.equal(dom.label.textContent, 'väljas');
+  f.time('2026-11-28');
+  assert.ok(!f.complete('disabled-day').includes(HUG));
+  dom.click('toggle');
+  assert.equal(f.saved().enabled, true);
+  assert.ok(!f.complete('reenabled-same-day').includes(HUG));
+  f.time('2026-11-29');
+  assert.ok(f.complete('later-day').includes(HUG));
+  assert.deepEqual([...new Set(f.writes)], [KEY]);
+  const restored = create(f.options);
+  assert.ok(restored.preferences().includes('aria-checked="true"'));
+});
+
+test('disable still hides a card in memory when saving its preference fails', () => {
+  const dom = documentFixture(), f = fixture({document: dom.document});
+  f.api.install();
+  assert.ok(f.complete('first').includes(HUG));
+  f.storage.setItem = () => {throw Error('quota');};
+  dom.click('toggle');
+  assert.equal(dom.card.hidden, true);
+  assert.equal(dom.label.textContent, 'väljas');
+  assert.match(dom.status.textContent, /ei saanud salvestada/);
+  f.time('2026-11-28');
+  assert.ok(!f.complete('later').includes(HUG));
+});
+
+test('HTML loads optional UI before entry scripts and progress offers settings on quiet days', () => {
+  for (const page of ['imat', 'quant', 'ielts', 'videos', 'progress']) {
+    const html = fs.readFileSync(path.join(__dirname, '../src', page + '.html'), 'utf8');
+    assert.ok(html.includes('href="./encouragement.css"'));
+    assert.ok(html.indexOf('src="./encouragement-model.js"') < html.indexOf('src="./encouragement.js"'));
+    assert.ok(html.indexOf('src="./encouragement.js"') < html.indexOf('src="./backup-storage.js"'));
+    if (page === 'progress') assert.ok(html.includes('data-encouragement-preferences'));
+  }
+  const f = fixture({roll: 0.9});
+  assert.ok(f.complete('quiet').includes('<summary>Julgustus</summary>'));
+  assert.ok(!f.api.preferences().includes(HUG));
+  const source = fs.readFileSync(path.join(__dirname, '../src/encouragement.js'), 'utf8');
+  assert.ok(!/StudySync|fetch\(|\.focus\(|location\.|setTimeout|requestAnimationFrame|Audio\(/.test(source));
+  const html = f.api.render(f.args('old'));
+  assert.ok(!/role="dialog"|aria-modal|autofocus|<form/.test(html));
+});
