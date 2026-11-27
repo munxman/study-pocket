@@ -251,3 +251,73 @@ test('HTML loads optional UI before entry scripts and progress offers settings o
   const html = f.api.render(f.args('old'));
   assert.ok(!/role="dialog"|aria-modal|autofocus|<form/.test(html));
 });
+
+const photos={enabled:()=>true,url:slot=>['wrong','surprise','italy1','italy2'].includes(slot)?'blob:private-'+slot:''};
+test('private photographs are rare substitutes, never extra greetings or extra attempts',()=>{
+ const f=fixture({roll:0.025,familyPhotos:photos});
+ const html=f.complete('wrong');assert.match(html,/src="blob:private-wrong"/);
+ assert.doesNotMatch(html,/🤗😘❤️/);assert.match(html,/Väike nali isalt/);
+ assert.equal(f.calls(),1);assert.equal(f.saved().photoDay,'2026-11-27');
+ assert.doesNotMatch(f.complete('more'),/data-family-photo-reaction/);assert.equal(f.calls(),1);
+ f.time('2026-11-28');assert.doesNotMatch(f.complete('too-soon'),/data-family-photo-reaction/);
+ f.time('2026-12-04');assert.match(f.complete('after-cooldown'),/data-family-photo-reaction/);
+});
+test('the surprise picture can accompany correct or wrong scored results; first picture only wrong',()=>{
+ const correct=fixture({roll:0.025,familyPhotos:photos});
+ assert.match(correct.complete('right',{session:{id:'right',stage:'done',completedAt:at('2026-11-27'),checkCorrect:true}}),/blob:private-surprise/);
+ const wrong=fixture({roll:0.075,familyPhotos:photos});
+ assert.match(wrong.complete('wrong'),/blob:private-surprise/);
+ const lessRare=fixture({roll:0.2,familyPhotos:photos});assert.match(lessRare.complete('normal-hug'),/🤗😘❤️/);
+ assert.doesNotMatch(lessRare.complete('extra'),/data-family-photo-reaction/);
+});
+test('disabled, unavailable, rejected or network photo sources fall back to normal affection',()=>{
+ for(const familyPhotos of [undefined,{enabled:()=>false,url:()=> 'blob:private'}, {enabled:()=>true,url:()=>''},{enabled:()=>true,url:()=> 'https://example.test/private.jpg'},{enabled(){throw Error('unavailable');}}]){
+  const f=fixture({roll:0.025,familyPhotos});const html=f.complete('result');
+  assert.doesNotMatch(html,/data-family-photo-reaction/);assert.match(html,/🤗😘❤️/);assert.equal(f.saved().photoDay,undefined);
+ }
+});
+test('ungraded IELTS and blanks are not interpreted as wrong photo triggers',()=>{
+ for(const session of [
+  {kind:'writing',status:'submitted',wordCount:100},
+  {kind:'speaking',status:'submitted',wordCount:100},
+  {kind:'reading',results:[{correct:false,blank:true}]},
+  {kind:'listening',results:[{correct:true,blank:false},{correct:false,blank:true}]},
+  {kind:'reading',results:[{correct:false}]}
+ ]){const f=fixture({roll:0.025,familyPhotos:photos});
+  const html=f.complete('ielts',{module:'ielts',session:{id:'ielts',completedAt:at('2026-11-27'),...session}});
+  assert.doesNotMatch(html,/data-family-photo-reaction/);
+ }
+ const f=fixture({roll:0.025,familyPhotos:photos});
+ assert.doesNotMatch(f.complete('mixed-set',{module:'ielts',session:{id:'mixed-set',completedAt:at('2026-11-27'),kind:'reading',results:[{correct:true,blank:false},{correct:false,blank:false}]}}),/data-family-photo-reaction/);
+});
+test('private photo decision never changes submitted answers and never displays after failed preference save',()=>{
+ const f=fixture({roll:0.025,familyPhotos:photos}),args=f.args('untouched'),before=JSON.stringify(args);
+ f.api.completed('untouched');f.api.render(args);assert.equal(JSON.stringify(args),before);
+ const broken=fixture({roll:0.025,familyPhotos:photos,storage:{getItem:()=>null,setItem(){throw Error('quota');}}});
+ assert.doesNotMatch(broken.complete('failed'),/data-family-photo-reaction|🤗😘❤️/);
+});
+
+test('Italy photographs accompany only actual correct results without increasing daily opportunities',()=>{
+ for(const [roll,slot] of [[0.045,'italy1'],[0.085,'italy2']]){
+  const f=fixture({roll,familyPhotos:photos});
+  const html=f.complete('positive',{session:{id:'positive',stage:'done',completedAt:at('2026-11-27'),checkCorrect:true}});
+  assert.match(html,new RegExp('blob:private-'+slot));assert.match(html,/Üks samm korraga/);
+  assert.equal(f.calls(),1);assert.equal((html.match(/data-family-photo-reaction/g)||[]).length,1);
+  assert.doesNotMatch(f.complete('more'),/data-family-photo-reaction/);
+  const wrong=fixture({roll,familyPhotos:photos});assert.doesNotMatch(wrong.complete('wrong'),/blob:private-italy/);
+ }
+ const onlyTwo={enabled:()=>true,url:slot=>['wrong','surprise'].includes(slot)?'blob:private-'+slot:''};
+ const f=fixture({roll:0.085,familyPhotos:onlyTwo});
+ assert.match(f.complete('older-pack',{session:{id:'older-pack',stage:'done',completedAt:at('2026-11-27'),checkCorrect:true}}),/blob:private-surprise/);
+});
+
+test('winter humour can follow either scored outcome without a failure or destination warning',()=>{
+ const winterPhotos={enabled:()=>true,url:slot=>'blob:private-'+slot};
+ for(const checkCorrect of [true,false]){
+  const f=fixture({roll:0.095,familyPhotos:winterPhotos});
+  const html=f.complete('winter',{session:{id:'winter',stage:'done',completedAt:at('2026-11-27'),checkCorrect}});
+  assert.match(html,/blob:private-winter/);assert.match(html,/Väike talvetervitus isalt/);
+  assert.doesNotMatch(html,/kaotad|ebaõnnest|Itaaliasse ei|pead rohkem/);
+  assert.equal(f.calls(),1);assert.equal(f.saved().photoDay,'2026-11-27');
+ }
+});

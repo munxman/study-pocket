@@ -17,6 +17,11 @@
   if(r.status===401){const e=Error('Reconnect');e.auth=true;throw e;}if(r.status===409){const e=Error('Conflict');e.conflict=true;e.pairUsed=path==='/pair';throw e;}
   if(!r.ok){const e=Error('Sync unavailable');e.code='server_'+r.status;try{const detail=await r.json();if(['pairing_expired','pairing_already_used','origin_not_allowed','invalid_pairing'].includes(detail.error))e.code=detail.error;}catch{}throw e;}const v=await r.json();if(v.error)throw Error('Sync unavailable');return v;
  }
+ async function privatePhotoPack(){
+  const r=await fetch(API+'/family-photos',{method:'GET',credentials:'omit',cache:'no-store',redirect:'error',headers:{Authorization:'Bearer '+connection.key},signal:AbortSignal.timeout(10000)});
+  if(!r.ok||!r.headers.get('content-type')?.includes('application/json')||Number(r.headers.get('content-length')||0)>2000000)throw Error('Optional photos unavailable');
+  const text=await r.text();if(text.length>2000000)throw Error('Optional photos unavailable');return text;
+ }
  async function sync(){
   if(busy||!initialized)return;reread();if(!connection?.key||!connection.confirmed){lastError='not_connected';return;}retry.hidden=false;
   busy=true;retry.disabled=true;changed=false;lastAttempt=Date.now();lastError=null;
@@ -39,6 +44,8 @@
    pendingWork=Boolean(pending);if(!pending)connection.lastSync=Date.now();save();
    say(pending?txt('Töö on seadmes. Uued vastused ootavad saatmist.','Saved here. New answers are waiting to upload.'):reportingPending?txt('Töö on kontol. Õpiülevaade uueneb järgmisel ühendusel.','Work saved to your account. Reporting will refresh on the next connection.'):txt('Automaatne sünkroonimine on sees · töö on kontol','Automatic sync is on · work saved to your account'));
    if(pending)schedule(1500);
+   // This optional download never delays acknowledgement or uses the study queue.
+   try{void window.FamilyPhotoDelivery?.run(privatePhotoPack)?.catch(()=>{});}catch{}
   }catch(e){
    lastError=e.auth?'authorization':e.conflict?'conflict':e.code||(/Storage|save|recovery/i.test(e.message)?'device_storage':'connection');
    say(e.auth?txt('Töö on seadmes alles. Ühendus vajab uut seadistuslinki. Ava „Uuendus ja ühendus“.','Your work is retained. This connection needs a new setup link. Open Update & connection.'):

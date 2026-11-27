@@ -6,6 +6,7 @@
     const api = factory({
       storage: () => root.localStorage,
       model: () => root.EncouragementModel,
+      familyPhotos: () => root.FamilyPhotos,
       document: root.document,
       now: () => Date.now(),
       random: () => Math.random()
@@ -47,7 +48,7 @@
       if (raw === null) return defaults();
       const value = JSON.parse(raw);
       if (!value || value.version !== 1 || typeof value.enabled !== 'boolean' ||
-          !validDay(value.decidedDay) || !validDay(value.shownDay) || !validDay(value.pauseUntil) ||
+          !validDay(value.decidedDay) || !validDay(value.shownDay) || !validDay(value.pauseUntil) || !validDay(value.photoDay ?? null) ||
           !Number.isInteger(value.consecutive) || value.consecutive < 0 || value.consecutive > 3 ||
           (value.shownDay && (!value.decidedDay || value.shownDay > value.decidedDay))) return null;
       return value;
@@ -66,25 +67,56 @@
     if (session.stage !== undefined && session.stage !== 'done') return false;
     return typeof session.completedAt === 'number' && Number.isFinite(session.completedAt) && session.completedAt > 0;
   }
-  function decide(time) {
+  function scoredOutcome(args) {
+    const a = args.session;
+    if (['biology', 'maths', 'physics', 'chemistry'].includes(args.module)) return typeof a.checkCorrect === 'boolean' ? a.checkCorrect : null;
+    if (args.module === 'video') return typeof a.correct === 'boolean' ? a.correct : null;
+    if (args.module === 'ielts' && ['reading', 'listening'].includes(a.kind) && Array.isArray(a.results) && a.results.length) {
+      // A whole mixed set is not one wrong answer. Never give it a negative
+      // photo reaction; ordinary unconditional family greetings still apply.
+      if (a.results.every(r => r.blank === false && r.correct === true)) return true;
+    }
+    return null;
+  }
+  function photoFor(args, roll, saved, day) {
+    // Personal humour, not learning feedback. One existing daily roll only;
+    // more attempts never create more opportunities to display a photograph.
+    if (roll >= 0.1 || saved.photoDay && day < shiftDay(saved.photoDay, 7)) return null;
+    const outcome = scoredOutcome(args);
+    if (outcome === null) return null;
+    try {
+      const photos = typeof options.familyPhotos === 'function' ? options.familyPhotos() : options.familyPhotos;
+      if (!photos?.enabled()) return null;
+      // The winter joke can follow either outcome; it is never a consequence
+      // for a mistake or a warning about losing an admission opportunity.
+      const candidates = (outcome ? ['surprise', 'italy1', 'italy2', 'winter'] : ['wrong', 'surprise', 'winter'])
+        .filter(id => /^blob:/.test(photos.url(id) || ''));
+      const slot = candidates[Math.min(candidates.length - 1, Math.floor(roll * 10 * candidates.length))];
+      const url = photos.url(slot);
+      return typeof url === 'string' && /^blob:/.test(url) ? {url, slot} : null;
+    } catch { return null; }
+  }
+  function decide(time, args) {
     const saved = read();
     if (!saved) { storageError = true; return false; }
     const day = dayOf(time);
     // Clock rollback, reload and another completion on the same date never reroll.
     if (saved.decidedDay && day <= saved.decidedDay) return false;
     const next = {...saved, decidedDay: day};
-    let show = false;
+    let show = false, photo = null;
     if ((preferenceOverride ?? saved.enabled) && (!saved.pauseUntil || day > saved.pauseUntil)) {
       const roll = random();
       show = Number.isFinite(roll) && roll >= 0 && roll < 0.5;
+      if (show) photo = photoFor(args, roll, saved, day);
     }
     if (show) {
       next.consecutive = saved.shownDay === shiftDay(day, -1) ? saved.consecutive + 1 : 1;
       next.shownDay = day;
       next.pauseUntil = next.consecutive >= 3 ? shiftDay(day, 2) : null;
+      if (photo) next.photoDay = day;
     }
     // Persist before displaying. A storage failure must not create repeated hugs.
-    return write(next) && show;
+    return write(next) && show ? {photo} : null;
   }
   function completed(key) {
     pending = null;
@@ -112,13 +144,16 @@
     } catch { /* Optional encouragement must never prevent a result from rendering. */ }
     const time = now();
     const fresh = signal && signal.key === args.key && time >= signal.at && time - signal.at <= 10000 && dayOf(time) === dayOf(signal.at);
-    const hug = fresh && decide(time);
+    const hug = fresh && decide(time, args);
     return '<aside class="study-encouragement" aria-label="Julgustus">' +
       (message ? '<p class="study-encouragement-feedback">' + esc(message) + '</p>' : '') +
       (hug ? '<section class="study-hug" lang="et" data-encouragement-hug>' +
-        '<div class="study-hug-emoji" aria-hidden="true">🤗😘❤️</div>' +
-        '<p class="study-hug-message">Isalt suur kalli ja musi. Olen sinu poolt.</p>' +
-        '<p class="study-hug-note">Isa palus sul seda aeg-ajalt näha.</p>' +
+        (hug.photo ? '<img class="family-photo-reaction" data-family-photo-reaction src="' + esc(hug.photo.url) + '" alt="' + (hug.photo.slot.startsWith('italy') ? 'Isalt saadetud Itaalia pilt' : 'Isalt saadetud naljapilt') + '">' +
+          '<p class="study-hug-message">' + (hug.photo.slot.startsWith('italy') ? 'Üks samm korraga. 🇮🇹' : hug.photo.slot === 'winter' ? 'Väike talvetervitus isalt. Üks samm korraga. ❄️' : 'Väike nali isalt. Olen sinu poolt.') + '</p>' +
+          '<p class="study-hug-note">Isa palus sul seda aeg-ajalt näha.</p>' :
+          '<div class="study-hug-emoji" aria-hidden="true">🤗😘❤️</div>' +
+          '<p class="study-hug-message">Isalt suur kalli ja musi. Olen sinu poolt.</p>' +
+          '<p class="study-hug-note">Isa palus sul seda aeg-ajalt näha.</p>') +
         '<button type="button" data-encouragement-action="dismiss">Peida see tervitus</button></section>' : '') +
       preferences() + '</aside>';
   }
