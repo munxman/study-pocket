@@ -85,7 +85,7 @@ for (const checkRight of [true, false]) test(`ordinary biology completion recomm
   assert.match(h.main.innerHTML, /class="coach-card imat-medical-next"/);
   assert.match(h.main.innerHTML, /Soovitus järgmiseks sammuks/);
   assert.match(h.main.innerHTML, /href="\.\/ielts\.html\?guided=1&amp;skill=writing"/);
-  assert.match(h.main.innerHTML, /Edasi: lühike IELTS-i samm/);
+  assert.match(h.main.innerHTML, /Edasi: lühike IELTS Writing/);
   assert.match(h.main.innerHTML, /data-coach="more"/); assert.match(h.main.innerHTML, /data-coach="stop"/);
   assert.deepEqual(h.read(), initial);
   assert.deepEqual([...h.data.keys()], [E.KEY], 'recommendation creates no IELTS or chemistry attempt');
@@ -139,7 +139,7 @@ test('guided biology retains its existing summary recommendation without the ord
   plan.sessionIds = [initial.activeId]; plan.status = 'finished';
   const h = screen({initial, plan, search: '?guided=8'});
   assert.doesNotMatch(h.main.innerHTML, /imat-medical-next/);
-  assert.match(h.main.innerHTML, /guided-summary/); assert.match(h.main.innerHTML, /Edasi: lühike IELTS-i samm/);
+  assert.match(h.main.innerHTML, /guided-summary/); assert.match(h.main.innerHTML, /Edasi: lühike IELTS Writing/);
   assert.match(h.main.innerHTML, /Jätkan vabalt õppimist/);
   assert.equal((h.main.innerHTML.match(/href="\.\/ielts\.html\?guided=1&amp;skill=writing"/g) || []).length, 1);
   assert.deepEqual(h.read(), initial);
@@ -188,4 +188,74 @@ test('new saved biology check signals encouragement once without changing contin
  assert.ok(E.active(h.read()).completedAt);assert.match(h.main.innerHTML,/Synthetic encouragement/);
  const saved=h.read();screen({initial:saved,encouragement});assert.deepEqual(calls,['biology:'+a.id]);
  h.click('more');assert.equal(h.read().sessions.length,2);assert.deepEqual(calls,['biology:'+a.id]);
+});
+
+function priorAtpMiss({stage='done'}={}) {
+  const s=E.fresh(),a=E.start(s,B,NOW-2*DAY,'respiration-coupling'),c=B.concepts.find(c=>c.id===a.concept);
+  a.questionIndex=2;a.selected=(c.questions[2].answer+1)%5;a.confidence='sure';
+  E.submit(s,B,NOW-2*DAY+100);
+  // This deliberately represents a saved pre-repair attempt, whose different
+  // glycolysis check must not be silently replaced on restore or presentation.
+  a.retryIndex=4;E.beginRetry(s);
+  if(stage==='done'){
+    a.retrySelected=(c.questions[4].answer+1)%5;E.retry(s,B,NOW-2*DAY+200);E.stop(s);
+  }
+  return s;
+}
+
+function atpProbe() {
+  const s=priorAtpMiss(),a=E.start(s,B,NOW-100,'respiration-coupling');
+  const route=B.concepts.find(c=>c.id===a.concept).matchedRoutes.find(r=>r.skill==='atp-synthase-proton-flow');
+  assert.equal(a.questionIndex,route.probeIndex);assert.equal(a.retryIndex,route.supportIndex);
+  return {s,a,route};
+}
+
+test('ATP mechanism help and worked example stay optional and record support before the answer',()=>{
+ const {s,route}=atpProbe();
+ for(const action of ['help','matched-example']){
+  const h=screen({initial:s}),before=h.read(),a=E.active(before);
+  assert.doesNotMatch(h.main.innerHTML,/Choose the group before calculating|First choose the group/);
+  assert.ok(!h.main.innerHTML.includes(route.matchedHelp.example.prompt));
+  assert.equal(a.assisted,false);h.click(action);
+  const now=E.active(h.read());assert.equal(now.assisted,true);assert.equal(now.answeredAt,0);assert.equal(now.selected,null);
+  assert.deepEqual(h.read().sessions[0],before.sessions[0]);
+  if(action==='help')assert.ok(h.main.innerHTML.includes(route.matchedHelp.canonical));
+  else assert.ok(h.main.innerHTML.includes(route.matchedHelp.example.prompt));
+  h.click(action);assert.equal(E.active(h.read()).assisted,true);
+ }
+});
+
+test('ATP feedback and check use matched mechanism help without retroactively changing the first answer',()=>{
+ const {s,a,route}=atpProbe(),q=E.question(B,a);
+ a.selected=(q.answer+1)%q.options.length;a.confidence='sure';E.submit(s,B,NOW-80);
+ const h=screen({initial:s});assert.ok(h.main.innerHTML.includes(route.matchedHelp.canonical));
+ assert.equal(E.active(h.read()).assisted,false);h.click('retry');
+ assert.equal(E.active(h.read()).retryIndex,route.supportIndex);
+ const frozen=E.active(h.read());h.click('matched-example');
+ const after=E.active(h.read());assert.equal(after.assisted,false,'post-answer explanation does not rewrite the first attempt');
+ for(const k of ['questionIndex','selected','correct','confidence','answeredAt'])assert.deepEqual(after[k],frozen[k]);
+ assert.ok(h.main.innerHTML.includes(route.matchedHelp.example.prompt));
+ assert.doesNotMatch(h.main.innerHTML,/Which process can generate some ATP without directly consuming oxygen/);
+});
+
+test('an older saved ATP check retains its original different-facet question and generic help',()=>{
+ const s=priorAtpMiss({stage:'retry'}),a=E.active(s),h=screen({initial:s});
+ assert.equal(a.retryIndex,4);assert.match(h.main.innerHTML,/Which process can generate some ATP without directly consuming oxygen/);
+ assert.doesNotMatch(h.main.innerHTML,/data-coach="matched-example"/);
+ h.click('help');assert.equal(E.active(h.read()).retryIndex,4);
+ assert.doesNotMatch(h.main.innerHTML,/Choose the group before calculating/);
+ assert.equal(E.active(h.read()).questionIndex,2);assert.equal(E.active(h.read()).correct,false);
+});
+
+test('a wrong ATP mechanism check still offers named IELTS guidance and unrestricted further biology',()=>{
+ const {s,a}=atpProbe(),q=E.question(B,a);
+ a.selected=(q.answer+1)%q.options.length;a.confidence='sure';E.submit(s,B,NOW-80);E.beginRetry(s);
+ const check=E.retryQuestion(B,a);a.retrySelected=(check.answer+1)%check.options.length;
+ const h=screen({initial:s});h.click('retry-submit');
+ const finished=h.read(),saved=E.active(finished);assert.equal(saved.stage,'done');assert.equal(saved.checkCorrect,false);
+ assert.match(h.main.innerHTML,/Edasi: lühike IELTS Writing/);assert.match(h.main.innerHTML,/skill=writing/);
+ assert.match(h.main.innerHTML,/data-coach="more"/);assert.match(h.main.innerHTML,/data-coach="stop"/);
+ h.click('more');const continued=h.read();assert.equal(continued.sessions.length,finished.sessions.length+1);
+ const kept=continued.sessions.find(x=>x.id===saved.id);assert.equal(kept.checkCorrect,false);assert.equal(kept.moreChosen,true);
+ assert.equal(E.active(continued).answeredAt,0);assert.equal(continued.sessions[0].retryIndex,4);
 });

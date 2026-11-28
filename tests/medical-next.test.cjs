@@ -20,3 +20,36 @@ test('unreadable newer history falls back to home without writing or deleting wo
  assert.equal(N.choose(s,I.KEY,english(),'en',NOW,deps).href,'./index.html');
  }
 });
+
+test('a biology result names the existing IELTS skill and the next submitted response resumes saved chemistry',()=>{
+ const en=I.fresh();
+ for(const [i,kind] of ['writing','speaking'].entries()){
+  const a=I.start(en,{kind,taskIds:['synthetic-'+kind],title:'Synthetic '+kind},NOW-5*DAY+i*1000);
+  a.texts[a.taskIds[0]]='My own synthetic response.';I.submit(en,[],NOW-5*DAY+i*1000+100);
+ }
+ const opened=I.start(en,{kind:'writing',taskIds:['synthetic-opened'],title:'Synthetic saved writing'},NOW-DAY);
+ I.pause(en,NOW-DAY+100);
+ const chem=Q.fresh(),a=Q.startSkill(chem,C,NOW-3*DAY,'atomic_structure_ions','anion_and_neutrons');
+ const q=Q.topic(C,a).questions[a.questionIndex];a.selected=(q.answer+1)%q.options.length;a.confidence='sure';Q.submit(chem,C,NOW-3*DAY+100);Q.beginCheck(chem);
+ const modules={[I.KEY]:en,[C.key]:chem},storage=store(modules),before=structuredClone(modules);
+ const next=N.choose(storage,'hendrik-imat-bio-v1',{version:1,sessions:[]},'et',NOW,deps);
+ assert.match(next.href,/ielts\.html\?guided=1&skill=writing/);
+ assert.equal(next.label,'Edasi: lühike IELTS Writing');assert.deepEqual(modules,before);
+ // The IELTS entry already reuses opened-only matching untimed drafts. Here
+ // submit that exact saved draft and pass its new state ahead of stale storage.
+ const response=structuredClone(en);I.resume(response,opened.id,NOW);
+ response.sessions.find(x=>x.id===opened.id).texts[opened.taskIds[0]]='One small own response without a feedback gate.';
+ I.submit(response,[],NOW+100);
+ const after=N.choose(storage,I.KEY,response,'en',NOW+200,deps);
+ assert.match(after.href,/subject=chemistry&from=plan&concept=atomic_structure_ions/);
+ assert.equal(after.label,'Continue your saved chemistry step');
+ const resume=Q.start(chem,C,NOW+300,'atomic_structure_ions');
+ assert.equal(resume.id,a.id);assert.equal(resume.stage,'check');
+ assert.deepEqual(modules,before,'navigation does not edit earlier answers or start an extra task');
+ // A wrong chemistry check still completes the block and permits biology.
+ const check=Q.topic(C,resume).questions[resume.checkIndex];resume.checkSelected=(check.answer+1)%check.options.length;
+ Q.check(chem,C,NOW+400);
+ const following=N.choose(store({...modules,[I.KEY]:response}),C.key,chem,'et',NOW+500,deps);
+ assert.match(following.href,/imat\.html/);
+ assert.equal(resume.checkCorrect,false);assert.equal(resume.stage,'done');
+});

@@ -19,7 +19,14 @@
    const next=deps.MedicalPlan.build(modules,now,{chemistry,chemistryAvailable,prefs:record(prefs)?prefs:{}}).primary;
    if(!next||!/^\.\/[a-z0-9-]+\.html(?:[?#][a-z0-9_=&%#-]*)?$/i.test(next.href))return fallback;
    const labels=lang==='en'?{ielts:'Next: a short IELTS step',chemistry:'Next: one chemistry skill',biology:'Next: biology practice',physics:'Next: your physics step',maths:'Next: your maths step'}:{ielts:'Edasi: lühike IELTS-i samm',chemistry:'Edasi: üks keemiaoskus',biology:'Edasi: bioloogia',physics:'Edasi: pooleli füüsika',maths:'Edasi: pooleli matemaatika'};
-   return {href:next.href,label:labels[next.subject]||fallback.label};
+   let label=labels[next.subject]||fallback.label;
+   if(next.subject==='ielts'&&['writing','speaking','reading','listening'].includes(next.skill)){
+    const skill=next.skill[0].toUpperCase()+next.skill.slice(1);
+    label=lang==='en'?'Next: a short IELTS '+skill+' step':'Edasi: lühike IELTS '+skill;
+   }else if(next.kind==='resume'&&next.subject==='chemistry'){
+    label=lang==='en'?'Continue your saved chemistry step':'Jätkan pooleli keemia sammu';
+   }
+   return {href:next.href,label};
   }catch{return fallback;}
  }
  return {choose};

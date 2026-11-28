@@ -112,6 +112,35 @@
   sons.questions.push(...rows.map(([role,level,prompt,options,answer,explanation])=>({id:'xlinked-among-sons-'+role,level,prompt,options:options.map(en=>({en,why:explanation})),answer,explanation,task:'Identify the group being counted, then trace the possible maternal X chromosomes.',clue:'Is the child already known to be a son? Use that group as the denominator.',language:'en',skill:sonsSkill,practiceRelease:'2026-11-22',practiceRole:role})));
   sons.matchedRoutes=[{skill:sonsSkill,sourceIndices:[0,2,3,8],probeIndex:base,supportIndex:base+1,laterIndex:base+2}];
  }
+ // The old proton-flow item had a glycolysis check. Preserve that historical
+ // item and route, while new practice checks the actual ATP-synthase mechanism.
+ const atp=bank.concepts.find(c=>c.id==='respiration-coupling'),atpSkill='atp-synthase-proton-flow';
+ if(atp&&!atp.questions.some(q=>q.id==='atp-proton-flow-probe')){
+  const base=atp.questions.length;
+  const rows=[
+   ['probe','basic','In a mitochondrion, which pair correctly identifies the protein that forms ATP from ADP and phosphate, and the immediate energy input it uses?',
+    ['ATP synthase; oxygen binding directly to the enzyme','The electron transport chain; phosphate flowing through its proteins','ATP synthase; protons flowing down their electrochemical gradient through the enzyme','A ribosome; protons flowing down their gradient','Glycolysis enzymes; protons crossing the inner mitochondrial membrane'],2,
+    'The proton gradient stores usable energy. H⁺ flowing down that gradient through ATP synthase drives the enzyme to join ADP and inorganic phosphate, forming ATP. Electron transport helps establish the gradient; oxygen accepts electrons at the end of that chain. Those roles are different from ATP synthase directly making ATP.'],
+   ['check','retry','A proton gradient is maintained across the inner mitochondrial membrane, and ADP and phosphate are available. A blocker prevents H⁺ from passing through ATP synthase. What happens to ATP production by this enzyme, and why?',
+    ['It increases because more oxygen binds directly to ATP synthase','It continues unchanged because a gradient alone is sufficient','It continues unchanged because ADP supplies all the required energy','It falls because proton flow through ATP synthase is needed to drive ATP formation','It is replaced by DNA replication using the proton gradient'],3,
+    'The gradient supplies a driving force, but ATP synthase must couple H⁺ movement to ATP formation. Blocking that movement removes the enzyme’s energy input even when ADP and phosphate are present. This conclusion concerns ATP synthase; it does not mean every other ATP-producing pathway stops.'],
+   ['later','application','Researchers replace ATP synthase in an artificial membrane with a simple pore. The pore lets H⁺ flow down the existing gradient but cannot catalyse reactions. ADP and phosphate remain available. Which outcome is expected as H⁺ passes through the pore?',
+    ['ATP forms at the same rate because any proton flow joins ADP to phosphate','The gradient decreases, but the pore does not couple that flow to ATP formation','The gradient grows because protons move down it','Oxygen directly joins ADP and phosphate to replace the missing enzyme','ATP formation continues indefinitely after the gradient disappears'],1,
+    'Protons can lose their gradient through a route that makes no ATP. A simple pore permits movement but does not perform ATP synthase’s catalytic coupling of that movement to ADP + phosphate → ATP. Both the driving gradient and the functioning coupled enzyme matter.']
+  ];
+  atp.questions.push(...rows.map(([role,level,prompt,options,answer,explanation])=>({id:'atp-proton-flow-'+role,level,prompt,options:options.map(en=>({en,why:explanation})),answer,explanation,task:'Identify the energy source, the protein using it, and the product made.',clue:'Trace the movement of H⁺ and ask how that movement is coupled to ATP formation.',language:'en',skill:atpSkill,practiceRelease:'2026-11-29',practiceRole:role})));
+  atp.matchedRoutes=[{skill:atpSkill,sourceIndices:[2],probeIndex:base,supportIndex:base+1,laterIndex:base+2,
+   matchedHelp:{
+    canonical:'A proton gradient stores usable energy across the inner mitochondrial membrane. When H⁺ flows down this gradient through ATP synthase, the enzyme uses that energy to form ATP from ADP and inorganic phosphate. Electron transport helps build the gradient; oxygen accepts electrons at the end of the chain. Oxygen’s role and ATP synthase’s role are separate.',
+    scaffold:'Gradient → H⁺ flow through ATP synthase → ADP + phosphate becomes ATP. Identify all three links.',
+    example:{title:'One missing link',prompt:'ADP and phosphate are available, and a proton gradient is maintained. H⁺ can no longer pass through ATP synthase. Can this enzyme keep making ATP at its previous rate?',reasoning:'No. The gradient is an available energy source, but blocking H⁺ flow through ATP synthase breaks the link that drives ATP formation. Other pathways, such as glycolysis, can still make some ATP; that is a separate question.'}
+   }
+  }];
+  // A new mechanism miss must also withhold the existing broader challenge.
+  // Keep its old baseline items and all historical question objects untouched.
+  const challenge=atp.challengeRoutes?.find(r=>r.skill==='proton_gradient_atp_dependence');
+  if(challenge)challenge.relatedIndices.push(base,base+1,base+2);
+ }
  return bank;};
  if(root.IMAT_CONTENT)apply(root.IMAT_CONTENT);if(typeof module==='object'&&module.exports)module.exports=apply;
 })(typeof window!=='undefined'?window:globalThis);

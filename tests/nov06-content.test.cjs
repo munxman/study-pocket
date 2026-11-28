@@ -26,8 +26,8 @@ test('All 135 historical question meanings, option order and keys are preserved 
 
 test('Twelve original English questions append to the four existing topics and role pools once',()=>{
  assert.equal(B.concepts.length,30);
- assert.equal(B.concepts.reduce((n,c)=>n+c.questions.length,0),166);
- const ids=B.concepts.flatMap(c=>c.questions.map(q=>q.id));assert.equal(new Set(ids).size,166);
+ assert.equal(B.concepts.reduce((n,c)=>n+c.questions.length,0),169);
+ const ids=B.concepts.flatMap(c=>c.questions.map(q=>q.id));assert.equal(new Set(ids).size,169);
  for(const [id,base] of Object.entries(added)){
   const c=concept(id);assert.equal(c.questions.length,base+3+(c.challengeRoutes?4:0)+(c.matchedRoutes?3:0));
   for(const [i,role] of ['probe','support','transfer'].entries()){

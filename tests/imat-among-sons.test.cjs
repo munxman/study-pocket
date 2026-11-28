@@ -7,12 +7,12 @@ function answer(s,a,at,{right=false,assisted=false,checkIndex,checkRight=true}={
  E.beginRetry(s);a.retrySelected=checkRight?E.retryQuestion(B,a).answer:(E.retryQuestion(B,a).answer+1)%5;assert.equal(E.retry(s,B,at+1),true);E.stop(s);return a;
 }
 function legacyMiss(){const s=E.fresh(),a=E.start(s,B,T,'xlinked');a.questionIndex=3;a.retryIndex=6;answer(s,a,T+1,{checkIndex:6});return s;}
-test('All 163 published question objects keep their indices and meanings; exactly three originals append',()=>{
+test('All 163 earlier question objects keep their indices and meanings; the three among-sons originals remain appended',()=>{
  const ctx={module:{exports:{}}};ctx.globalThis=ctx;vm.createContext(ctx);
  vm.runInContext(cp.execFileSync('git',['show','823cfbc1:src/imat-content.js'],{encoding:'utf8'}),ctx);const old=ctx.module.exports;ctx.module={exports:{}};
  vm.runInContext(cp.execFileSync('git',['show','823cfbc1:src/imat-english.js'],{encoding:'utf8'}),ctx);ctx.module.exports(old);
  for(const oldC of old.concepts){const current=B.concepts.find(c=>c.id===oldC.id);assert.equal(JSON.stringify(current.questions.slice(0,oldC.questions.length)),JSON.stringify(oldC.questions));}
- assert.equal(B.concepts.reduce((n,c)=>n+c.questions.length,0),166);assert.deepEqual([r.probeIndex,r.supportIndex,r.laterIndex],[13,14,15]);
+ assert.equal(B.concepts.reduce((n,c)=>n+c.questions.length,0),169);assert.deepEqual([r.probeIndex,r.supportIndex,r.laterIndex],[13,14,15]);
  for(const index of [r.probeIndex,r.supportIndex,r.laterIndex]){const q=c.questions[index];assert.equal(q.skill,r.skill);assert.equal(q.options.length,5);assert.equal(new Set(q.options.map(o=>o.en)).size,5);assert.ok(q.options[q.answer]);assert.ok(!c.probeQuestions.includes(index));assert.ok(!c.transferQuestions.includes(index));}
  assert.equal(c.questions[r.probeIndex].options[c.questions[r.probeIndex].answer].en.startsWith('1/2'),true);
  assert.match(c.questions[r.supportIndex].options[c.questions[r.supportIndex].answer].en,/40/);
