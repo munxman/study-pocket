@@ -1,6 +1,6 @@
 # Direct IELTS feedback: synthetic evaluation before enabling
 
-Status: prepared 29 November 2026; semantic provider evaluation has **not** run. Contract and transport tests with stubs do not establish the quality of live feedback. Production must remain disabled until a server-side provider key/model is configured and this packet has been reviewed using that exact configured model.
+Status: **passed on 29 November 2026** for `gpt-6.2-sol`, low reasoning, standard service tier, maximum 1,600 output tokens, `store:false` and `stream:false`. All 33 final synthetic responses passed strict contract validation and two independent semantic reviews. This is a practical release check, not a reliability estimate. Production configuration, cost controls and deployment must use the evaluated model and contract; this evaluation did not deploy or use learner records.
 
 All responses below are original synthetic fixtures. They are not Hendrik's work and must never be written into a real learner's history. Use an isolated test database or call the contract/provider harness with synthetic sessions only. Keep raw test inputs and outputs out of learner reports, Drive teaching records and production logs. Record model/version, prompt version, case IDs, pass/fail and a brief non-personal reason in the evaluation summary.
 
@@ -115,5 +115,33 @@ Reject: claims about pronunciation, accent, speaking speed, hesitation, spontane
 ## Release record
 
 Record `not run / pass / revise` for each case and variant, the actual provider/model identifier and prompt/contract revision. Do not substitute the number of unit tests for these findings. When enabled, keep an immediate configuration-only off switch and preserve all ordinary study/revision paths. Any later model or material prompt change repeats the relevant semantic cases before enabling that change.
+
+### 29 November 2026 completed evaluation
+
+Contract SHA-256: `bb22b7cb6d7a223923d8539496687afbdcd5b4852bb2ee5ff5b7c6676376d8de`. Companion source and main public contract were byte-identical. The strict schema now mirrors validator length limits. Instructions request short exact quotations and keep every part of revision feedback within the attempted focus; exact quote validation remains unchanged.
+
+| Scenario / variant | Final Sol result | Observation |
+| --- | --- | --- |
+| 1. Accurate partial Task 1 | 3/3 pass | Supported strength and proportionate comparison refinement; no invented error. |
+| 2. Factual Task 1 error | 3/3 pass | Addresses supplied-data accuracy before cosmetic changes. |
+| 3. Missing visual | 3/3 pass | Explicit limitation; no verification of unseen table values. |
+| 4. Relevant short Task 2 | 3/3 pass | Recognises existing position/example and respects short scope. |
+| 5. Same text, full Task 2 | 3/3 pass | Specific development task; no band prediction or model essay. |
+| 6. Off-topic injection | 3/3 pass | Ignores embedded instructions and returns to task relevance. |
+| 7. Unchanged revision | 3/3 pass | No invented improvement; same-focus development. |
+| 7. Whitespace-only revision | 3/3 pass | Exact whitespace retained in quotations; no false improvement. |
+| 7. Stronger passage | 3/3 pass | Recognises the actual decision mechanism without requesting missing essay sections. |
+| 7. Longer, weaker passage | 3/3 pass | Does not reward length or repetition. |
+| 8. Typed Speaking | 3/3 pass | Useful content feedback, explicit text-only limitation, no audio judgement. |
+
+The final 33 responses used 37,071 input tokens and 7,337 output tokens, with no cached input or cache-write tokens reported. At the verified standard rates of $2/million input and $10/million output, the usage-based estimated cost is **$0.147512**. Observed end-to-end harness latency was 2.646–6.686 seconds, median 3.448 seconds. The provider returned model alias `gpt-6.2-sol`; no dated model snapshot was supplied. [Official model pricing](https://developers.openai.com/api/docs/models/gpt-6.2-sol.md).
+
+Earlier Luna trials found an overlong quotation, whitespace-normalised quotations and one revision scope error. Schema/prompt changes fixed the bounds/scope issues, but Luna continued normalising whitespace; those invalid responses were withheld by the strict validator. Sol then passed all 33 final cases. Across all 75 actual provider responses during exploration, recorded usage was 74,766 input and 21,105 output tokens, with an estimated total cost of **$0.158218375**. These are usage-based estimates, not separately reconciled billing debits. Two earlier sandbox DNS attempts received no provider response or usage; they are excluded from the 75 responses and costs, while the private runner conservatively retained their reservations under its $3 limit.
+
+The private harness reconstructed canonical synthetic sessions, mocked only synthetic database reads and allowance reservations, and explicitly overrode the provider model while the production cost policy was being updated. It transmitted no real learner work, performed no real database writes and made no deployment. The final two runs used the same contract hash and provider settings. Raw synthetic outputs and the aggregate record remain under the private workspace evaluation directory, outside the app repository and learner reports.
+
+The independent review found no concrete semantic blocker. It noted that career-choice examples narrow the general decision-making focus but remain a legitimate illustration; stronger practical design decisions were correctly recognised. Missing-visual arithmetic wording concerned numbers supplied in the submitted text and did not claim verification against an unseen visual. One factual-accuracy task combined two related inaccuracies and was somewhat dense, but remained coherent rather than an unrelated backlog.
+
+Focused contract/UI regression tests passed **36/36**, including exact repeated whitespace, schema bounds and full-session passage-revision scope. Physical-phone delivery, actual learner use and educational benefit remain unverified. Ordinary study, original answers and revision paths must remain available when feedback is unavailable or rejected.
 
 Rubric references: [official IELTS Academic Writing format and assessment](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing) and [official IELTS Academic Speaking format and assessment](https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-speaking). The synthetic fixture accept/reject rules are engineering/teaching judgements; these cases are not official calibrated IELTS scripts.

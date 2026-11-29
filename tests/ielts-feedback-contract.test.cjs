@@ -69,6 +69,39 @@ test('provider schema is strict content only; server binds trusted IDs afterward
  for(const p of ['priority'])assert.equal(format.schema.properties[p].additionalProperties,false);
 });
 
+test('provider schema prevents overlong quotes and feedback that the client would reject',async()=>{
+ const p=F.responseFormat().schema.properties;
+ const strength=p.strength.anyOf[0].properties,priority=p.priority.properties,comparison=p.comparison.anyOf[0].properties;
+ for(const q of [strength.quote,priority.quote.anyOf[0],comparison.originalQuote,comparison.revisionQuote]){
+  assert.equal(q.minLength,1);assert.equal(q.maxLength,240);
+ }
+ assert.equal(strength.comment.maxLength,400);assert.equal(priority.selfCheck.maxLength,400);
+ for(const prose of [priority.reason,priority.action,comparison.explanation])assert.equal(prose.maxLength,600);
+ const text='A'.repeat(241),r=await request(writing,{session:session(writing,{texts:{[writing.id]:text}})}),f=feedback(r);
+ f.priority.quote=text;assert.equal(F.validateFeedback(f,r).error,'invalid-priority');
+ f.priority.quote=text.slice(0,240);assert.equal(F.validateFeedback(f,r).ok,true);
+});
+
+test('full-session passage revisions are prompted only about their attempted change',async()=>{
+ const r=await request(writing,{session:session(writing,{mode:'full'}),revisionText:'A placement lets a student test a design and choose a safer alternative.',focus:'Explain how practical work helps decisions.'});
+ const prompt=F.instructions(r);
+ assert.match(prompt,/FOCUSED REVISION/);assert.match(prompt,/Every strength, priority, action, self-check and comparison/);
+ assert.match(prompt,/Do not request unsubmitted sections/);assert.match(prompt,/optional refinement or check of the same change/);
+ assert.doesNotMatch(prompt,/normally requires 150 words|Task 2 250|complete 150\/250-word/);
+ assert.match(F.instructions(await request(writing,{session:session(writing,{mode:'full'})})),/Task 2 250/);
+});
+
+test('whitespace-only changes keep exact evidence and cannot be praised as improvement',async()=>{
+ const r=await request(writing,{revisionText:'Universities  should  teach  practical  skills.'}),f=feedback(r);
+ f.strength.quote='Universities  should  teach';f.priority.quote='practical  skills';
+ f.comparison.originalQuote='Universities should teach';f.comparison.revisionQuote='Universities  should  teach';
+ assert.equal(F.validateFeedback(f,r).ok,true);
+ f.strength.quote='Universities should teach';assert.equal(F.validateFeedback(f,r).error,'invalid-strength');
+ f.strength.quote='Universities  should  teach';f.comparison.revisionQuote='Universities should teach';
+ assert.equal(F.validateFeedback(f,r).error,'invalid-comparison');
+ assert.match(F.instructions(r),/including repeated spaces/);assert.match(F.instructions(r),/Do not normalise whitespace/);
+});
+
 test('valid feedback validates exact quotes and is returned without sharing mutable objects',async()=>{
  const r=await request(),f=feedback(r),before=copy(f),validated=F.validateResponse(wrap(r,f),r);assert.equal(validated.ok,true);assert.deepEqual(f,before);
  validated.feedback.priority.action='Mutated outside';assert.deepEqual(f,before);
