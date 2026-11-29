@@ -32,12 +32,12 @@ class Element {
   all() { return this.children.flatMap(x => [x, ...x.all()]); }
   text() { return this.textContent + this.children.map(x => x.text()).join(' '); }
 }
-function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false, improvement = false} = {}) {
+function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false, improvement = false, now = NOW} = {}) {
   const original = structuredClone(modules), local = new Map(Object.entries(prefs)), writes = [], subscriptions = {}, events = {};
   const target = new Element('section'), welcome = new Element('section'), choices = new Element('div'), feedbackNotice = new Element('section');
   const ids = {'today-plan': target, 'video-welcome': welcome, 'subject-choices': choices, 'ielts-feedback-notice':feedbackNotice};
   let broken = corrupt;
-  class Clock extends Date { static now() { return NOW; } }
+  class Clock extends Date { static now() { return now; } }
   const context = {Date: Clock, Intl,
     document: {getElementById: id => ids[id] || null, createElement: tag => new Element(tag)},
     localStorage: {getItem: key => local.get(key) || null, setItem(key, value) { if(writeFailure)throw Error("Storage unavailable");writes.push([key, value]); local.set(key, value); }},
@@ -62,6 +62,20 @@ function productive(kind, at) {
   const state = I.fresh(), a = I.start(state, {kind, taskIds: ['own-' + kind], title: 'Synthetic own work'}, at - 1000);
   a.texts = {[a.taskIds[0]]: 'A deliberately written original practice response.'}; I.submit(state, [], at); return a;
 }
+
+test('IELTS focus is visible with an approximate date and longer options without starting any task', () => {
+ const now=Date.parse('2026-11-30T10:00:00Z'),h=screen({now});
+ assert.match(h.target.text(),/IELTS ON PRAEGU ESIKOHAL/);
+ assert.match(h.target.text(),/umbes 17\. detsembri/);
+ assert.match(h.target.text(),/kinnitamata/);
+ assert.match(h.primary().href,/ielts\.html\?guided=1&skill=/);
+ assert.equal(h.find('Pikemad IELTS-i proovid ja kõik neli oskust').href,'./ielts.html#practice');
+ assert.ok(h.find('Ava ametlik IELTS-i harjutus'));
+ assert.deepEqual(h.modules,h.original);assert.equal(h.writes.length,0);
+ h.find('Valin teise sammu').click();
+ assert.doesNotMatch(h.primary().href,/ielts/);
+ assert.deepEqual(h.modules,h.original);
+});
 function chemistryState(at = NOW - 3 * DAY) {
   const state = Q.fresh(), a = Q.startSkill(state, C, at, 'concentration_dilution', 'dilution_amount_conservation');
   let q = Q.topic(C, a).questions[a.questionIndex]; a.selected = (q.answer + 1) % q.options.length; a.confidence = 'sure'; Q.submit(state, C, at + 1000); Q.beginCheck(state);

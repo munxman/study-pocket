@@ -16,6 +16,14 @@ function satModules(){
  }
  return {...modules(),[V.MODULE_ID]:state};
 }
+test('temporary IELTS focus changes only the optional invitation and honours prior dismissal',()=>{
+ const focus={subject:'ielts'},m=satModules(),before=structuredClone(m),options={model:M,bank:B,officialModel:S,focus};
+ assert.equal(O.suggest(m,NOW,options).id,'ielts');
+ assert.equal(O.suggest({},NOW,options).id,'ielts','an official sample is not locked behind completion counts');
+ for(const prefs of [{official:{ielts:{doneAt:NOW-1}}},{official:{ielts:{until:NOW+DAY}}},{officialUntil:NOW+DAY}])assert.equal(O.suggest(m,NOW,{...options,prefs}),null);
+ assert.equal(O.satSuggestion(m,NOW,options).id,'sat','SAT remains available on its own page');
+ assert.deepEqual(m,before);assert.equal(O.resources.length,3);
+});
 test('SAT invitation is not starved by eligible IELTS external practice and never changes the medical primary',()=>{
  const m=satModules(),before=structuredClone(m),primary=M.build(m,NOW,{bank:B}).primary;
  const r=O.suggest(m,NOW,{model:M,bank:B,officialModel:S});

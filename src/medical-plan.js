@@ -1,6 +1,10 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.MedicalPlan=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
  'use strict';
  const DAY=86400000,IELTS='hendrik-ielts-v1',CHEM='hendrik-chemistry-v1',BIO='hendrik-imat-bio-v1',BASICS='hendrik-bio-basics-v1';
+ const IELTS_SKILLS=['writing','speaking','reading','listening'];
+ // A bounded planning assumption from the learner's approximate date, not an
+ // exam booking, countdown or claim about readiness. Dates use Tallinn time.
+ const IELTS_FOCUS={subject:'ielts',label:'IELTS on praegu esikohal',startsOn:'2026-11-30',endsOn:'2026-12-17',timeZone:'Europe/Tallinn',planningAssumption:true};
  const satParts={maths:['sat-linear-equation','sat-linear-model','sat-area-volume','sat-mean-median'],english:['sat-inferences','sat-quantitative-evidence','sat-transitions','sat-sentence-boundaries']};
  const stamp=t=>Number.isSafeInteger(t)&&t>0;
  const day=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Tallinn',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
@@ -9,11 +13,13 @@
   const raw=Array.isArray(module?.sessions)?module.sessions:[],counts=new Map();
   for(const a of raw)if(a?.id)counts.set(a.id,(counts.get(a.id)||0)+1);
   return raw.filter(a=>allowed(a)&&typeof a.id==='string'&&a.id&&counts.get(a.id)===1&&
-   ['startedAt','answeredAt','checkAnsweredAt','completedAt'].every(k=>a[k]==null||a[k]===0||stamp(a[k])&&a[k]<=now)&&
+   ['startedAt','answeredAt','checkAnsweredAt','completedAt','updatedAt','taughtAt'].every(k=>a[k]==null||a[k]===0||stamp(a[k])&&a[k]<=now)&&
    (!a.startedAt||!a.completedAt||a.completedAt>=a.startedAt));
  }
  const productive=a=>['writing','speaking'].includes(a.kind)&&
   (Number.isFinite(a.wordCount)&&a.wordCount>0||a.recorded===true||Object.values(a.texts||{}).some(x=>typeof x==='string'&&x.trim()));
+ const submittedEnglish=a=>!a.closed&&(!a.status||a.status==='submitted')&&IELTS_SKILLS.includes(a.kind)&&
+  (!['writing','speaking'].includes(a.kind)||a.recorded===true||Object.values(a.texts||{}).some(x=>typeof x==='string'&&x.trim()));
  function completed(a,isEnglish=false){return stamp(a.completedAt)&&a.status!=='empty'&&(isEnglish?
   productive(a)||['reading','listening','drill'].includes(a.kind)&&(Object.values(a.answers||{}).some(x=>String(x??'').trim())||(a.results||[]).some(x=>x.blank===false)):
   typeof a.correct==='boolean'||typeof a.checkCorrect==='boolean');}
@@ -62,41 +68,49 @@
   return {kind:'sat-baseline',title:'Leia rahulik aeg ametlikuks SAT-i prooviks',href:'https://satsuite.collegeboard.org/practice/practice-tests/bluebook',deviceHref:'https://bluebook.collegeboard.org/students/prepare-your-device/approved-devices',reason:'Oled proovinud mõlema SAT-i osa ülesandeid mitmel päeval. Ametlik pikem proov aitab valida edasist harjutamist; see soovitus ei tähenda eksamivalmidust. Vali varem lahendamata ja läbi vaatamata test.',deviceNote:'Planeeri pikem katkestusteta aeg toetatud arvutis või sobivas iPadis. iPhone’is saad jätkata Õpitasku lühiharjutustega.'};
  }
  function build(modules={},now=Date.now(),{chemistry=null,chemistryAvailable=true,prefs={},fallback=null,bank=null,ieltsReview=null,ieltsReviewAt=0}={}){
-  if(!stamp(now))return {primary:null,resumes:[],sat:null};
-  const today=day(now),resumes=resumeChoices(modules,now),english=rows(modules[IELTS],now).filter(a=>completed(a,true)),chem=rows(modules[CHEM],now).filter(a=>completed(a)),bio=[...rows(modules[BIO],now),...rows(modules[BASICS],now)].filter(a=>completed(a));
+  if(!stamp(now))return {primary:null,resumes:[],sat:null,focus:null};
+  const today=day(now),focus=today>=IELTS_FOCUS.startsOn&&today<=IELTS_FOCUS.endsOn?{...IELTS_FOCUS}:null;
+  const resumes=resumeChoices(modules,now),english=rows(modules[IELTS],now).filter(a=>completed(a,true)&&(!focus||submittedEnglish(a))),chem=rows(modules[CHEM],now).filter(a=>completed(a)),bio=[...rows(modules[BIO],now),...rows(modules[BASICS],now)].filter(a=>completed(a));
   const production=english.filter(productive),productionToday=production.some(a=>day(a.completedAt)===today);
   // A local revision is only a navigation choice, never a canonical completion,
   // score, mastery judgement or evidence that the learner improved.
   const reviewAt=stamp(ieltsReviewAt)&&ieltsReviewAt<=now?ieltsReviewAt:0;
-  const urgentEnglish=!productionToday&&!(reviewAt&&day(reviewAt)===today);
+  const reviewDoneToday=!!reviewAt&&day(reviewAt)===today;
+  const urgentEnglish=!productionToday&&!reviewDoneToday;
   const reviewSource=production.find(a=>a.id===ieltsReview?.sessionId&&a.kind===ieltsReview?.kind);
   const review=reviewSource&&['draft','feedback','self-check'].includes(ieltsReview?.reason)?ieltsReview:null;
   const productionResume=resumes.find(r=>r.subject==='ielts'&&!r.timed&&['writing','speaking'].includes(r.skill));
-  const kinds=urgentEnglish?['writing','speaking']:['writing','speaking','reading','listening'];
-  const englishKind=productionResume?.skill||review?.kind||kinds.slice().sort((a,b)=>last(english,a)-last(english,b)||kinds.indexOf(a)-kinds.indexOf(b))[0];
+  const englishResume=focus?resumes.find(r=>r.subject==='ielts'&&!r.timed):productionResume;
+  // Self-check invitations are useful outside the focus, but must not keep
+  // unpractised skills behind a new writing/speaking review. A local revision
+  // done today releases the next route; it never advances skill recency.
+  const unfinishedReview=review&&(review.reason==='feedback'||review.reason==='draft'&&review.entry&&!review.entry.completedAt&&typeof review.entry.text==='string'&&review.entry.text.trim());
+  const nextReview=focus?(unfinishedReview&&!reviewDoneToday?review:null):review;
+  const kinds=focus?IELTS_SKILLS:urgentEnglish?['writing','speaking']:IELTS_SKILLS;
+  const englishKind=englishResume?.skill||nextReview?.kind||kinds.slice().sort((a,b)=>last(english,a)-last(english,b)||kinds.indexOf(a)-kinds.indexOf(b))[0];
   const candidates=[
-   {subject:'ielts',kind:'ielts-sample',key:'ielts:'+englishKind,title:englishKind==='writing'?'Üks oma vastus · IELTS Writing':englishKind==='speaking'?'Üks mõte oma sõnadega · IELTS Speaking':englishKind==='reading'?'Leian tekstist tõendi · IELTS Reading':'Kuulan ja kontrollin · IELTS Listening',href:'./ielts.html?guided=1&skill='+englishKind,skill:englishKind,last:last(english),reason:urgentEnglish?'Võtame ühe väikese kirjutamis- või rääkimisnäite. Vastuse kirjutad või ütled ise; seejärel saad siin äpis küsida tagasisidet ja proovida üht parandust.':'Järgmine IELTS-i oskus valitakse sinu salvestatud töö järgi. See on lühike harjutus, mitte tasemehinnang.'},
+   {subject:'ielts',kind:'ielts-sample',key:'ielts:'+englishKind,title:englishKind==='writing'?'Üks oma vastus · IELTS Writing':englishKind==='speaking'?'Üks mõte oma sõnadega · IELTS Speaking':englishKind==='reading'?'Leian tekstist tõendi · IELTS Reading':'Kuulan ja kontrollin · IELTS Listening',href:'./ielts.html?guided=1&skill='+englishKind+(focus?'&practice=next':''),skill:englishKind,last:last(english),reason:focus?'IELTS on praegu esikohal. Nelja oskuse seast pakun seda, mille salvestatud vastus on vanim või veel puudub. See on lühike harjutus; võid alati valida teise sammu või lõpetada.':urgentEnglish?'Võtame ühe väikese kirjutamis- või rääkimisnäite. Vastuse kirjutad või ütled ise; seejärel saad siin äpis küsida tagasisidet ja proovida üht parandust.':'Järgmine IELTS-i oskus valitakse sinu salvestatud töö järgi. See on lühike harjutus, mitte tasemehinnang.'},
    {subject:'chemistry',kind:chemistry?.eligible?'chemistry-skill':'chemistry-practice',key:chemistry?.eligible?'chemistry:'+chemistry.concept+':'+chemistry.skill:'chemistry',title:chemistry?.eligible?'Proovin keerulisemat keemiaseost uuesti':'Üks keemia alusmõte',href:'./quant.html?subject=chemistry&from=plan'+(chemistry?.eligible?'&concept='+encodeURIComponent(chemistry.concept)+'&skill='+encodeURIComponent(chemistry.skill):'&next=1'),module:CHEM,concept:chemistry?.concept,skill:chemistry?.skill,last:last(chem),reason:chemistry?.eligible?'Varasem vastus või kontroll jäi selles oskuses valeks või ebakindlaks. Proovi teist ülesannet; selgituse ja kalkulaatori saad vajadusel avada.':'Keemia alused toetavad nii IMAT-i kui ka Tartu ettevalmistust. Alusta ühest küsimusest ja peatu, kui soovid.'},
    {subject:'biology',kind:'biology-practice',key:'biology',title:'Jätkan bioloogia seoste harjutamist',href:'./imat.html?guided=8',last:last(bio),reason:'Bioloogia jääb Itaalia meditsiiniõppe ettevalmistuses kesksele kohale. Meenuta, proovi uut rakendust ja jätka soovi korral.'}
   ].filter(c=>c.subject!=='chemistry'||chemistryAvailable!==false||chemistry?.eligible||resumes.some(r=>r.subject==='chemistry'));
   const englishCandidate=candidates.find(c=>c.subject==='ielts');
   englishCandidate.last=Math.max(englishCandidate.last,reviewAt);
-  if(review&&!productionResume){Object.assign(englishCandidate,{kind:'ielts-revision',key:'ielts-review:'+review.sessionId,sessionId:review.sessionId,title:review.reason==='draft'?'Jätkan oma IELTS-i parandust':review.kind==='writing'?'Tagasiside ja parandus · IELTS Writing':'Tagasiside ja parandus · IELTS Speaking',href:'./ielts.html?guided=1&session='+encodeURIComponent(review.sessionId)+'&review=1#improve',reason:review.reason==='feedback'?'Sinu salvestatud tagasiside on vastuse kõrval. Vali üks soovitus ja paranda oma vastust; originaal jääb alles.':'Küsi siin äpis üht parandussoovitust, täpsusta oma vastust ja kontrolli muutust. Võid alati jätkata uue ülesande või teise ainega.'});}
+  if(nextReview&&!englishResume){Object.assign(englishCandidate,{kind:'ielts-revision',key:'ielts-review:'+nextReview.sessionId,sessionId:nextReview.sessionId,title:nextReview.reason==='draft'?'Jätkan oma IELTS-i parandust':nextReview.kind==='writing'?'Tagasiside ja parandus · IELTS Writing':'Tagasiside ja parandus · IELTS Speaking',href:'./ielts.html?guided=1&session='+encodeURIComponent(nextReview.sessionId)+'&review=1#improve',reason:nextReview.reason==='feedback'?'Sinu salvestatud tagasiside on vastuse kõrval. Vali üks soovitus ja paranda oma vastust; originaal jääb alles.':'Küsi siin äpis üht parandussoovitust, täpsusta oma vastust ja kontrolli muutust. Võid alati jätkata uue ülesande või teise ainega.'});}
   for(let i=0;i<candidates.length;i++){
    const c=candidates[i],resume=resumes.find(r=>r.subject===c.subject&&(c.subject!=='ielts'||!r.timed&&r.skill===englishKind));
    if(resume)candidates[i]={...c,...resume,last:c.last};
   }
   const available=candidates.filter(c=>!deferred(prefs,c.key,now)&&!deferred(prefs,c.subject,now));
-  available.sort((a,b)=>Number(b.subject==='ielts'&&urgentEnglish)-Number(a.subject==='ielts'&&urgentEnglish)||Number(a.last&&day(a.last)===today)-Number(b.last&&day(b.last)===today)||a.last-b.last);
+  available.sort((a,b)=>Number(b.subject==='ielts'&&(!!focus||urgentEnglish))-Number(a.subject==='ielts'&&(!!focus||urgentEnglish))||Number(a.last&&day(a.last)===today)-Number(b.last&&day(b.last)===today)||a.last-b.last);
   let primary=available[0]||null;
   const allCoreToday=candidates.every(c=>c.last&&day(c.last)===today);
-  if(allCoreToday){const other=resumes.find(r=>!['ielts','biology','chemistry'].includes(r.subject)&&!deferred(prefs,r.key,now)&&!deferred(prefs,r.subject,now));if(other)primary=other;}
+  if(allCoreToday&&!focus){const other=resumes.find(r=>!['ielts','biology','chemistry'].includes(r.subject)&&!deferred(prefs,r.key,now)&&!deferred(prefs,r.subject,now));if(other)primary=other;}
   if(!primary)primary={kind:'choice',key:'choice',subject:'choice',title:'Vali praegu endale sobiv samm',href:'./sat.html',reason:'Varasem töö jääb alles. Võid proovida lühikest SAT-i ülesannet, valida allpool teise aine või tänaseks lõpetada.'};
   // A new-feature invitation is a route to existing work, not a second daily
   // recommendation or a completion. Respect productive drafts before reviews.
   const feedbackKind=production.slice().sort((a,b)=>b.completedAt-a.completedAt)[0]?.kind==='writing'?'speaking':'writing';
-  const ieltsFeedbackHref=productionResume?.href||(review?englishCandidate.href:'./ielts.html?guided=1&skill='+feedbackKind);
-  return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs),ieltsFeedbackHref};
+  const ieltsFeedbackHref=productionResume?.href||(nextReview?'./ielts.html?guided=1&session='+encodeURIComponent(nextReview.sessionId)+'&review=1#improve':'./ielts.html?guided=1&skill='+feedbackKind);
+  return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs),ieltsFeedbackHref,focus};
  }
  return {DAY,day,rows,completed,build,satPrompt};
 });

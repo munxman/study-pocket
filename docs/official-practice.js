@@ -17,7 +17,7 @@
   if(stage==='targets')return {...base,title:'Jätkan SAT-i tulemuse järgi valitud teemasid',action:'Ava minu SAT-i järgmine samm',reason:'Lühiharjutused lähtuvad teemadest, mille sa tulemuse ülevaatest valisid. Ametlik Get Tailored Practice kasutab sinu Bluebooki vastuseid.',note:'Need on sinu valitud harjutussuunad, mitte kinnitatud oskuse või eksamivalmiduse hinnang.'};
   return {...base,action:'Vaata SAT-i proovi ja järgmist sammu'};
  }
- function suggest(modules,now,{model,bank,prefs={},officialModel=root.SatOfficial}={}){
+ function suggest(modules,now,{model,bank,prefs={},officialModel=root.SatOfficial,focus=null}={}){
   if(!model||!Number.isSafeInteger(now)||now<=0)return null;
   const valid=key=>model.rows(modules[key],now);
   const english=valid('hendrik-ielts-v1').filter(a=>model.completed(a,true));
@@ -29,6 +29,13 @@
   // a readiness threshold or a prerequisite to accessing the official links.
   const pref=id=>prefs.official?.[id]||{};
   if(Number.isSafeInteger(prefs.officialUntil)&&prefs.officialUntil>now)return null;
+  // The near-term IELTS priority changes the optional home invitation only.
+  // It never removes SAT/UT resources, marks a test done or starts a timed test.
+  if(focus?.subject==='ielts'){
+   const p=pref('ielts');
+   if(Number.isSafeInteger(p.doneAt)&&p.doneAt>0&&p.doneAt<=now||Number.isSafeInteger(p.until)&&p.until>now)return null;
+   return resources.find(r=>r.id==='ielts');
+  }
   // Keep one optional card and today's medical-study priorities unchanged.
   // A qualifying SAT invitation or its result review must not be starved by
   // an undismissed IELTS external-test invitation.

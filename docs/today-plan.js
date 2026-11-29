@@ -68,15 +68,19 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null,ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
   const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt}),r=plan?.primary||fallback;target.replaceChildren();
   feedbackIntroduction(plan?.ieltsFeedbackHref);
-  const label=element('p','JÄRGMINE SAMM MEDITSIINIÕPPE POOLE','backup-muted'),title=element('h2',r.title),reason=element('p',r.reason);
+  const label=element('p',plan?.focus&&r.subject==='ielts'?'IELTS ON PRAEGU ESIKOHAL':'JÄRGMINE SAMM MEDITSIINIÕPPE POOLE','backup-muted'),title=element('h2',r.title),reason=element('p',r.reason);
   const start=element('a',r.kind==='resume'?'Jätkan':r.kind==='ielts-revision'?'Parandan üht mõtet':r.kind==='video-help'?'Vaatan selle seose selgitust':'Proovin seda sammu','backup-primary');start.href=r.href;
   const note=element('p','Valik on sinu. Teised ained ja kahe minuti algus on allpool alati olemas.','backup-muted');
   target.append(label,title,reason,start);
+  if(plan?.focus){
+   target.append(element('p','Valmistume umbes 17. detsembri IELTS-iks. Järgmine soovitus lähtub sinu salvestatud tööst ja hoiab plaanis kõik neli oskust. Täpne eksamikuupäev on veel kinnitamata.','backup-muted'));
+   const practice=element('a','Pikemad IELTS-i proovid ja kõik neli oskust','backup-secondary');practice.href='./ielts.html#practice';target.append(practice);
+  }
   if(planError){const warning=element('p',planError);warning.setAttribute('role','alert');target.append(warning);}
   if(plan){
    const another=element('button','Valin teise sammu','backup-secondary');another.type='button';another.addEventListener('click',()=>{if(r.key==='choice'){document.getElementById('subject-choices')?.scrollIntoView({block:'start'});return;}savePlan(latest=>({...latest,deferred:{...(latest.deferred||{}),[r.key]:Date.now()+86400000,[r.subject]:Date.now()+86400000}}));draw();target.querySelector('a')?.focus();});target.append(another);
    if(plan.resumes.length){const details=element('details'),summary=element('summary','Muu pooleli töö jääb alles');details.append(summary);for(const item of plan.resumes){const p=element('p'),a=element('a',item.title);a.href=item.href;p.append(a);details.append(p);}target.append(details);}
-   const official=window.OfficialPractice?.suggest(modules,now,{model:window.MedicalPlan,bank,prefs:planPrefs,officialModel:window.SatOfficial})||(!window.OfficialPractice&&plan.sat?{...plan.sat,id:'sat',action:'Vaata ametlikku SAT-i proovi',note:plan.sat.deviceNote}:null);
+   const official=window.OfficialPractice?.suggest(modules,now,{model:window.MedicalPlan,bank,prefs:planPrefs,officialModel:window.SatOfficial,focus:plan.focus})||(!window.OfficialPractice&&!plan.focus&&plan.sat?{...plan.sat,id:'sat',action:'Vaata ametlikku SAT-i proovi',note:plan.sat.deviceNote}:null);
    if(official){const box=element('aside',null,'today-sat-baseline'),title=element('h3',official.title),reason=element('p',official.reason),note=element('p',official.note,'backup-muted'),link=element('a',official.action,'backup-secondary');link.href=official.href;if(!official.local){link.target='_blank';link.rel='noopener noreferrer';}box.append(title,reason,note,link);
     if(official.deviceHref){const devices=element('a','Milline seade sobib?');devices.href=official.deviceHref;devices.target='_blank';devices.rel='noopener noreferrer';box.append(devices);}
     if(official.answersHref){const details=element('details'),summary=element('summary','Pärast lahendamist: vastused'),answers=element('a','Võrdlen TÜ vastustega');answers.href=official.answersHref;answers.target='_blank';answers.rel='noopener noreferrer';details.append(summary,answers);box.append(details);}
