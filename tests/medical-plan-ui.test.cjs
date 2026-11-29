@@ -15,6 +15,7 @@ const R = require('../src/ielts-improvement-model.js');
 const DAY = 86400000, NOW = Date.parse('2026-11-17T10:00:00Z');
 const CK = C.key, IK = I.KEY, BK = 'hendrik-imat-bio-v1', PK = 'hendrik-physics-v1';
 const PLAN_PREFS = 'opitasku-medical-guidance-v1';
+const FEEDBACK_NOTICE = 'opitasku-ielts-feedback-notice-v1';
 const script = fs.readFileSync(require.resolve('../src/today-plan.js'), 'utf8');
 
 // Production home handlers with a small simulated DOM. No browser/layout claim.
@@ -33,8 +34,8 @@ class Element {
 }
 function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false, improvement = false} = {}) {
   const original = structuredClone(modules), local = new Map(Object.entries(prefs)), writes = [], subscriptions = {}, events = {};
-  const target = new Element('section'), welcome = new Element('section'), choices = new Element('div');
-  const ids = {'today-plan': target, 'video-welcome': welcome, 'subject-choices': choices};
+  const target = new Element('section'), welcome = new Element('section'), choices = new Element('div'), feedbackNotice = new Element('section');
+  const ids = {'today-plan': target, 'video-welcome': welcome, 'subject-choices': choices, 'ielts-feedback-notice':feedbackNotice};
   let broken = corrupt;
   class Clock extends Date { static now() { return NOW; } }
   const context = {Date: Clock, Intl,
@@ -50,7 +51,7 @@ function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writ
   if (improvement) context.IELTSImprovementModel = R;
   context.window = context; context.globalThis = context;
   vm.runInNewContext(script, context, {filename: 'today-plan.js'});
-  return {target, welcome, choices, modules, original, local, writes, location: context.location, pageshow:()=>events.pageshow(),
+  return {target, welcome, choices, feedbackNotice, modules, original, local, writes, location: context.location, pageshow:()=>events.pageshow(),storage:key=>events.storage({key}),
     find: label => target.all().find(x => x.textContent === label),
     primary: () => target.children.find(x => x.tagName === 'a' && x.className === 'backup-primary'),
     refresh: key => subscriptions[key](),
@@ -212,4 +213,66 @@ test('corrupt local review storage retains study choices and falls back without 
  assert.ok(h.primary());assert.match(h.primary().href,/ielts\.html/);
  assert.doesNotMatch(h.primary().href,/review=1/);assert.equal(h.local.get(R.KEY),'{broken');
  h.find('Valin teise sammu').click();assert.match(h.primary().href,/subject=chemistry/);
+});
+
+test('new feedback invitation is discoverable above the next step without changing its priority or learning records',()=>{
+ const html=fs.readFileSync(require.resolve('../src/index.html'),'utf8');
+ assert.ok(html.indexOf('id="ielts-feedback-notice"')<html.indexOf('id="today-plan"'));
+ const h=screen({modules:modules(),improvement:true});
+ assert.equal(h.feedbackNotice.hidden,false);assert.match(h.feedbackNotice.text(),/IELTS-i tagasiside siin äpis/);
+ assert.match(h.feedbackNotice.text(),/kirja pandud Speaking/);assert.match(h.feedbackNotice.text(),/internetti/);
+ assert.match(h.feedbackNotice.text(),/alati edasi õppida/);
+ assert.equal(h.feedbackNotice.all().some(n=>n.role==='dialog'||n.disabled),false);
+ assert.ok(h.primary());assert.deepEqual(h.modules,h.original);assert.equal(h.writes.length,0);
+});
+
+test('feedback invitation resumes a worked production draft before an older review and keeps its exact identity',()=>{
+ const state=modules(),source=state[IK].sessions[0];
+ state[IK].evaluations=[{id:'old-feedback',sessionId:source.id,at:NOW-DAY,kind:'writing',source:'Teacher',feedback:'Explain one reason.'}];
+ const a=I.start(state[IK],{kind:'speaking',taskIds:['own-speaking-draft'],title:'Saved draft'},NOW-5000);
+ a.texts={'own-speaking-draft':'A sentence I have already started.'};
+ const h=screen({modules:state,improvement:true}),link=h.feedbackNotice.querySelector('a');
+ assert.match(link.href,/skill=speaking/);assert.ok(link.href.includes('session='+encodeURIComponent(a.id)));
+ assert.doesNotMatch(link.href,/review=1/);assert.deepEqual(state,h.original);assert.equal(h.writes.length,0);
+});
+
+test('feedback invitation opens an eligible submitted response even when chemistry is the daily next step',()=>{
+ const state=modules(),source=productive('writing',NOW-1000);state[IK].sessions.push(source);
+ const h=screen({modules:state,improvement:true});
+ assert.match(h.primary().href,/subject=chemistry/);
+ const link=h.feedbackNotice.querySelector('a');assert.ok(link.href.includes('session='+encodeURIComponent(source.id)));
+ assert.match(link.href,/review=1#improve$/);assert.deepEqual(state,h.original);
+ link.click();assert.equal(h.local.get(FEEDBACK_NOTICE),'dismissed');
+ assert.deepEqual(state,h.original);assert.deepEqual(h.writes.map(x=>x[0]),[FEEDBACK_NOTICE]);
+ h.pageshow();assert.equal(h.feedbackNotice.hidden,true);assert.match(h.primary().href,/subject=chemistry/);
+});
+
+test('new learner invitation enters one short productive task; guests do not select its topic or answer',()=>{
+ for(const state of [{}, {[IK]:{...I.fresh(),sessions:[{...productive('writing',NOW-1000),participant:'guest'}]}}]){
+  const h=screen({modules:state,improvement:true});
+  assert.equal(h.feedbackNotice.querySelector('a').href,'./ielts.html?guided=1&skill=writing');
+  assert.deepEqual(state,h.original);assert.equal(h.writes.length,0);
+ }
+});
+
+test('feedback notice dismissal survives reload and another-tab dismissal without hiding study choices',()=>{
+ const h=screen({modules:modules(),improvement:true});
+ h.feedbackNotice.all().find(n=>n.tagName==='button').click();assert.equal(h.feedbackNotice.hidden,true);
+ assert.ok(h.primary());assert.deepEqual(h.writes.map(x=>x[0]),[FEEDBACK_NOTICE]);
+ const reopened=screen({modules:modules(),prefs:Object.fromEntries(h.local),improvement:true});
+ assert.equal(reopened.feedbackNotice.hidden,true);assert.ok(reopened.primary());assert.equal(reopened.writes.length,0);
+ const other=screen({modules:modules()});other.local.set(FEEDBACK_NOTICE,'dismissed');other.storage(FEEDBACK_NOTICE);
+ assert.equal(other.feedbackNotice.hidden,true);assert.ok(other.primary());
+});
+
+test('blocked or unreadable notice storage never alters work or prevents current-page dismissal',()=>{
+ for(const config of [{writeFailure:true},{prefs:{[FEEDBACK_NOTICE]:'unexpected existing data'}}]){
+  const h=screen({modules:modules(),...config}),old=h.local.get(FEEDBACK_NOTICE);
+  h.feedbackNotice.all().find(n=>n.tagName==='button').click();h.pageshow();
+  assert.equal(h.feedbackNotice.hidden,true);assert.equal(h.local.get(FEEDBACK_NOTICE),old);
+  assert.ok(h.primary());assert.deepEqual(h.modules,h.original);
+ }
+ const corrupt=screen({modules:modules(),corrupt:true});
+ assert.equal(corrupt.feedbackNotice.querySelector('a').href,'./ielts.html');
+ assert.deepEqual(corrupt.modules,corrupt.original);assert.equal(corrupt.writes.length,0);
 });

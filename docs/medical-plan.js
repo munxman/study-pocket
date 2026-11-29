@@ -92,7 +92,11 @@
   const allCoreToday=candidates.every(c=>c.last&&day(c.last)===today);
   if(allCoreToday){const other=resumes.find(r=>!['ielts','biology','chemistry'].includes(r.subject)&&!deferred(prefs,r.key,now)&&!deferred(prefs,r.subject,now));if(other)primary=other;}
   if(!primary)primary={kind:'choice',key:'choice',subject:'choice',title:'Vali praegu endale sobiv samm',href:'./sat.html',reason:'Varasem töö jääb alles. Võid proovida lühikest SAT-i ülesannet, valida allpool teise aine või tänaseks lõpetada.'};
-  return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs)};
+  // A new-feature invitation is a route to existing work, not a second daily
+  // recommendation or a completion. Respect productive drafts before reviews.
+  const feedbackKind=production.slice().sort((a,b)=>b.completedAt-a.completedAt)[0]?.kind==='writing'?'speaking':'writing';
+  const ieltsFeedbackHref=productionResume?.href||(review?englishCandidate.href:'./ielts.html?guided=1&skill='+feedbackKind);
+  return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs),ieltsFeedbackHref};
  }
  return {DAY,day,rows,completed,build,satPrompt};
 });

@@ -33,6 +33,7 @@
 if(typeof window!=='undefined'&&window.document){(()=>{
  const target=document.getElementById('today-plan');if(!target)return;
  const welcome=document.getElementById('video-welcome'),prefKey='opitasku-video-guidance-v1';let prefs={};
+ const feedbackNotice=document.getElementById('ielts-feedback-notice'),feedbackNoticeKey='opitasku-ielts-feedback-notice-v1';let feedbackNoticeDismissed=false;
  const planKey='opitasku-medical-guidance-v1';let planPrefs={},planError='';
  try{const raw=JSON.parse(localStorage.getItem(prefKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))prefs=raw;}catch{}
  try{const raw=JSON.parse(localStorage.getItem(planKey)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))planPrefs=raw;}catch{}
@@ -46,7 +47,18 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const close=element('button','Selge','backup-secondary');close.type='button';close.addEventListener('click',()=>{prefs.welcomeDismissed=true;savePrefs();introduction();target.querySelector('a')?.focus();});
   welcome.append(title,note,close);
  }
- function draw(){introduction();try{planPrefs=readPlan();}catch{planPrefs={};}const store=window.BackupStore;if(!store||store.corrupt()){target.hidden=true;return;}
+ function feedbackIntroduction(href='./ielts.html'){
+  if(!feedbackNotice)return;
+  let saved;try{saved=localStorage.getItem(feedbackNoticeKey);}catch{}
+  feedbackNotice.hidden=feedbackNoticeDismissed||saved==='dismissed';feedbackNotice.replaceChildren();if(feedbackNotice.hidden)return;
+  const dismiss=()=>{feedbackNoticeDismissed=true;try{const latest=localStorage.getItem(feedbackNoticeKey);if(latest===null||latest==='dismissed')localStorage.setItem(feedbackNoticeKey,'dismissed');}catch{}};
+  const title=element('h2','Uus: IELTS-i tagasiside siin äpis');
+  const note=element('p','Salvesta oma Writing- või kirja pandud Speaking-vastus. Küsi siin üht konkreetset parandussoovitust, muuda oma teksti ja kontrolli parandust. ChatGPT-sse pole vaja midagi kopeerida.');
+  const open=element('a','Proovin IELTS-i tagasisidet','backup-primary');open.href=href;open.addEventListener('click',dismiss);
+  const close=element('button','Selge · peida teade','backup-secondary');close.type='button';close.addEventListener('click',()=>{dismiss();feedbackNotice.hidden=true;target.querySelector('a')?.focus();});
+  feedbackNotice.append(title,note,open,close,element('p','Tagasiside vajab internetti. Võid alati edasi õppida või valida teise aine.','backup-muted'));
+ }
+ function draw(){introduction();try{planPrefs=readPlan();}catch{planPrefs={};}const store=window.BackupStore;if(!store||store.corrupt()){target.hidden=true;feedbackIntroduction();return;}
   const now=Date.now(),modules=store.snapshot().modules,bridge=window.ConceptLinks?.recommend(modules),bank=window.VIDEO_CONTENT;
   const due=bank&&window.VideoLinks?.recommendation(modules,bank,now);
   const help=window.TodayPlan.visibleHelp(bank&&window.VideoLinks?.suggestedHelp(modules,bank,now),prefs,now);
@@ -55,6 +67,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const improvement=window.IELTSImprovementModel,notebook=improvement?.read(localStorage),ieltsState=modules['hendrik-ielts-v1'];
   const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null,ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
   const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt}),r=plan?.primary||fallback;target.replaceChildren();
+  feedbackIntroduction(plan?.ieltsFeedbackHref);
   const label=element('p','JÄRGMINE SAMM MEDITSIINIÕPPE POOLE','backup-muted'),title=element('h2',r.title),reason=element('p',r.reason);
   const start=element('a',r.kind==='resume'?'Jätkan':r.kind==='ielts-revision'?'Parandan üht mõtet':r.kind==='video-help'?'Vaatan selle seose selgitust':'Proovin seda sammu','backup-primary');start.href=r.href;
   const note=element('p','Valik on sinu. Teised ained ja kahe minuti algus on allpool alati olemas.','backup-muted');
@@ -90,5 +103,5 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  }
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);
- window.addEventListener('storage',event=>{if(event.key===planKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
+ window.addEventListener('storage',event=>{if(event.key===planKey||event.key===feedbackNoticeKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
 })();}
