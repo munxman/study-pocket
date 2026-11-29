@@ -136,13 +136,15 @@ test('SAT requires answer and confidence, freezes submission, and never grants o
 test('SAT offers voluntary one-click continuation beyond two steps and preserves reserved later questions', () => {
   let h = screen();
   const frozen = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 52; i++) {
     assert.equal(M.getSection(h.active().videoId), i % 2 === 0 ? 'maths' : 'english');
     assert.equal(h.state().sessions.length, i + 1);
     assert.equal(h.active().assisted, false);
-    assert.equal(h.active().questionIndex, 0, 'the later question is not consumed by same-visit continuation');
-    assert.equal(h.active().repeatedQuestion, i >= 8);
-    if (i >= 8) assert.match(h.main.innerHTML, /varem vastatud küsimuse kordus/);
+    assert.notEqual(h.active().questionIndex, 1, 'the later question is not consumed by same-visit continuation');
+    assert.equal(h.active().questionIndex === 0, i < 8, 'all eight baselines precede extra practice');
+    assert.equal(h.active().repeatedQuestion, i >= 40);
+    assert.equal(h.active().delayedEligibleAtStart, false);
+    if (i >= 40) assert.match(h.main.innerHTML, /varem vastatud küsimuse kordus/);
     answer(h, {correct: i % 3 !== 0});
     const a = h.active();
     assert.equal(a.delayedProbe, false);
@@ -153,7 +155,7 @@ test('SAT offers voluntary one-click continuation beyond two steps and preserves
     assert.match(h.main.innerHTML, /Peatun praegu/);
     assert.doesNotMatch(h.main.innerHTML, /Praeguseks piisab|Kaks õppesammu|samm \d+\/2/);
     assert.equal(h.state().sessions.length, i + 1, 'showing a result never autostarts another attempt');
-    if (i === 1 || i === 9) {
+    if (i === 1 || i === 39 || i === 51) {
       const oldId = h.active().id;
       h = screen({search: h.search(), initial: Object.fromEntries(h.rows)});
       assert.equal(h.active().id, oldId, 'step=2 and later bookmarks reload the exact completed result');
@@ -161,8 +163,9 @@ test('SAT offers voluntary one-click continuation beyond two steps and preserves
       assert.equal(h.state().sessions.length, i + 1);
       assert.match(h.main.innerHTML, /data-action="next"/);
     }
-    if (i < 9) h.click('data-action', 'next');
+    if (i < 51) h.click('data-action', 'next');
   }
+  assert.equal(new Set(h.state().sessions.map(a => a.questionId)).size, 40, 'all 32 extra variants were used before repeating');
   for (const old of frozen) {
     const a = h.state().sessions.find(a => a.id === old.id);
     assert.deepEqual({id: a.id, selected: a.selected, answeredAt: a.answeredAt, correct: a.correct}, old);
@@ -196,26 +199,26 @@ test('SAT returns to the exact due missed skill without autohelp and preserves t
 
 test('SAT offers familiar same-day repetition explicitly instead of silently consuming another question', () => {
   const state = E.fresh();
-  for (const id of M.sections.maths) completed(state, id, NOW - 1000);
+  for (const id of M.sections.maths) for (let i = 0; i < 5; i++) completed(state, id, NOW - 1000 + i);
   const h = screen({search: '?section=maths', initial: {[E.MODULE_ID]: state}});
-  assert.equal(h.state().sessions.length, 4); assert.equal(h.writes.length, 0);
+  assert.equal(h.state().sessions.length, 20); assert.equal(h.writes.length, 0);
   assert.match(h.main.innerHTML, /data-action="repeat"/);
   assert.doesNotMatch(h.main.innerHTML, /järgmiseks päevaks|oota homseni/);
   h.click('data-action', 'repeat');
-  assert.equal(h.state().sessions.length, 5);
-  assert.equal(h.active().questionIndex, 0); assert.equal(h.active().repeatedQuestion, true);
+  assert.equal(h.state().sessions.length, 21);
+  assert.equal(h.active().questionIndex, 2); assert.equal(h.active().repeatedQuestion, true);
   assert.equal(h.active().delayedEligibleAtStart, false);
 });
 
 test('explicit SAT section choice can start familiar practice immediately after a result', () => {
   const state = E.fresh();
-  for (const id of M.sections.maths) completed(state, id, NOW - 1000);
+  for (const id of M.sections.maths) for (let i = 0; i < 5; i++) completed(state, id, NOW - 1000 + i);
   const english = completed(state, M.sections.english[0], NOW - 500);
   const h = screen({search: '?session=' + english.id + '&step=2', initial: {[E.MODULE_ID]: state}});
   h.click('data-section', 'maths');
-  assert.equal(h.state().sessions.length, 6);
+  assert.equal(h.state().sessions.length, 22);
   assert.equal(h.active().repeatedQuestion, true);
-  assert.equal(h.active().questionIndex, 0);
+  assert.equal(h.active().questionIndex, 2);
   assert.equal(h.active().answeredAt, 0);
   assert.match(h.main.innerHTML, /id="sat-answer"/);
   assert.doesNotMatch(h.main.innerHTML, /data-action="repeat"/);
@@ -317,4 +320,40 @@ test('SAT storage failure is explicit and preserves the existing stored history'
   const state = E.fresh(), h = screen({initial: {[E.MODULE_ID]: state}, failWrites: true});
   assert.match(h.main.innerHTML, /Salvestamine ei õnnestunud/);
   assert.deepEqual(h.state(), state); assert.deepEqual(h.writes, []);
+});
+
+
+test('fresh SAT variants resume offline with original selection and retain practice labels after reload', () => {
+  const state = E.fresh();
+  for (const id of M.sections.maths) completed(state, id, NOW - 1000);
+  const h = screen({search: '?section=maths', initial: {[E.MODULE_ID]: state}, online: false});
+  assert.equal(h.active().questionIndex, 2); assert.equal(h.active().repeatedQuestion, false);
+  assert.match(h.main.innerHTML, /Uus ülesanne selle SAT-i teema harjutamiseks/);
+  h.change('choice', 1); h.change('confidence', 'unsure');
+  const pending = h.active();
+  const reload = screen({search: h.search(), initial: Object.fromEntries(h.rows), online: false});
+  assert.deepEqual(reload.active(), pending);
+  assert.match(reload.main.innerHTML, /Uus ülesanne selle SAT-i teema harjutamiseks/);
+  answer(reload, {correct: false});
+  assert.equal(reload.active().delayedProbe, false);
+  assert.match(reload.main.innerHTML, /data-action="next"/);
+  const frozen = reload.active(); reload.connection(true);
+  assert.deepEqual(reload.active(), frozen);
+  reload.click('data-action', 'next');
+  assert.equal(M.getSection(reload.active().videoId), 'english');
+  assert.ok(reload.state().sessions.find(a => a.id === frozen.id).answeredAt);
+});
+
+test('next continues fresh Maths when English is exhausted, while explicit English remains available', () => {
+  const state = E.fresh();
+  for (const id of M.sections.english) for (let i = 0; i < 5; i++) completed(state, id, NOW - 1000 + i);
+  const a = completed(state, M.sections.maths[0], NOW - 500);
+  const h = screen({search: '?session=' + a.id, initial: {[E.MODULE_ID]: state}});
+  h.click('data-action', 'next');
+  assert.equal(M.getSection(h.active().videoId), 'maths');
+  assert.equal(h.active().videoId, M.sections.maths[1]);
+  answer(h); h.click('data-section', 'english');
+  assert.equal(h.active().repeatedQuestion, true);
+  assert.match(h.main.innerHTML, /varem vastatud küsimuse kordus/);
+  assert.notEqual(h.active().questionIndex, 1);
 });

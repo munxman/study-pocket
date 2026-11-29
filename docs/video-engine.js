@@ -31,7 +31,18 @@
       }
       ids.add(question.id);
     }
+    if (item.practiceQuestionIndices !== undefined &&
+        (item.domain !== 'sat' || !item.exams?.includes('SAT') ||
+         !Array.isArray(item.practiceQuestionIndices) || !item.practiceQuestionIndices.length ||
+         new Set(item.practiceQuestionIndices).size !== item.practiceQuestionIndices.length ||
+         item.practiceQuestionIndices.some(index => !Number.isInteger(index) || index < 2 || index >= item.questions.length))) {
+      throw Error('SAT-i harjutusvalik vajab kontrollimist.');
+    }
     return item;
+  }
+
+  function isPracticeQuestion(bank, session) {
+    return !!video(bank, session.videoId).practiceQuestionIndices?.includes(session.questionIndex);
   }
 
   function question(bank, session) {
@@ -56,6 +67,9 @@
         throw Error('Varasem videoharjutus vajab kontrollimist.');
       }
       const q = question(bank, session);
+      if (isPracticeQuestion(bank, session) && (session.delayedEligibleAtStart || session.delayedProbe)) {
+        throw Error('Harjutusvariandi meenutamise kirje vajab kontrollimist.');
+      }
       for (const key of ['openedAt', 'helpedAt', 'lastExposureAt', 'answeredAt', 'completedAt']) {
         if (session[key] !== 0 && !validTime(session[key])) throw Error('Harjutuse kuupäev vajab kontrollimist.');
       }
@@ -100,23 +114,44 @@
     return !!card && now >= card.due && now - card.lastExposure >= DAY;
   }
 
-  function start(state, bank, now = Date.now(), videoId) {
+  // One read-only selector is shared by starting and SAT navigation. Existing
+  // attempts keep their exact question; the extra SAT pool never spends the
+  // original later-retrieval item or earns delayed-recall credit.
+  function nextQuestionIndex(state, bank, now = Date.now(), videoId) {
     if (!validTime(now)) throw Error('Harjutuse kuupäev vajab kontrollimist.');
     const item = video(bank, videoId);
     const waiting = state.sessions.find(session => session.videoId === videoId && session.stage === 'question');
-    if (waiting) {
-      question(bank, waiting);
-      state.activeId = waiting.id;
-      return waiting;
+    if (waiting) { question(bank, waiting); return waiting.questionIndex; }
+    const answered = state.sessions.filter(session => session.videoId === videoId && session.answeredAt);
+    if (!answered.length) return 0;
+    const used = seen(state, videoId), due = eligible(state.cards[videoId], now);
+    const practice = item.practiceQuestionIndices;
+    if (practice) {
+      answered.sort((a, b) => a.answeredAt - b.answeredAt || a.id.localeCompare(b.id));
+      if (due) {
+        if (!used.has(1)) return 1;
+        if (!used.has(0)) return 0;
+        const lastRetrieval = answered.filter(a => a.questionIndex === 0 || a.questionIndex === 1).at(-1);
+        return lastRetrieval?.questionIndex === 1 ? 0 : 1;
+      }
+      const unused = practice.find(index => !used.has(index));
+      if (unused !== undefined) return unused;
+      const lastPractice = answered.filter(a => practice.includes(a.questionIndex)).at(-1);
+      return practice[(practice.indexOf(lastPractice?.questionIndex) + 1) % practice.length];
     }
+    // Legacy and non-SAT practice retain the original two-question contract.
+    const unseenIndex = item.questions.findIndex((q, index) => !used.has(index));
+    return !due ? answered.at(-1).questionIndex :
+      unseenIndex >= 0 ? unseenIndex : (answered.at(-1).questionIndex + 1) % item.questions.length;
+  }
+
+  function start(state, bank, now = Date.now(), videoId) {
+    const questionIndex = nextQuestionIndex(state, bank, now, videoId);
+    const item = video(bank, videoId);
+    const waiting = state.sessions.find(session => session.videoId === videoId && session.stage === 'question');
+    if (waiting) { state.activeId = waiting.id; return waiting; }
     const answered = state.sessions.filter(session => session.videoId === videoId && session.answeredAt);
     const used = seen(state, videoId);
-    const unseenIndex = item.questions.findIndex((q, index) => !used.has(index));
-    // Keep the different application untouched until a genuinely later due visit.
-    // An explicit same-day repeat stays available, but repeats the last item.
-    const due = eligible(state.cards[videoId], now);
-    const questionIndex = answered.length === 0 ? 0 : !due ? answered.at(-1).questionIndex :
-      unseenIndex >= 0 ? unseenIndex : (answered.at(-1).questionIndex + 1) % item.questions.length;
     state.serial++;
     const id = 'video-' + (globalThis.crypto?.randomUUID?.() || now.toString(36) + '-' + state.serial + '-' + Math.random().toString(36).slice(2));
     const session = {
@@ -125,7 +160,7 @@
       openedAt: 0, helpedAt: 0, lastExposureAt: 0, exposures: [], answeredAt: 0, completedAt: 0,
       selected: null, confidence: null, correct: null, answerKeyAtSubmission: null, assisted: false, independent: false,
       initialProbe: answered.length === 0, repeatedQuestion: used.has(questionIndex),
-      delayedEligibleAtStart: eligible(state.cards[videoId], now), delayedProbe: false,
+      delayedEligibleAtStart: !item.practiceQuestionIndices?.includes(questionIndex) && eligible(state.cards[videoId], now), delayedProbe: false,
       ordinaryBlockCredit: false, chainCredit: false, masteryCredit: false
     };
     state.sessions.push(session);
@@ -162,14 +197,16 @@
     session.completedAt = now;
     session.stage = 'done';
     session.independent = !session.assisted;
-    session.delayedProbe = !session.initialProbe && session.delayedEligibleAtStart && session.independent && eligible(old, now);
+    const practice = isPracticeQuestion(bank, session);
+    if (practice) session.delayedEligibleAtStart = false;
+    session.delayedProbe = !practice && !session.initialProbe && session.delayedEligibleAtStart && session.independent && eligible(old, now);
     const good = session.delayedProbe && session.correct && session.confidence === 'sure';
     const intervalDays = good ? Math.min(7, (old?.intervalDays || 1) * 2) : 1;
     state.cards[session.videoId] = {
       lastAt: now, lastExposure: Math.max(now, session.lastExposureAt, old?.lastExposure || 0),
       due: now + DAY * intervalDays, intervalDays,
       delayedSuccesses: good ? (old?.delayedSuccesses || 0) + 1 : 0,
-      needsHelp: !session.correct || session.confidence !== 'sure'
+      needsHelp: !session.correct || session.confidence !== 'sure' || (practice && old?.needsHelp === true)
     };
     return true;
   }
@@ -180,5 +217,5 @@
       .sort((a, b) => state.cards[a.id].due - state.cards[b.id].due);
   }
 
-  return {MODULE_ID, DAY, HELP_KINDS, CONFIDENCES, fresh, restore, active, video, question, seen, eligible, start, expose, submit, dueVideos};
+  return {MODULE_ID, DAY, HELP_KINDS, CONFIDENCES, fresh, restore, active, video, question, isPracticeQuestion, seen, eligible, nextQuestionIndex, start, expose, submit, dueVideos};
 });

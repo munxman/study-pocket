@@ -1440,3 +1440,129 @@
     }
   ]
 }));
+
+// Additional original practice stays separate from each item's initial and
+// reserved later questions. Video/source metadata and historical indices stay.
+(function(root){
+ const bank=typeof module==='object'&&module.exports?module.exports:root.VIDEO_CONTENT;
+ const practice={
+  'sat-linear-equation':[
+   ['fractional_equation_both_sides','What value of x satisfies (3x − 4)/2 = (x + 8)/3?',
+    ['2','4','7','14'],1,
+    'Remove the denominators by multiplying both sides by 6. This gives 3(3x − 4) = 2(x + 8), so 9x − 12 = 2x + 16. Hence 7x = 28 and x = 4. Substitution gives 4 on both sides of the original equation.'],
+   ['distribution_negative_multiplier','What value of x satisfies 5 − 2(3x − 4) = x − 8?',
+    ['−3','1','3','7'],2,
+    'Distribute −2 to both terms: −2(3x − 4) = −6x + 8. The equation becomes 13 − 6x = x − 8. Adding 6x and 8 to both sides gives 21 = 7x, so x = 3. The minus sign must affect the −4 as well as the 3x.'],
+   ['fractional_equation_distribution','What value of x satisfies 3(x + 2)/4 − (x − 1)/2 = 5?',
+    ['4','8','10','12'],3,
+    'Multiply every term by 4: 3(x + 2) − 2(x − 1) = 20. Distributing gives 3x + 6 − 2x + 2 = 20, so x + 8 = 20 and x = 12. Both the denominator and the minus sign must be handled for the second fraction.'],
+   ['fractional_equation_cross_products','What value of x satisfies (2x + 3)/5 = (x − 1)/2?',
+    ['11','−11','1','5.5'],0,
+    'Multiply both sides by 10 to obtain 2(2x + 3) = 5(x − 1). Thus 4x + 6 = 5x − 5, so x = 11. Checking the original fractions gives 25/5 = 10/2 = 5.']
+  ],
+  'sat-linear-model':[
+   ['intercept_in_context','A delivery service models its charge, in euros, by C = 6 + 2.5d, where d is the distance in kilometres. What does the number 6 represent?',
+    ['The charge for each kilometre travelled','The distance covered for each euro paid','The predicted charge when the distance is 0 kilometres','The greatest possible delivery distance'],2,
+    'Set d = 0 to isolate the fixed part of the charge: C = 6. The model therefore has a €6 starting charge, while 2.5 is the additional charge per kilometre.'],
+   ['linear_model_from_two_points','A tank drains at a constant rate. It contains 46 litres after 2 minutes and 28 litres after 5 minutes. Which equation models the volume V, in litres, after t minutes, while the tank is draining?',
+    ['V = 46 − 6t','V = 58 + 6t','V = 18 − 3t','V = 58 − 6t'],3,
+    'First find the rate: (28 − 46)/(5 − 2) = −18/3 = −6 litres per minute. Two minutes before the 46-litre measurement, the model predicts 46 + 12 = 58 litres. Thus V = 58 − 6t; it gives both stated measurements.'],
+   ['compare_linear_models','Two equipment rentals charge C₁ = 18 + 4h and C₂ = 6 + 7h euros for h hours. At what rental duration do the charges become equal?',
+    ['4 hours','6 hours','8 hours','12 hours'],0,
+    'Compare the two charges for the same h: 18 + 4h = 6 + 7h. The €12 difference in starting charges is offset by a €3 difference per hour, so h = 12/3 = 4. Both rentals then cost €34.'],
+   ['slope_as_change','The total mass M, in grams, of a package containing n identical parts is modelled by M = 18 + 2.4n. How much does its mass increase when the number of parts rises from 3 to 8?',
+    ['7.2 grams','12 grams','19.2 grams','30 grams'],1,
+    'The packaging contributes the same 18 grams both times. Only the five added parts change the mass: 2.4 × (8 − 3) = 12 grams. Using the total mass for eight parts would answer a different question.']
+  ],
+  'sat-area-volume':[
+   ['rectangular_prism_volume','A rectangular box has interior length 8 cm, width 5 cm and height 3 cm. What is its interior volume?',
+    ['40 cm³','80 cm³','120 cm³','240 cm³'],2,
+    'A layer covering the base has area 8 × 5 = 40 cm². Extending that base through the 3 cm height gives 40 × 3 = 120 cm³. Multiplying only length and width gives area, not volume.'],
+   ['composite_area_triangle_cutout','A 12 cm by 7 cm rectangular sheet has a right-triangular corner removed. The perpendicular sides of the removed triangle are 4 cm and 3 cm. What area of the sheet remains?',
+    ['72 cm²','78 cm²','80 cm²','84 cm²'],1,
+    'Find the whole area and subtract only the removed piece. The rectangle has area 12 × 7 = 84 cm²; the right triangle has area (4 × 3)/2 = 6 cm². The remaining area is 84 − 6 = 78 cm².'],
+   ['cylinder_height_from_volume','A cylinder has diameter 10 cm and volume 150π cm³. Using V = πr²h, what is its height h?',
+    ['1.5 cm','3 cm','6 cm','15 cm'],2,
+    'Convert the diameter to radius first: r = 5 cm. The base area is 25π cm², so h = volume/base area = 150π/25π = 6 cm. The supplied formula still requires choosing the radius rather than using the diameter as r.'],
+   ['volume_scale_factor','One cube has edge length 3 cm and another has edge length 6 cm. How many times the volume of the smaller cube is the volume of the larger cube?',
+    ['2 times','4 times','6 times','8 times'],3,
+    'Each of the three dimensions doubles. Volume therefore changes by 2 × 2 × 2 = 8. Equivalently, compare 6³/3³ = 216/27 = 8; the factor 4 would describe the change in corresponding face areas.']
+  ],
+  'sat-mean-median':[
+   ['mean_and_even_median','Six measurements are 4, 6, 7, 9, 12 and 16. What are their mean and median?',
+    ['Mean 9, median 8','Mean 8, median 9','Mean 9, median 7','Mean 10, median 8'],0,
+    'The total is 54, so the mean is 54/6 = 9. There are six ordered values, so the median is the average of the third and fourth: (7 + 9)/2 = 8. A single middle value is not enough when the count is even.'],
+   ['recover_value_from_mean','Five scores have a mean of 14. Four of the scores are 8, 11, 16 and 19. What is the fifth score?',
+    ['14','16','18','24'],1,
+    'A mean of 14 across five scores requires a total of 5 × 14 = 70. The four known scores total 54, leaving 70 − 54 = 16 for the fifth. The missing score need not equal the mean.'],
+   ['adding_outlier_changes_position','The five values 6, 8, 11, 12 and 13 are joined by a sixth value, 100. What are the mean and median of the resulting six values?',
+    ['Mean 25, median 11','Mean 25, median 11.5','Mean 10, median 11.5','Mean 18, median 12'],1,
+    'The new total is 50 + 100 = 150, so the mean is 150/6 = 25. The ordered list is now even in length; its middle values are 11 and 12, giving median 11.5. An outlier strongly changes the mean, but adding a value can also change the median’s position.'],
+   ['frequency_table_center','A data set contains the value 0 twice, the value 2 three times and the value 5 once. What are its mean and median?',
+    ['Mean 7/3, median 2','Mean 11/3, median 2','Mean 11/6, median 5','Mean 11/6, median 2'],3,
+    'Count all six observations: 0, 0, 2, 2, 2, 5. Their total is 11, so the mean is 11/6. The third and fourth values are both 2, making the median 2. Averaging only the three distinct labels would ignore their frequencies.']
+  ],
+  'sat-inferences':[
+   ['inference_from_controlled_comparison','In a greenhouse study, one group of flowers was accessible to insect visitors throughout the day and night. An otherwise identical group was accessible only during the day. Both groups received similar numbers of daytime visits, but the day-only group produced fewer seeds. Which conclusion is best supported?',
+    ['Daytime visitors prevented all seed production.','Nighttime visitors probably contributed to seed production in these flowers.','Every flower species requires nighttime visitors.','The study established which nighttime insect species was responsible.'],1,
+    'Compare the changed condition with the observed difference: restricting nighttime access coincided with fewer seeds while daytime visits were similar. This supports a contribution from nighttime visitors in the tested flowers. It neither identifies an insect species nor establishes a rule for all plants.'],
+   ['inference_date_limit','An artist’s notebook dated 2012 contains a labelled sketch of an installation first exhibited in 2016. The sketch shows the arrangement used in the exhibition, although two materials differ. Which conclusion is best supported?',
+    ['The artist exhibited the installation in 2012.','Every material in the final installation had been selected by 2012.','The artist had developed at least part of the installation’s design by 2012.','The installation was the artist’s first work.'],2,
+    'A dated sketch provides evidence that some design ideas already existed at that time. The matching arrangement supports this limited conclusion. The notebook does not establish an earlier exhibition, the final choice of every material, or the artist’s complete career history.'],
+   ['inference_measurement_limit','An older survey detected nine bat species in a park. A later survey using a recorder that could capture a wider range of call frequencies detected seventeen. All eight additional species make calls outside the older recorder’s range. Which conclusion is most strongly supported?',
+    ['The park’s bat population must have nearly doubled.','The newer recorder caused additional bat species to move into the park.','All eight additional species were absent during the older survey.','The increase in detected species could reflect the improved recording method rather than a change in which species lived in the park.'],3,
+    'Detection depends on what the equipment can record. The additional species’ calls fall outside the older instrument’s range, so their earlier absence from the results does not establish their absence from the park. The surveys do not determine how population size changed.'],
+   ['inference_revision_priorities','Across three drafts of a historical scene, a novelist repeatedly changed the characters’ exact dialogue but kept the sequence of public events unchanged. Her notes say that the event sequence had been checked against dated records, whereas the dialogue was reconstructed. Which inference is best supported?',
+    ['The novelist treated the reconstructed speech as more open to revision than the documented order of events.','The dated records contained exact transcripts of all the conversations.','The novelist considered chronological accuracy unimportant.','The final dialogue was guaranteed to reproduce the historical speakers’ exact words.'],0,
+    'The revisions and notes point in the same direction: documented chronology was retained while reconstructed wording changed. This supports a difference in how the author treated those two elements. It does not turn reconstructed dialogue into a verified transcript.']
+  ],
+  'sat-quantitative-evidence':[
+   ['percentage_change_comparison','Museum A’s annual attendance rose from 8,000 to 10,000, while Museum B’s rose from 2,000 to 3,000. Which statement best supports the claim that Museum B had the greater percentage increase?',
+    ['Museum A gained 2,000 visitors, while Museum B gained 1,000.','Museum B’s attendance rose by 50%, compared with Museum A’s 25%.','Museum A had more visitors than Museum B in both years.','Museum B’s final attendance was 3,000.'],1,
+    'Percentage increase compares each gain with its own starting value: B gained 1,000/2,000 = 50%, while A gained 2,000/8,000 = 25%. The larger absolute increase at A answers a different question.'],
+   ['compare_treatment_advantage','In a seed test, germination percentages were: warm conditions—control 60%, treatment 80%; cool conditions—control 40%, treatment 70%. A researcher claims that the treatment’s advantage over the control was greater in cool conditions. Which evidence best supports the claim?',
+    ['Treated seeds had a 70% germination rate in cool conditions.','Germination was higher in warm conditions for both groups.','The treatment exceeded the control by 30 percentage points in cool conditions and by 20 points in warm conditions.','The warm treatment group had the highest germination percentage.'],2,
+    'The claim is about the treatment-minus-control difference within each condition. Cool: 70 − 40 = 30 percentage points. Warm: 80 − 60 = 20 points. Comparing the two treated groups alone would not measure the treatment’s advantage over each control.'],
+   ['absolute_change_comparison','Average journey times before and after a timetable change were: bus 54 then 42 minutes; tram 40 then 34 minutes; bicycle route 28 then 26 minutes. Which evidence best supports the claim that bus journeys showed the largest reduction in minutes?',
+    ['Bus journeys became 12 minutes shorter, compared with 6 minutes for tram journeys and 2 for bicycle journeys.','Bus journeys took 42 minutes after the change.','Bicycle journeys were the shortest before and after the change.','Tram journeys fell from 40 to 34 minutes.'],0,
+    'Calculate the decrease for each route, because the claim compares reductions rather than final durations. The reductions are 54 − 42 = 12, 40 − 34 = 6, and 28 − 26 = 2 minutes. The bus reduction is the greatest.'],
+   ['compare_rates_not_counts','Course A had 18 completers among 20 enrolled students, Course B had 36 among 50, and Course C had 45 among 60. Which statement best supports the claim that Course A had the highest completion rate?',
+    ['Course C had the greatest number of completers.','Course A had the smallest number of enrolled students.','Course A had 18 completers, compared with 36 and 45 in the other courses.','Course A’s completion rate was 90%, compared with 72% for B and 75% for C.'],3,
+    'A completion rate uses the enrolled group as the denominator: 18/20 = 90%, 36/50 = 72%, and 45/60 = 75%. Comparing only the numbers of completers ignores the different group sizes and does not establish which rate is highest.']
+  ],
+  'sat-transitions':[
+   ['example_relationship','Some plants disperse their seeds with structures that attach to passing animals. ___, burr seeds have small hooks that catch on fur. Which transition best fits?',
+    ['Nevertheless','For instance','Therefore','Instead'],1,
+    'The burr seeds are a specific example of the general seed-dispersal method in the first sentence. “For instance” introduces that example; the second sentence neither contradicts the first nor describes a consequence of it.'],
+   ['concession_relationship','The riverside route was two kilometres longer than the hill route. ___, the organisers selected it because its gentler slopes made it more accessible. Which transition best fits?',
+    ['Consequently','Similarly','Nevertheless','For example'],2,
+    'The organisers chose the riverside route despite its greater length. “Nevertheless” marks that concession. The extra distance itself is not presented as the reason for choosing it; the gentler slopes explain the decision.'],
+   ['addition_relationship','The team measured soil moisture each week. ___, it recorded air temperature every morning to examine a second environmental factor. Which transition best fits?',
+    ['Instead','Consequently','By contrast','In addition'],3,
+    'The second sentence adds another measurement to the first. “In addition” expresses that relationship. Temperature recording did not replace the moisture measurements, and the passage gives no reason to treat one as a consequence of the other.'],
+   ['summary_relationship','The museum catalogued the letters, digitised each page, and stored backup copies in two locations. ___, the project made the collection easier to find while improving its preservation. Which transition best fits?',
+    ['In short','However','Similarly','For example'],0,
+    'The second sentence summarises the combined benefits of the actions just listed. “In short” introduces that summary; it is not a contrasting result or one further example of a separate action.']
+  ],
+  'sat-sentence-boundaries':[
+   ['independent_clauses_coordinator','Which option correctly completes the sentence? The telescope collected clear images ___ the software could not combine them.',
+    ['overnight, but','overnight,','overnight but,','overnight; but,'],0,
+    'Each side can stand as a sentence. A comma followed by the coordinating conjunction “but” joins the two independent clauses and expresses the contrast. A comma alone creates a comma splice, and a comma after “but” wrongly separates the conjunction from its clause.'],
+   ['complete_clause_colon','Which option correctly completes the sentence? The engineer identified one cause of the noise ___ a loose panel vibrated whenever the motor ran.',
+    ['during testing,','during testing and,','during testing:','during testing because,'],2,
+    'The words before the gap form a complete statement: the engineer identified one cause during testing. The following clause explains that cause, so a colon can introduce it. A bare comma cannot join the two independent clauses.'],
+   ['semicolon_conjunctive_adverb','Which option correctly completes the sentence? The archive is small ___ it contains the only surviving map of the valley.',
+    [', however,','; however,','however;','; however;'],1,
+    'Both clauses are complete. “However” is a conjunctive adverb, not a coordinating conjunction, so a comma before it cannot by itself join them. A semicolon separates the independent clauses, and a comma follows the introductory “however.”'],
+   ['introductory_dependent_clause','Which sentence is correctly punctuated for standard written English?',
+    ['Although the road was flooded; the footbridge remained open.','The road was flooded, the footbridge remained open.','Although the road was flooded. The footbridge remained open.','Although the road was flooded, the footbridge remained open.'],3,
+    '“Although” makes the opening clause dependent: it cannot stand alone as a sentence. A comma separates that introductory clause from the complete main clause. The semicolon and full-stop versions strand the dependent clause; the version without “although” joins two independent clauses with only a comma.']
+  ]
+ };
+ for(const [id,rows] of Object.entries(practice)){
+  const item=bank.videos.find(v=>v.id===id);
+  if(!item||item.questions.some(q=>q.id===id+'-practice-2026-11-29-1'))continue;
+  item.questions.push(...rows.map(([practiceFacet,prompt,options,answer,explanation],i)=>({id:id+'-practice-2026-11-29-'+(i+1),prompt,options,answer,explanation,practiceFacet})));
+  item.practiceQuestionIndices=[2,3,4,5];
+ }
+})(typeof globalThis!=='undefined'?globalThis:this);

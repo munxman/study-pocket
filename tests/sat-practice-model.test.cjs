@@ -145,16 +145,16 @@ test('invalid and future completed records without cards cannot be offered as un
   assert.deepEqual(state, before);
 });
 
-test('only recent answers produce an explicit repeat choice, preserving reserved later questions', () => {
+test('exhausted immediate practice produces an explicit repeat choice, preserving reserved later questions', () => {
   const state = E.fresh();
-  math.forEach((id, i) => answer(state, id, T + i * 10));
+  math.forEach((id, i) => { for (let j = 0; j < 5; j++) answer(state, id, T + i * 10 + j); });
   const before = structuredClone(state);
   const result = pick(state, T + 100);
   assert.equal(result.reason, 'repeat');
   assert.equal(result.repeat, true);
   assert.equal(result.videoId, math[0]);
   assert.deepEqual(state, before);
-  assert.equal(state.sessions.every(a => a.questionIndex === 0), true);
+  assert.equal(state.sessions.every(a => a.questionIndex !== 1), true);
 });
 
 test('due time alone cannot bypass recent support exposure; a valid due item needs no repetition warning', () => {
@@ -162,7 +162,8 @@ test('due time alone cannot bypass recent support exposure; a valid due item nee
   math.forEach((id, i) => answer(state, id, T + i * 10));
   E.start(state, B, T + E.DAY, english[0]);
   for (const id of math) state.cards[id].lastExposure = T + E.DAY;
-  assert.equal(pick(state, T + E.DAY + 100).repeat, true);
+  assert.equal(pick(state, T + E.DAY + 100).reason, 'practice');
+  assert.equal(pick(state, T + E.DAY + 100).repeat, false, 'recent support permits fresh practice, not delayed retrieval');
   const due = pick(state, T + 2 * E.DAY + 1);
   assert.equal(due.reason, 'due');
   assert.equal(due.repeat, false);
@@ -184,4 +185,54 @@ test('duplicate IDs and inconsistent cards cannot manufacture follow-up or recov
   answer(state, math[1], T + 10, {correct: false});
   state.cards[math[1]].lastAt = T + 9;
   assert.equal(pick(state, T + E.DAY + 100).videoId, math[2]);
+});
+
+
+test('fresh same-skill practice comes after unseen and due priorities, then before familiar weak repeats', () => {
+  const state = E.fresh();
+  math.forEach((id, i) => answer(state, id, T + i * 10, {correct: id !== math[2]}));
+  const original = structuredClone(state.sessions.find(a => a.videoId === math[2]));
+  let now = T + 100;
+  for (let i = 0; i < 4; i++) {
+    const picked = pick(state, now);
+    assert.equal(picked.videoId, math[2]);
+    assert.equal(picked.reason, 'weak-practice');
+    assert.equal(picked.repeat, false);
+    const a = answer(state, picked.videoId, now);
+    assert.equal(a.questionIndex, i + 2);
+    assert.equal(a.delayedEligibleAtStart, false);
+    assert.equal(a.delayedProbe, false);
+    now += 10;
+  }
+  assert.deepEqual(state.sessions.find(a => a.id === original.id), original);
+  assert.equal(state.cards[math[2]].needsHelp, true);
+  const freshOther = pick(state, now);
+  assert.equal(freshOther.videoId, math[0]);
+  assert.equal(freshOther.reason, 'practice', 'an exhausted weak item cannot crowd out other fresh questions');
+  assert.equal(pick(state, now + E.DAY).reason, 'weak-due');
+  assert.equal(pick(state, now + E.DAY).videoId, math[2], 'correct immediate practice did not close the earlier need');
+});
+
+test('automatic alternation yields to fresh work when the preferred section has only repeats; manual choice still permits repeats', () => {
+  const state = E.fresh();
+  math.forEach((id, i) => { for (let j = 0; j < 5; j++) answer(state, id, T + i * 10 + j, {correct: false}); });
+  answer(state, english[0], T + 100);
+  const before = structuredClone(state);
+  const next = M.choose(state, B, T + 110);
+  assert.equal(next.section, 'english'); assert.equal(next.reason, 'unseen');
+  assert.equal(pick(state, T + 110).repeat, true);
+  assert.deepEqual(state, before);
+});
+
+test('fresh pool indices with forged delayed flags never become recovery or navigation evidence', () => {
+  const state = E.fresh();
+  answer(state, math[0], T, {correct: false});
+  const a = answer(state, math[0], T + 10);
+  assert.equal(a.questionIndex, 2);
+  for (const key of ['delayedEligibleAtStart', 'delayedProbe']) {
+    const bad = structuredClone(state); bad.sessions.find(x => x.id === a.id)[key] = true;
+    const before = structuredClone(bad);
+    assert.equal(pick(bad, T + E.DAY + 100).videoId, math[1]);
+    assert.deepEqual(bad, before);
+  }
 });

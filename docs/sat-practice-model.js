@@ -23,7 +23,10 @@
     if (!E || !time(now) || !Array.isArray(bank?.videos) ||
         section !== undefined && section !== 'auto' && !Object.hasOwn(sections, section)) return null;
     const excluded = new Set(Array.isArray(excludeVideoIds) ? excludeVideoIds : []);
-    const videos = bank.videos.filter(v => getSection(v.id) && v.domain === 'sat' && v.exams?.includes('SAT'));
+    const videos = bank.videos.filter(v => {
+      if (!getSection(v.id) || v.domain !== 'sat' || !v.exams?.includes('SAT')) return false;
+      try { E.video(bank, v.id); return true; } catch { return false; }
+    });
     const byId = new Map(videos.map(v => [v.id, v]));
     const raw = Array.isArray(state?.sessions) ? state.sessions : [];
     const counts = new Map();
@@ -33,6 +36,7 @@
       return v && attributable(a) && typeof a.id === 'string' && a.id && counts.get(a.id) === 1 &&
         a.kind === 'video-practice' && a.concept === a.videoId && time(a.startedAt) && a.startedAt <= now &&
         Number.isInteger(a.questionIndex) && v.questions?.[a.questionIndex]?.id === a.questionId &&
+        !(E.isPracticeQuestion(bank, a) && (a.delayedEligibleAtStart || a.delayedProbe)) &&
         (a.stage === 'question' && !a.answeredAt && !a.completedAt ||
           a.stage === 'done' && time(a.answeredAt) && a.answeredAt >= a.startedAt && a.answeredAt <= now &&
           a.completedAt === a.answeredAt && typeof a.correct === 'boolean' && ['sure', 'unsure'].includes(a.confidence));
@@ -58,11 +62,15 @@
         if (!a.correct || a.confidence === 'unsure') unresolved = true;
         // Supported success, immediate success and another skill's result do
         // not clear the original need for later unaided retrieval.
-        else if (a.independent === true && a.assisted === false && a.delayedProbe === true &&
+        else if (!E.isPracticeQuestion(bank, a) && a.independent === true && a.assisted === false && a.delayedProbe === true &&
                  a.delayedEligibleAtStart === true && a.initialProbe === false) unresolved = false;
       }
       const due = !!history.length && !!card && E.eligible(card, now);
-      return {videoId, order, pending, history, unresolved, due, dueAt: card?.due || 0};
+      const nextIndex = E.nextQuestionIndex(state, bank, now, videoId);
+      const freshPractice = !!history.length && !due &&
+        E.isPracticeQuestion(bank, {videoId, questionIndex: nextIndex}) &&
+        !history.some(a => a.questionIndex === nextIndex);
+      return {videoId, order, pending, history, unresolved, due, freshPractice, dueAt: card?.due || 0};
     }).filter(Boolean);
     const result = (item, reason, repeat = false) => item ? {
       videoId: item.videoId, section: getSection(item.videoId), reason, repeat, resume: !!item.pending,
@@ -77,12 +85,26 @@
     let inSection = candidates.filter(x => getSection(x.videoId) === section);
     if (auto && !inSection.length) inSection = candidates.filter(x => getSection(x.videoId) !== section);
     const dueOrder = (a, b) => a.dueAt - b.dueAt || a.order - b.order;
-    const weak = inSection.filter(x => x.due && x.unresolved).sort(dueOrder);
-    if (weak.length) return result(weak[0], 'weak-due');
-    const unseen = inSection.find(x => !x.history.length);
-    if (unseen) return result(unseen, 'unseen');
-    const due = inSection.filter(x => x.due).sort(dueOrder);
-    if (due.length) return result(due[0], 'due');
+    const ready = items => {
+      const weak = items.filter(x => x.due && x.unresolved).sort(dueOrder);
+      if (weak.length) return result(weak[0], 'weak-due');
+      const unseen = items.find(x => !x.history.length);
+      if (unseen) return result(unseen, 'unseen');
+      const due = items.filter(x => x.due).sort(dueOrder);
+      if (due.length) return result(due[0], 'due');
+      const practice = items.filter(x => x.freshPractice).sort((a, b) =>
+        Number(b.unresolved) - Number(a.unresolved) ||
+        a.history.at(-1).answeredAt - b.history.at(-1).answeredAt || a.order - b.order);
+      return practice.length ? result(practice[0], practice[0].unresolved ? 'weak-practice' : 'practice') : null;
+    };
+    const next = ready(inSection);
+    if (next) return next;
+    // Keep alternation when possible, but never loop familiar weak items while
+    // the other section still offers a fresh application or eligible review.
+    if (auto) {
+      const alternative = ready(candidates.filter(x => getSection(x.videoId) !== section));
+      if (alternative) return alternative;
+    }
     const recent = inSection.filter(x => x.history.length).sort((a, b) =>
       Number(b.unresolved) - Number(a.unresolved) ||
       a.history.at(-1).answeredAt - b.history.at(-1).answeredAt || a.order - b.order);

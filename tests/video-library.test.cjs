@@ -12,11 +12,11 @@ function screen(search,initial={}){
 }
 test('curated sources are single original videos, bounded metadata and complete distinct original applications',()=>{
  const ids=new Set(),questions=new Set();assert.equal(B.videos.length,23);
- for(const v of B.videos){assert.ok(!ids.has(v.id));ids.add(v.id);const u=new URL(v.url);assert.equal(u.hostname,'www.youtube.com');assert.equal(u.pathname,'/watch');assert.equal(u.searchParams.get('v'),v.youtubeId);assert.match(v.youtubeId,/^[A-Za-z0-9_-]{11}$/);assert.equal(u.searchParams.has('list'),false);assert.ok(v.channel&&v.title&&v.gist);assert.ok(v.durationSeconds>0&&v.durationSeconds<=900);assert.ok(v.uploadYear>=2000&&v.uploadYear<=2026);assert.equal(v.questions.length,2);
+ for(const v of B.videos){assert.ok(!ids.has(v.id));ids.add(v.id);const u=new URL(v.url);assert.equal(u.hostname,'www.youtube.com');assert.equal(u.pathname,'/watch');assert.equal(u.searchParams.get('v'),v.youtubeId);assert.match(v.youtubeId,/^[A-Za-z0-9_-]{11}$/);assert.equal(u.searchParams.has('list'),false);assert.ok(v.channel&&v.title&&v.gist);assert.ok(v.durationSeconds>0&&v.durationSeconds<=900);assert.ok(v.uploadYear>=2000&&v.uploadYear<=2026);assert.equal(v.questions.length,v.domain==='sat'?6:2);
   for(const t of v.keyMoments){assert.ok(Number.isInteger(t.seconds)&&t.seconds>=0&&t.seconds<v.durationSeconds);assert.ok(t.label);}
   for(const q of v.questions){assert.ok(!questions.has(q.id));questions.add(q.id);assert.ok(Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length);assert.equal(new Set(q.options).size,q.options.length);assert.ok(q.prompt&&q.explanation);}
  }
- assert.equal(questions.size,46);
+ assert.equal(questions.size,78);
 });
 test('biology metadata exactly matches primary-source research, including original-player durations',()=>{
  const source=JSON.parse(fs.readFileSync(require.resolve('../../plans/i12-biology-videos.json'),'utf8'));
