@@ -173,3 +173,28 @@ test('unsupported, malformed and excluded preferences cannot force unsafe or inv
   assert.deepEqual(state, before);
   assert.equal(M.choose(E.fresh(), B, NOW, {section: 'maths', preferredVideoIds: ['sat-area-volume'], excludeVideoIds: ['sat-area-volume']}).videoId, 'sat-linear-equation');
 });
+test('screenshot review remains unverified, strips raw material by schema, and never creates test-completion credit',()=>{
+ const domains=[{id:'algebra',measure:'difficulty',level:'easy'},{id:'expression-ideas',measure:'difficulty',level:'hard'}];
+ const prefs=freeze({other:'keep',satUntil:NOW+DAY,official:{sat:{until:NOW+DAY},ielts:{doneAt:NOW-1}}});
+ const next=O.saveScreenshotReview(prefs,domains,NOW);
+ assert.deepEqual(O.preferredVideoIds(next,NOW),['sat-linear-equation','sat-transitions']);
+ assert.equal(next.satReview.source,'unverified_sat_screenshot');assert.equal(next.satDoneAt,undefined);
+ assert.equal(next.official.sat.doneAt,undefined);assert.equal(next.official.sat.until,undefined);
+ assert.equal(next.other,'keep');assert.deepEqual(next.official.ielts,prefs.official.ielts);
+ assert.deepEqual(Object.keys(next.satReview).sort(),['domains','reviewedAt','source','version']);
+ domains[0].level='hard';assert.equal(O.getReview(next,NOW).domains[0].level,'easy');
+ assert.throws(()=>O.saveScreenshotReview({},[{id:'algebra',measure:'difficulty',level:'easy',name:'private'},domains[1]],NOW));
+ assert.throws(()=>O.saveScreenshotReview({},[],NOW));assert.throws(()=>O.saveScreenshotReview({},domains,NOW+0.5));
+ const invalid=structuredClone(next);invalid.satReview.domains[0].name='private';assert.equal(O.getReview(invalid,NOW),null);
+ const future=structuredClone(next);future.satReview.reviewedAt=NOW+1;assert.equal(O.getReview(future,NOW),null);
+ assert.equal(O.stage(next,NOW),'targets');assert.equal(O.stage(O.clearReview(next),NOW),'test');
+});
+test('screenshot preferences route to existing short checks without changing bank or prior attempts',()=>{
+ const domains=[{id:'algebra',measure:'difficulty',level:'easy'},{id:'advanced-math',measure:'difficulty',level:'easy'}];
+ const prefs=O.saveScreenshotReview({},domains,NOW),state=E.fresh();
+ const before=structuredClone(state),bank=JSON.stringify(B);
+ const result=M.choose(state,B,NOW,{preferredVideoIds:O.preferredVideoIds(prefs,NOW),section:'maths'});
+ assert.equal(result.videoId,'sat-linear-equation');assert.equal(result.reason,'official-target');
+ assert.deepEqual(state,before);assert.equal(JSON.stringify(B),bank);
+ assert.deepEqual(O.preferredVideoIds(prefs,NOW),['sat-linear-equation']);
+});

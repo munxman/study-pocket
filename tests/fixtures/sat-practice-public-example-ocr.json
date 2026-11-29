@@ -1,0 +1,563 @@
+{
+  "source": "College Board 2026–27 SAT Suite Practice Quick Start Guide page6; native sample screenshot; Tesseract7 English PSM6. Public example, no learner data. Only domain/level rows retained.",
+  "width": 1560,
+  "height": 952,
+  "lines": [
+    {
+      "text": "Information and Ideas                                                                  Expression of Ideas\n\n",
+      "confidence": 96,
+      "bbox": {
+        "x0": 22,
+        "y0": 212,
+        "x1": 964,
+        "y1": 236
+      },
+      "words": [
+        {
+          "text": "Information",
+          "confidence": 96,
+          "bbox": {
+            "x0": 22,
+            "y0": 212,
+            "x1": 146,
+            "y1": 231
+          }
+        },
+        {
+          "text": "and",
+          "confidence": 96,
+          "bbox": {
+            "x0": 154,
+            "y0": 213,
+            "x1": 192,
+            "y1": 231
+          }
+        },
+        {
+          "text": "Ideas",
+          "confidence": 96,
+          "bbox": {
+            "x0": 201,
+            "y0": 213,
+            "x1": 258,
+            "y1": 231
+          }
+        },
+        {
+          "text": "Expression",
+          "confidence": 96,
+          "bbox": {
+            "x0": 754,
+            "y0": 212,
+            "x1": 871,
+            "y1": 236
+          }
+        },
+        {
+          "text": "of",
+          "confidence": 96,
+          "bbox": {
+            "x0": 878,
+            "y0": 213,
+            "x1": 900,
+            "y1": 231
+          }
+        },
+        {
+          "text": "Ideas",
+          "confidence": 96,
+          "bbox": {
+            "x0": 907,
+            "y0": 213,
+            "x1": 964,
+            "y1": 231
+          }
+        }
+      ]
+    },
+    {
+      "text": "Difficulty level: Medium                                                                                           Difficulty level: Easy\n\n",
+      "confidence": 90,
+      "bbox": {
+        "x0": 21,
+        "y0": 317,
+        "x1": 910,
+        "y1": 339
+      },
+      "words": [
+        {
+          "text": "Difficulty",
+          "confidence": 81,
+          "bbox": {
+            "x0": 21,
+            "y0": 313,
+            "x1": 89,
+            "y1": 349
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 93,
+          "bbox": {
+            "x0": 95,
+            "y0": 317,
+            "x1": 139,
+            "y1": 339
+          }
+        },
+        {
+          "text": "Medium",
+          "confidence": 92,
+          "bbox": {
+            "x0": 142,
+            "y0": 317,
+            "x1": 206,
+            "y1": 339
+          }
+        },
+        {
+          "text": "Difficulty",
+          "confidence": 87,
+          "bbox": {
+            "x0": 753,
+            "y0": 313,
+            "x1": 821,
+            "y1": 349
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 96,
+          "bbox": {
+            "x0": 827,
+            "y0": 317,
+            "x1": 869,
+            "y1": 339
+          }
+        },
+        {
+          "text": "Easy",
+          "confidence": 93,
+          "bbox": {
+            "x0": 872,
+            "y0": 318,
+            "x1": 910,
+            "y1": 339
+          }
+        }
+      ]
+    },
+    {
+      "text": "Craft and Structure                                                                  Standard English Conventions\n\n",
+      "confidence": 96,
+      "bbox": {
+        "x0": 22,
+        "y0": 378,
+        "x1": 1076,
+        "y1": 402
+      },
+      "words": [
+        {
+          "text": "Craft",
+          "confidence": 96,
+          "bbox": {
+            "x0": 22,
+            "y0": 379,
+            "x1": 74,
+            "y1": 397
+          }
+        },
+        {
+          "text": "and",
+          "confidence": 96,
+          "bbox": {
+            "x0": 81,
+            "y0": 379,
+            "x1": 119,
+            "y1": 397
+          }
+        },
+        {
+          "text": "Structure",
+          "confidence": 96,
+          "bbox": {
+            "x0": 127,
+            "y0": 380,
+            "x1": 227,
+            "y1": 397
+          }
+        },
+        {
+          "text": "Standard",
+          "confidence": 96,
+          "bbox": {
+            "x0": 753,
+            "y0": 379,
+            "x1": 849,
+            "y1": 397
+          }
+        },
+        {
+          "text": "English",
+          "confidence": 96,
+          "bbox": {
+            "x0": 858,
+            "y0": 378,
+            "x1": 935,
+            "y1": 402
+          }
+        },
+        {
+          "text": "Conventions",
+          "confidence": 96,
+          "bbox": {
+            "x0": 942,
+            "y0": 378,
+            "x1": 1076,
+            "y1": 397
+          }
+        }
+      ]
+    },
+    {
+      "text": "Difficulty level: Medium                                                                                           Difficulty level: Hard\n\n",
+      "confidence": 88,
+      "bbox": {
+        "x0": 21,
+        "y0": 484,
+        "x1": 911,
+        "y1": 506
+      },
+      "words": [
+        {
+          "text": "Difficulty",
+          "confidence": 81,
+          "bbox": {
+            "x0": 21,
+            "y0": 480,
+            "x1": 89,
+            "y1": 516
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 93,
+          "bbox": {
+            "x0": 95,
+            "y0": 484,
+            "x1": 139,
+            "y1": 506
+          }
+        },
+        {
+          "text": "Medium",
+          "confidence": 92,
+          "bbox": {
+            "x0": 142,
+            "y0": 484,
+            "x1": 206,
+            "y1": 506
+          }
+        },
+        {
+          "text": "Difficulty",
+          "confidence": 71,
+          "bbox": {
+            "x0": 753,
+            "y0": 480,
+            "x1": 821,
+            "y1": 516
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 95,
+          "bbox": {
+            "x0": 827,
+            "y0": 484,
+            "x1": 869,
+            "y1": 506
+          }
+        },
+        {
+          "text": "Hard",
+          "confidence": 93,
+          "bbox": {
+            "x0": 872,
+            "y0": 484,
+            "x1": 911,
+            "y1": 506
+          }
+        }
+      ]
+    },
+    {
+      "text": "Algebra                                                                                 Advanced Math\n\n",
+      "confidence": 96,
+      "bbox": {
+        "x0": 21,
+        "y0": 650,
+        "x1": 920,
+        "y1": 681
+      },
+      "words": [
+        {
+          "text": "Algebra",
+          "confidence": 96,
+          "bbox": {
+            "x0": 21,
+            "y0": 650,
+            "x1": 104,
+            "y1": 681
+          }
+        },
+        {
+          "text": "Advanced",
+          "confidence": 96,
+          "bbox": {
+            "x0": 753,
+            "y0": 654,
+            "x1": 859,
+            "y1": 672
+          }
+        },
+        {
+          "text": "Math",
+          "confidence": 96,
+          "bbox": {
+            "x0": 867,
+            "y0": 654,
+            "x1": 920,
+            "y1": 672
+          }
+        }
+      ]
+    },
+    {
+      "text": "Difficulty level: Easy                                                                                                Difficulty level: Easy\n\n",
+      "confidence": 92,
+      "bbox": {
+        "x0": 21,
+        "y0": 758,
+        "x1": 910,
+        "y1": 780
+      },
+      "words": [
+        {
+          "text": "Difficulty",
+          "confidence": 87,
+          "bbox": {
+            "x0": 21,
+            "y0": 754,
+            "x1": 89,
+            "y1": 790
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 96,
+          "bbox": {
+            "x0": 95,
+            "y0": 758,
+            "x1": 137,
+            "y1": 780
+          }
+        },
+        {
+          "text": "Easy",
+          "confidence": 93,
+          "bbox": {
+            "x0": 140,
+            "y0": 759,
+            "x1": 178,
+            "y1": 780
+          }
+        },
+        {
+          "text": "Difficulty",
+          "confidence": 87,
+          "bbox": {
+            "x0": 753,
+            "y0": 754,
+            "x1": 821,
+            "y1": 790
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 96,
+          "bbox": {
+            "x0": 827,
+            "y0": 758,
+            "x1": 869,
+            "y1": 780
+          }
+        },
+        {
+          "text": "Easy",
+          "confidence": 93,
+          "bbox": {
+            "x0": 872,
+            "y0": 759,
+            "x1": 910,
+            "y1": 780
+          }
+        }
+      ]
+    },
+    {
+      "text": "Problem-Solving and Data Analysis                                               Geometry and Trigonometry\n\n",
+      "confidence": 96,
+      "bbox": {
+        "x0": 22,
+        "y0": 819,
+        "x1": 1057,
+        "y1": 843
+      },
+      "words": [
+        {
+          "text": "Problem-Solving",
+          "confidence": 96,
+          "bbox": {
+            "x0": 22,
+            "y0": 819,
+            "x1": 201,
+            "y1": 843
+          }
+        },
+        {
+          "text": "and",
+          "confidence": 96,
+          "bbox": {
+            "x0": 208,
+            "y0": 820,
+            "x1": 246,
+            "y1": 838
+          }
+        },
+        {
+          "text": "Data",
+          "confidence": 96,
+          "bbox": {
+            "x0": 255,
+            "y0": 821,
+            "x1": 302,
+            "y1": 838
+          }
+        },
+        {
+          "text": "Analysis",
+          "confidence": 96,
+          "bbox": {
+            "x0": 309,
+            "y0": 819,
+            "x1": 400,
+            "y1": 843
+          }
+        },
+        {
+          "text": "Geometry",
+          "confidence": 96,
+          "bbox": {
+            "x0": 754,
+            "y0": 821,
+            "x1": 859,
+            "y1": 843
+          }
+        },
+        {
+          "text": "and",
+          "confidence": 96,
+          "bbox": {
+            "x0": 865,
+            "y0": 820,
+            "x1": 903,
+            "y1": 838
+          }
+        },
+        {
+          "text": "Trigonometry",
+          "confidence": 96,
+          "bbox": {
+            "x0": 910,
+            "y0": 819,
+            "x1": 1057,
+            "y1": 843
+          }
+        }
+      ]
+    },
+    {
+      "text": "Difficulty level: Medium                                                                                           Difficulty level: Medium\n",
+      "confidence": 94,
+      "bbox": {
+        "x0": 21,
+        "y0": 925,
+        "x1": 938,
+        "y1": 947
+      },
+      "words": [
+        {
+          "text": "Difficulty",
+          "confidence": 95,
+          "bbox": {
+            "x0": 21,
+            "y0": 921,
+            "x1": 90,
+            "y1": 952
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 92,
+          "bbox": {
+            "x0": 97,
+            "y0": 925,
+            "x1": 139,
+            "y1": 947
+          }
+        },
+        {
+          "text": "Medium",
+          "confidence": 95,
+          "bbox": {
+            "x0": 142,
+            "y0": 925,
+            "x1": 206,
+            "y1": 947
+          }
+        },
+        {
+          "text": "Difficulty",
+          "confidence": 95,
+          "bbox": {
+            "x0": 753,
+            "y0": 921,
+            "x1": 822,
+            "y1": 952
+          }
+        },
+        {
+          "text": "level:",
+          "confidence": 92,
+          "bbox": {
+            "x0": 829,
+            "y0": 925,
+            "x1": 871,
+            "y1": 947
+          }
+        },
+        {
+          "text": "Medium",
+          "confidence": 95,
+          "bbox": {
+            "x0": 874,
+            "y0": 925,
+            "x1": 938,
+            "y1": 947
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -394,14 +394,14 @@ test('selected official themes guide fresh questions without help or recording t
   assert.equal(h.active().videoId, 'sat-area-volume'); assert.equal(h.active().assisted, false);
   assert.equal(h.active().answeredAt, 0); assert.deepEqual(h.active().exposures, []);
   assert.equal(h.rows.get(O.PREF_KEY), JSON.stringify(prefs));
-  assert.match(h.main.innerHTML, /Valisid selle SAT-i teema harjutamiseks/);
+  assert.match(h.main.innerHTML, /See on sinu järgmine SAT-i harjutussuund/);
   assert.ok(h.writes.every(key => key === E.MODULE_ID));
 });
 
 test('direct supported topic links respect saved attempts and due retrieval before a fresh selected theme', () => {
   const fresh = screen({search: '?topic=sat-transitions'});
   assert.equal(fresh.active().videoId, 'sat-transitions');
-  assert.match(fresh.main.innerHTML, /Valisid selle SAT-i teema harjutamiseks/);
+  assert.match(fresh.main.innerHTML, /See on sinu järgmine SAT-i harjutussuund/);
   assert.doesNotMatch(fresh.main.innerHTML, /Valisid selle teema oma ametliku proovi ülevaate põhjal/);
   assert.equal(fresh.rows.get(O.PREF_KEY), undefined, 'a URL is not a saved official review');
   const state = E.fresh(), pending = E.start(state, B, NOW - 1000, 'sat-linear-model'); pending.selected = 1;

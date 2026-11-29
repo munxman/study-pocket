@@ -1,13 +1,14 @@
 (function(root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('./sat-result-model.js') : root.SatResultModel);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.SatOfficial = api;
-})(typeof window !== 'undefined' ? window : globalThis, () => {
+})(typeof window !== 'undefined' ? window : globalThis, Result => {
   'use strict';
 
   const PREF_KEY = 'opitasku-medical-guidance-v1';
   const DAY = 86400000;
   const SOURCE = 'self_reported_bluebook_review';
+  const SCREENSHOT_SOURCE = 'unverified_sat_screenshot';
   const TOPICS = Object.freeze([
     {id: 'sat-linear-equation', label: 'Lineaarvõrrandid', section: 'maths', videoId: 'sat-linear-equation'},
     {id: 'sat-linear-model', label: 'Lineaarsed seosed ja mudelid', section: 'maths', videoId: 'sat-linear-model'},
@@ -34,6 +35,13 @@
   // They are never verified test outcomes, canonical answers or completion credit.
   function getReview(prefs, now = Date.now()) {
     const review = object(prefs) && prefs.satReview;
+    if (object(review) && review.version === 2 && review.source === SCREENSHOT_SOURCE && dated(review.reviewedAt, now)) {
+      const domains = Result?.validateEvidence(review.domains);
+      const suggested = domains && Result.recommend(domains);
+      if (!suggested || suggested.status !== 'ready' || !topicSelection(suggested.topicIds)) return null;
+      return {version: 2, reviewedAt: review.reviewedAt, source: SCREENSHOT_SOURCE,
+        domains, topicIds: [...suggested.topicIds]};
+    }
     if (!object(review) || review.version !== 1 || review.source !== SOURCE ||
         !dated(review.reviewedAt, now) || !topicSelection(review.topicIds)) return null;
     return {version: 1, reviewedAt: review.reviewedAt, topicIds: [...review.topicIds], source: SOURCE};
@@ -53,6 +61,20 @@
     if (!topicSelection(topicIds)) throw Error('Vali üks või kaks SAT-i teemat.');
     const next = markTestDone(prefs, now);
     return {...next, satReview: {version: 1, reviewedAt: now, topicIds: [...topicIds], source: SOURCE}};
+  }
+
+  function saveScreenshotReview(prefs, evidence, now = Date.now()) {
+    if (!time(now)) throw Error('Vali kehtiv salvestamise aeg.');
+    const domains = Result?.validateEvidence(evidence);
+    const suggested = domains && Result.recommend(domains);
+    if (!suggested || suggested.status !== 'ready' || !topicSelection(suggested.topicIds)) throw Error('Pildilt ei saanud piisavalt selget teemade ülevaadet.');
+    // An uploaded report guides a probe. It is not a verified official score,
+    // a test-completion event, an exact diagnosed gap or a learning record.
+    const old = base(prefs), official = object(old.official) ? {...old.official} : {};
+    if (object(official.sat)) {official.sat = {...official.sat}; delete official.sat.until;}
+    const next = {...old, official, satReview: {version: 2, reviewedAt: now, source: SCREENSHOT_SOURCE, domains}};
+    delete next.satUntil;
+    return next;
   }
 
   function clearReview(prefs) {
@@ -81,5 +103,5 @@
     return review ? review.topicIds.map(id => byId.get(id).videoId).filter(Boolean) : [];
   }
 
-  return {PREF_KEY, TOPICS, getReview, saveReview, markTestDone, clearReview, snooze, stage, preferredVideoIds};
+  return {PREF_KEY, TOPICS, getReview, saveReview, saveScreenshotReview, markTestDone, clearReview, snooze, stage, preferredVideoIds};
 });

@@ -5,7 +5,7 @@
  const read=(store,k)=>{try{return store.getItem(k);}catch{return null;}},write=(store,k,v)=>{store.setItem(k,v);if(store.getItem(k)!==v)throw Error('Storage unavailable');};
  let connection;try{connection=JSON.parse(read(localStorage,KEY)||'null');}catch{}
  const invitation=read(sessionStorage,'study-pocket:invitation');
- const bar=document.createElement('section');bar.className='backup-status';bar.setAttribute('aria-label',txt('Privaatne sünkroonimine','Private sync'));
+ const bar=document.createElement('section');bar.className='backup-status';bar.hidden=!connection?.confirmed&&!invitation;bar.setAttribute('aria-label',txt('Privaatne sünkroonimine','Private sync'));
  const status=document.createElement('span');status.setAttribute('role','status');const retry=document.createElement('button');retry.textContent=txt('Sünkrooni nüüd','Sync now');const syncHint=document.createElement('span');syncHint.id='backup-sync-help';syncHint.className='backup-control-help';syncHint.textContent=txt('Saadab õpitöö kontole ja toob sealt uuemad tulemused.','Saves study progress to your account and brings back newer results.');retry.setAttribute('aria-describedby',syncHint.id);bar.append(status,retry,syncHint);
  (document.querySelector('header')||document.body).insertAdjacentElement('afterend',bar);
  let busy=false,timer=null,changed=false,initialized=false,lastError=null,lastAttempt=null,pendingWork=null;
@@ -23,7 +23,7 @@
   const text=await r.text();if(text.length>2000000)throw Error('Optional photos unavailable');return text;
  }
  async function sync(){
-  if(busy||!initialized)return;reread();if(!connection?.key||!connection.confirmed){lastError='not_connected';return;}retry.hidden=false;
+  if(busy||!initialized)return;reread();if(!connection?.key||!connection.confirmed){lastError='not_connected';return;}bar.hidden=false;retry.hidden=false;
   busy=true;retry.disabled=true;changed=false;lastAttempt=Date.now();lastError=null;
   try{
    const S=window.BackupStore;if(S.corrupt())throw Error('Storage needs recovery');await S.flush();
@@ -74,7 +74,7 @@
     if(!connection?.key||connection.invitationHash!==digest){const bytes=crypto.getRandomValues(new Uint8Array(32));connection={key:btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),confirmed:false,invitationHash:digest,base:{},revisions:{}};save();}
     await request('/pair','POST',{invitation:currentInvitation,deviceKey:connection.key});connection.confirmed=true;save();sessionStorage.removeItem('study-pocket:invitation');pair.remove();label.remove();retry.hidden=false;await sync();
    }catch(e){say(e.code==='pairing_expired'?txt('See seadistuslink ei kehti enam. Töö on alles. Küsi uus privaatne ühendamislink.','This setup link is no longer valid. Your work is retained. Ask for a fresh private connection link.'):e.pairUsed?txt('See seadistuslink on juba teises brauseris kasutatud. Automaatne sünkroonimine seal jätkub. Selle brauseri ühendamiseks küsi uus privaatne seadistuslink; siinne töö jääb alles.','This setup link was already used in another browser. Automatic sync continues there. Ask for a new private setup link for this browser; your local work is retained.'):txt('Ühendamine ei õnnestunud. Töö jääb alles. Proovi internetiga uuesti; vana või kasutatud link vajab asendamist.','Setup did not finish. Your work is retained. Retry online; an expired or used link needs replacing.'));pair.disabled=hasWork&&!check.checked;}};
-  }else{retry.hidden=true;say(txt('See brauser pole veel ühendatud: töö salvestub ainult siia. Ava selle brauseri privaatne seadistuslink. Ühendatud brauseris on sünkroonimine edaspidi automaatne.','This browser is not connected yet: work saves only here. Open a private setup link for this browser. Once connected, syncing is automatic.'));}
+  }else{retry.hidden=true;bar.hidden=true;}
  }
  window.addEventListener('backup-ready',ready,{once:true});if(window.BackupStore)ready();
  window.addEventListener('backup-changed',()=>{changed=true;schedule();});window.addEventListener('online',()=>schedule(0));document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(0);});setInterval(()=>{if(!document.hidden)schedule(0);},45000);

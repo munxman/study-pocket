@@ -3,18 +3,19 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const M=require('../src/sat-official-model.js');
+const R=require('../src/sat-result-model.js');
 const NOW=Date.UTC(2026,10,29,10);
 const SCRIPT=fs.readFileSync(require.resolve('../src/sat-official.js'),'utf8');
 const HTML=fs.readFileSync(require.resolve('../src/sat-official.html'),'utf8');
-function screen({prefs,raw,failRead=false,failWrite=false,online=true}={}){
+function screen({prefs,raw,failRead=false,failWrite=false,online=true,reader}={}){
  const rows=new Map([[M.PREF_KEY,raw??(prefs===undefined?null:JSON.stringify(prefs))],['hendrik-chemistry-v1','untouched study work']]);
  const writes=[],events={},main={innerHTML:'',events:{},addEventListener(k,v){this.events[k]=v;},focus(){}};
  class Clock extends Date{static now(){return NOW;}}
- const context={SatOfficial:M,document:{getElementById:id=>id==='sat-official'?main:null},navigator:{onLine:online},Date:Clock,
+ const context={SatOfficial:M,SatResultModel:R,SatScreenshotReader:reader,AbortController,document:{getElementById:id=>id==='sat-official'?main:null},navigator:{onLine:online},Date:Clock,
  localStorage:{getItem(k){if(failRead)throw Error('No storage');return rows.get(k)??null;},setItem(k,v){if(failWrite)throw Error('Full');rows.set(k,v);writes.push(k);}},
  addEventListener(k,v){events[k]=v;}};
  context.window=context;vm.runInNewContext(SCRIPT,context,{filename:'sat-official.js'});
- return{main,rows,writes,prefs:()=>JSON.parse(rows.get(M.PREF_KEY)),
+ return{main,rows,writes,events,upload(files){return main.events.change({target:{name:"satResultImages",files}});},prefs:()=>JSON.parse(rows.get(M.PREF_KEY)),
  change(name,value){main.events.change({target:{name,value}});},
  click(action){assert.ok(main.innerHTML.includes('data-action="'+action+'"'));main.events.click({target:{closest:s=>s==='[data-action]'?{dataset:{action}}:null}});},
  submit(){assert.match(main.innerHTML,/id="sat-official-topics"/);main.events.submit({preventDefault(){}});},
@@ -81,4 +82,73 @@ test('explicit preference write re-reads other page updates and offline choices 
  h.change('topic1','sat-mean-median');h.submit();assert.equal(h.prefs().deferred.ielts,NOW+500);assert.equal(h.prefs().official.ielts.until,NOW+600);
  const reload=screen({prefs:h.prefs(),online:false});assert.match(reload.main.innerHTML,/sat.html\?topic=sat-mean-median/);exits(reload);
  const before=reload.rows.get(M.PREF_KEY);reload.connection(true);assert.equal(reload.rows.get(M.PREF_KEY),before);assert.deepEqual(reload.writes,[]);
+});
+function reportPage(levels=['easy','hard']){
+ const lines=levels.flatMap((level,i)=>[{text:['Algebra','Expression of Ideas'][i],confidence:95,bbox:{x0:20,y0:i*100+20,x1:230,y1:i*100+40}},
+ {text:'Difficulty level: '+level,confidence:95,bbox:{x0:20,y0:i*100+65,x1:250,y1:i*100+85}}]);
+ return {text:'PRIVATE PERSON NAME AND RAW REPORT',lines,width:500,height:300};
+}
+test('screenshot automatically selects practice without retaining image, name, OCR text, score or test completion',async()=>{
+ const h=screen({prefs:{deferred:{chemistry:NOW+100},family:'keep'},reader:{async read(){return reportPage();}}});
+ assert.match(h.main.innerHTML,/Bluebook on College Boardi ametlik äpp/);assert.match(h.main.innerHTML,/Knowledge and Skills/);
+ await h.upload([{name:'private-person.png',type:'image/png'}]);exits(h);
+ const p=h.prefs();assert.equal(p.satReview.source,'unverified_sat_screenshot');assert.equal(p.satReview.version,2);
+ assert.deepEqual(M.getReview(p,NOW).topicIds,['sat-linear-equation','sat-transitions']);
+ assert.equal(p.satDoneAt,undefined);assert.equal(p.official?.sat?.doneAt,undefined);
+ assert.equal(p.deferred.chemistry,NOW+100);assert.equal(p.family,'keep');
+ assert.deepEqual(h.writes,[M.PREF_KEY]);assert.equal(h.rows.get('hendrik-chemistry-v1'),'untouched study work');
+ assert.doesNotMatch(JSON.stringify(p),/PRIVATE|RAW REPORT|private-person|image\/png|data:image|base64|totalScore/);
+ assert.match(h.main.innerHTML,/Järgmine kontroll pildi põhjal/);assert.match(h.main.innerHTML,/sat.html\?topic=sat-linear-equation/);
+ assert.match(h.main.innerHTML,/Pildilugeja võib eksida/);assert.doesNotMatch(h.main.innerHTML,/Valisid need teemad oma proovi ülevaate põhjal/);
+ const reload=screen({prefs:p,online:false});exits(reload);assert.match(reload.main.innerHTML,/Järgmine kontroll pildi põhjal/);
+});
+test('total-only or contradictory screenshots never replace saved practice choices',async()=>{
+ const previous=M.saveReview({},['sat-area-volume'],NOW-100);
+ const h=screen({prefs:previous,reader:{async read(file){return file.kind==='total'?{text:'SAT TOTAL 1200',lines:[],width:400,height:600}:reportPage(file.levels);}}});
+ const before=h.rows.get(M.PREF_KEY);await h.upload([{kind:'total'}]);assert.equal(h.rows.get(M.PREF_KEY),before);assert.match(h.main.innerHTML,/Ainult koguskoori järgi/);exits(h);
+ await h.upload([{levels:['easy','hard']},{levels:['hard','easy']}]);assert.equal(h.rows.get(M.PREF_KEY),before);assert.match(h.main.innerHTML,/ei olnud üheselt loetavad/);exits(h);
+});
+test('cancel and later manual choice cannot be overwritten by stale OCR completion',async()=>{
+ let resolve,signal;
+ const h=screen({prefs:{satDoneAt:NOW-100},reader:{read(file,options){signal=options.signal;return new Promise(r=>resolve=r);}}});
+ const job=h.upload([{}]);assert.match(h.main.innerHTML,/Katkestan pildi lugemise/);exits(h);
+ h.click('cancel-image');assert.equal(signal.aborted,true);resolve(reportPage());await job;assert.equal(h.prefs().satReview,undefined);
+ const job2=h.upload([{}]);h.change('topic1','sat-mean-median');h.submit();resolve(reportPage());await job2;
+ assert.equal(h.prefs().satReview.source,'self_reported_bluebook_review');assert.deepEqual(h.prefs().satReview.topicIds,['sat-mean-median']);
+});
+test('a newer screenshot wins even when an earlier reader ignores cancellation',async()=>{
+ const pending=[];const h=screen({reader:{read(){return new Promise(resolve=>pending.push(resolve));}}});
+ const first=h.upload([{}]),second=h.upload([{}]);pending[1](reportPage(['hard','easy']));await second;
+ const before=h.rows.get(M.PREF_KEY);pending[0](reportPage());await first;assert.equal(h.rows.get(M.PREF_KEY),before);
+ assert.equal(M.getReview(h.prefs(),NOW).topicIds[0],'sat-transitions');
+});
+test('reader failures, too many files and failed storage leave study open and never claim a saved result',async()=>{
+ for(const settings of [{reader:{async read(){throw Error('PRIVATE raw failure');}}},{failWrite:true,reader:{async read(){return reportPage();}}}]){
+  const h=screen({...settings,prefs:{satDoneAt:NOW-100}}),before=h.rows.get(M.PREF_KEY);await h.upload([{}]);
+  assert.equal(h.rows.get(M.PREF_KEY),before);assert.deepEqual(h.writes,[]);exits(h);
+  assert.doesNotMatch(h.main.innerHTML,/PRIVATE|Pilt loetud|Järgmine kontroll pildi põhjal/);
+ }
+ let calls=0;const h=screen({reader:{async read(){calls++;return reportPage();}}});await h.upload([1,2,3,4,5]);
+ assert.equal(calls,0);assert.deepEqual(h.writes,[]);exits(h);
+});
+test('screenshot writes preserve concurrent unrelated preferences and pagehide cancels recognition',async()=>{
+ let resolve,signal;const h=screen({prefs:{family:'original'},reader:{read(file,options){signal=options.signal;return new Promise(r=>resolve=r);}}});
+ const job=h.upload([{}]);h.rows.set(M.PREF_KEY,JSON.stringify({family:'newer',deferred:{ielts:NOW+10}}));resolve(reportPage());await job;
+ assert.equal(h.prefs().family,'newer');assert.equal(h.prefs().deferred.ielts,NOW+10);
+ const before=h.rows.get(M.PREF_KEY),job2=h.upload([{}]);h.events.pagehide();assert.equal(signal.aborted,true);resolve(reportPage(['hard','easy']));await job2;assert.equal(h.rows.get(M.PREF_KEY),before);
+});
+test('Safari back-cache return resets cancelled reading and refreshes newer preferences',async()=>{
+ let resolve;const h=screen({reader:{read(){return new Promise(r=>resolve=r);}}});
+ const job=h.upload([{}]);assert.match(h.main.innerHTML,/Katkestan pildi lugemise/);
+ h.events.pagehide();const newer=M.saveReview({},['sat-transitions'],NOW-1);h.rows.set(M.PREF_KEY,JSON.stringify(newer));
+ h.events.pageshow();assert.doesNotMatch(h.main.innerHTML,/Katkestan pildi lugemise|Avan pildilugejat/);
+ assert.match(h.main.innerHTML,/sat.html\?topic=sat-transitions/);resolve(reportPage());await job;
+ assert.deepEqual(h.prefs(),newer);exits(h);
+ h.rows.set(M.PREF_KEY,'{unreadable');h.events.pageshow();assert.equal(h.rows.get(M.PREF_KEY),'{unreadable');assert.match(h.main.innerHTML,/ei saanud lugeda/);exits(h);
+});
+test('another tab changing preferences cancels pending screenshot rather than overwriting the newer choice',async()=>{
+ let resolve,signal;const h=screen({reader:{read(file,options){signal=options.signal;return new Promise(r=>resolve=r);}}});
+ const job=h.upload([{}]);const newer=M.saveReview({},['sat-mean-median'],NOW-1);h.rows.set(M.PREF_KEY,JSON.stringify(newer));
+ h.events.storage({key:M.PREF_KEY});assert.equal(signal.aborted,true);resolve(reportPage());await job;
+ assert.deepEqual(h.prefs(),newer);assert.match(h.main.innerHTML,/sat.html\?topic=sat-mean-median/);exits(h);
 });

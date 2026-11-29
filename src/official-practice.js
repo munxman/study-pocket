@@ -12,7 +12,8 @@
   const stage=officialModel?.stage(prefs,now)||'test';
   if(stage==='test'&&!model?.satPrompt(modules,bank,now,prefs))return null;
   const base={...resources.find(r=>r.id==='sat'),href:'./sat-official.html',local:true,stage,deviceHref:undefined};
-  if(stage==='review')return {...base,title:'SAT-i proov tehtud? Võtame tulemusest järgmise sammu',action:'Vaatan tulemust ja valin harjutuse',reason:'Ava My Practice ja vaata, millised ülesanded raskeks jäid. Sealt saad tulemusest lähtuva ametliku harjutuse; siia võid märkida kuni kaks teemat.',note:'Sinu märge, et proovisid testi, ei too College Boardi tulemust siia automaatselt.'};
+  if(stage==='review')return {...base,title:'SAT-i proov tehtud? Võtame tulemusest järgmise sammu',action:'Lisan tulemuse ekraanipildi',reason:'Lisa My Practice’i teemade ülevaate ekraanipilt. Äpp loeb näidud sinu seadmes ja valib järgmise lühikese kontrolli; teemasid ei pea ise välja mõtlema.',note:'Ainult koguskoorist ei piisa. Ametlik Get Tailored Practice kasutab sinu Bluebooki vastuseid.'};
+  if(stage==='targets'&&officialModel?.getReview(prefs,now)?.source==='unverified_sat_screenshot')return {...base,title:'Järgmine SAT-i kontroll tulemuse pildi põhjal',action:'Ava minu SAT-i järgmine samm',reason:'Äpp valis pildilt loetud teematasemete põhjal harjutussuuna. Sinu järgmine vastus aitab täpsustada, mida harjutada.',note:'Pildilt loetud kokkuvõte ei tõenda täpset puudujääki ega eksamivalmidust. Võid alati valida teise aine.'};
   if(stage==='targets')return {...base,title:'Jätkan SAT-i tulemuse järgi valitud teemasid',action:'Ava minu SAT-i järgmine samm',reason:'Lühiharjutused lähtuvad teemadest, mille sa tulemuse ülevaatest valisid. Ametlik Get Tailored Practice kasutab sinu Bluebooki vastuseid.',note:'Need on sinu valitud harjutussuunad, mitte kinnitatud oskuse või eksamivalmiduse hinnang.'};
   return {...base,action:'Vaata SAT-i proovi ja järgmist sammu'};
  }
