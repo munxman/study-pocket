@@ -1,17 +1,19 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const R=require('../src/ielts-improvement-model.js');
+const FeedbackUI=require('../src/ielts-feedback-ui.js'),FeedbackContract=require('../src/ielts-feedback-contract.js');
 const E=require('../src/ielts-engine.js'),C=require('../src/ielts-content.js'),L=require('../src/ielts-listening.js');
 const NOW=Date.UTC(2026,10,16,21),copy=x=>JSON.parse(JSON.stringify(x));
 const SCRIPT=fs.readFileSync(require.resolve('../src/ielts.js'),'utf8');
 
 // Executes the actual IELTS UI handlers and engine with simulated DOM nodes.
 // It does not claim physical-device rendering, speech, microphone or browser QA.
-async function screen({search='',hash='',initial=null,medicalNext,encouragement,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false}={}){
+async function screen({search='',hash='',initial=null,medicalNext,encouragement,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false,directTransport=null}={}){
  const rows=new Map(initial===null?[]:[[E.KEY,typeof initial==='string'?initial:JSON.stringify(initial)]]),writes=[],events={},subscribers={},nodes=new Map();
  const localRows=new Map(notebook===null?[]:[[R.KEY,typeof notebook==='string'?notebook:JSON.stringify(notebook)]]),localWrites=[],copied=[];
  const localStore={getItem(key){if(localReadsFail)throw Error('storage denied');return localRows.get(key)||null;},setItem(key,value){if(localWritesFail)throw Error('storage full');localWrites.push(key);localRows.set(key,value);}};
  let url=new URL('https://example.test/study-pocket/ielts.html'+search+hash);
- const node=id=>({id,innerHTML:'',textContent:'',events:{},focus(){},scrollIntoView(){},insertAdjacentHTML(){},querySelector(){return null;},querySelectorAll(){return [];},addEventListener(type,fn){this.events[type]=fn;}});
+ const directMounts=[];let reviewSequence=0;
+ const node=id=>({id,innerHTML:'',textContent:'',events:{},focus(){},scrollIntoView(){},insertAdjacentHTML(){},querySelector(selector){if(!directTransport)return null;const key=id+':'+selector;if(!nodes.has(key))nodes.set(key,node(key));return nodes.get(key);},querySelectorAll(){return [];},addEventListener(type,fn){this.events[type]=fn;},removeEventListener(type,fn){if(this.events[type]===fn)delete this.events[type];}});
  const main=node('english-main');nodes.set('english-main',main);
  const store={getItem:key=>rows.get(key)||null,setItem(key,value){writes.push(key);rows.set(key,value);}};
  const location={get search(){return url.search;},get hash(){return url.hash;},set hash(value){url.hash=value;events.hashchange?.();}};
@@ -19,13 +21,16 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
  const engine={...E,start:(s,args)=>E.start(s,args,NOW),resume:(s,id)=>E.resume(s,id,NOW),pause:s=>E.pause(s,NOW),submit:(s,q,now,timed)=>E.submit(s,q,now??NOW,timed),edit:(s,k,v)=>E.edit(s,k,v,NOW)};
  const context={IELTSImprovementModel:revisionModel?R:undefined,localStorage:localStore,IELTSEngine:engine,IELTS_CONTENT:C,IELTS_LISTENING:L,MedicalNext:medicalNext,StudyEncouragement:encouragement,
   StudySync:{storage:store,subscribe(key,fn){subscribers[key]=fn;}},
+  ...(directTransport?{PocketSync:{reviewIELTS:directTransport},IELTSFeedbackContract:FeedbackContract,IELTSFeedbackUI:{...FeedbackUI,mount(options){const api=FeedbackUI.mount({...options,now:()=>NOW,makeId:()=>`synthetic-integrated-${++reviewSequence}`});directMounts.push(api);return api;}}}:{}),
   IELTSAudioStorage:{createRecordingStore(){return {purgeExpired:async()=>{},record:async()=>null,keys:async()=>[]};}},
   document:{hidden:false,activeElement:null,getElementById(id){if(!nodes.has(id))nodes.set(id,node(id));return nodes.get(id);},querySelectorAll(){return [];},querySelector(){return null;},addEventListener(){},dispatchEvent(){return true;}},
   location,history:{replaceState(_s,_t,path){url=new URL(path,url);}},navigator:{clipboard:{async writeText(text){copied.push(text);}}},Date:Clock,Intl,URL,URLSearchParams,Blob,
   setInterval(){},clearTimeout(){},setTimeout(){return 1;},addEventListener(type,fn){events[type]=fn;},removeEventListener(){}};
  context.window=context;
  await vm.runInNewContext(SCRIPT,context,{filename:'ielts.js'});
- return {main,rows,writes,nodes,localRows,localWrites,copied,localStore,failLocalWrites(value=true){localWritesFail=value;},notebook:()=>JSON.parse(localRows.get(R.KEY)||'null'),state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
+ return {main,rows,writes,nodes,directMounts,
+  async reviewClick(action,editor=false){const holder=nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback');holder.events.click?.({target:{closest:()=>({dataset:{reviewAction:action}})}});for(let i=0;i<8;i++)await new Promise(setImmediate);},
+  reviewNode(selector,editor=false){return nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback').querySelector(selector);},localRows,localWrites,copied,localStore,failLocalWrites(value=true){localWritesFail=value;},notebook:()=>JSON.parse(localRows.get(R.KEY)||'null'),state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
   async click(action,data={}){await main.events.click({target:{closest:selector=>selector==='button[data-action]'?{dataset:{action,...data}}:null}});},
   focusRevision(field='text'){context.document.activeElement={matches:selector=>selector==='[data-revision-field]'||selector==='input,textarea,select'};},blur(){context.document.activeElement=null;},
   revisionInput(field,value){const el=context.document.getElementById(field==='text'?'en-revision-text':'en-revision-focus');el.value=value;main.events.input({target:{dataset:{revisionField:field},value}});},
@@ -449,4 +454,44 @@ test('reviewing a submitted full Speaking rehearsal displays all original parts 
 test('manually selectable revision review prompt follows text and focus edits without copying or rerendering',async()=>{
  const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a));h.revisionInput('text','My latest local revision with a concrete example.');h.revisionInput('focus','Connect example to claim');
  const prompt=h.nodes.get('en-revision-review-prompt').value;assert.match(prompt,/My latest local revision with a concrete example/);assert.match(prompt,/Connect example to claim/);assert.doesNotMatch(prompt,/\[Not written yet\]/);assert.deepEqual(h.copied,[]);assert.deepEqual(h.state(),state);assert.equal(h.writes.length,0);
+});
+
+
+test('direct feedback is discoverable from a submitted answer and comparison controls follow the revision editor',async()=>{
+ const {state,a}=submittedProduction(),result=await screen({initial:state,search:'?guided=1&session='+a.id,hash:'#result'});
+ assert.match(result.main.innerHTML,/Get feedback & improve/);
+ assert.match(result.main.innerHTML,/<details class="en-card en-section"><summary>Optional outside feedback<\/summary>/);
+ const h=await screen(reviewOptions(state,a,{directTransport:async()=>{throw Error('not requested');}}));
+ const html=h.main.innerHTML;assert.ok(html.indexOf('id="en-revision-text"')<html.indexOf('id="en-direct-revision-feedback"'));
+ assert.match(h.nodes.get('en-direct-feedback').innerHTML,/Get feedback on my answer/);
+ assert.doesNotMatch(h.nodes.get('en-direct-feedback').innerHTML,/data-review-action="revision"/);
+ assert.match(h.nodes.get('en-direct-revision-feedback').innerHTML,/Check my change/);
+ assert.match(html,/Choose another IELTS skill/);assert.match(html,/Try a different Writing task/);
+});
+
+test('valid background history and back-cache refresh preserve an active feedback request; source identity change cancels it',async()=>{
+ const {state,a}=submittedProduction();let requestSignal,release;
+ const pending=new Promise(resolve=>release=resolve);
+ const h=await screen(reviewOptions(state,a,{directTransport:async(_request,options)=>{requestSignal=options.signal;return pending;}}));
+ await h.reviewClick('original');assert.ok(requestSignal);assert.equal(requestSignal.aborted,false);assert.equal(h.directMounts.length,1);
+ const incoming=copy(state);E.addEvaluation(incoming,{sessionId:a.id,source:'Teacher',feedback:'A useful new comment.',band:''},NOW-100);
+ h.sync(incoming);h.windowEvent('pageshow');h.windowEvent('storage',{key:R.KEY});
+ assert.equal(h.directMounts.length,1);assert.equal(requestSignal.aborted,false);
+ const changed=copy(incoming);changed.sessions[0].mode='full';h.sync(changed);
+ assert.equal(requestSignal.aborted,true);assert.equal(h.directMounts.length,2);
+ release({});for(let i=0;i<8;i++)await new Promise(setImmediate);
+ assert.equal(h.reviewNode('[data-review-result]').innerHTML,'');
+ for(const api of h.directMounts)api.destroy();
+});
+
+test('failed direct feedback leaves a saved revision, next IELTS task and chemistry continuation available',async()=>{
+ const {state,a}=submittedProduction();const before=copy(a);
+ const h=await screen(reviewOptions(state,a,{medicalNext:{choose:()=>({href:'./quant.html?subject=chemistry',label:'Next: one chemistry skill'})},directTransport:async()=>{throw Object.assign(Error('unavailable'),{code:'feedback_unavailable'});}}));
+ h.revisionInput('text','My separate own revision keeps one clearer example.');await h.reviewClick('revision',true);
+ assert.match(h.reviewNode('[data-review-status]',true).textContent,/not available/);
+ assert.equal(h.notebook().entries[0].text,'My separate own revision keeps one clearer example.');
+ assert.match(h.main.innerHTML,/Next: one chemistry skill/);assert.match(h.main.innerHTML,/Choose another IELTS skill/);
+ await h.click('revision-fresh');assert.equal(h.state().sessions.length,2);assert.deepEqual(h.state().sessions[0],before);
+ assert.equal(h.notebook().entries[0].text,'My separate own revision keeps one clearer example.');
+ for(const api of h.directMounts)api.destroy();
 });

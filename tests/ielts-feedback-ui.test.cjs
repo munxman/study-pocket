@@ -18,15 +18,17 @@ function response(request){
   comparison:request.revisionText===null?null:{outcome:'uncertain',originalQuote:request.originalText.slice(0,20),revisionQuote:request.revisionText.slice(0,20),explanation:'Check whether the new example directly supports the original claim.'},limits:Contract.requiredLimits(request)}};
 }
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
-function mount({source=original(),review,rows=new Map(),writesFail=false,online=true,revision={text:'',focus:''},current=true}={}){
+function mount({source=original(),review,rows=new Map(),writesFail=false,online=true,revision={text:'',focus:''},current=true,besideEditor=false}={}){
  const nodes=new Map(),events={},requests=[],writes=[],timers=new Map();let timerId=0,focused=0;
  const q=selector=>{if(!nodes.has(selector))nodes.set(selector,{innerHTML:'',textContent:'',value:'',hidden:false,disabled:false,focus(){focused++;}});return nodes.get(selector);};
+ const editorNodes=new Map(),editorEvents={},editorQ=selector=>{if(!editorNodes.has(selector))editorNodes.set(selector,{innerHTML:'',textContent:'',hidden:false,disabled:false});return editorNodes.get(selector);};
+ const editor={innerHTML:'',querySelector:editorQ,addEventListener:(name,fn)=>editorEvents[name]=fn,removeEventListener:(name,fn)=>{if(editorEvents[name]===fn)delete editorEvents[name];}};
  const container={innerHTML:'',querySelector:q,addEventListener:(name,fn)=>events[name]=fn,removeEventListener:(name,fn)=>{if(events[name]===fn)delete events[name];}};
  const storage={getItem:key=>rows.get(key)||null,setItem(key,value){if(writesFail)throw Error('full');writes.push(key);rows.set(key,value);}};
  let canonical=source.session;
- const api=UI.mount({container,session:source.session,tasks:source.tasks,contract:Contract,storage,transport:{async reviewIELTS(request,options){requests.push({request,options});return review?review(request,options):response(request);}},getRevision:()=>revision,getSession:()=>canonical,isCurrent:()=>current,onFocusRevision:()=>focused++,now:()=>NOW,makeId:()=>`synthetic-review-${++sequence}`,isOnline:()=>online,setTimer:fn=>{timers.set(++timerId,fn);return timerId;},clearTimer:id=>timers.delete(id)});
- return {api,container,nodes,rows,writes,requests,revision,timers,q,focused:()=>focused,setCurrent:v=>current=v,setCanonical:v=>canonical=v,failWrites:v=>writesFail=v,
-  async click(action){events.click?.({target:{closest:()=>({dataset:{reviewAction:action}})}});await flush();},
+ const api=UI.mount({container,revisionContainer:besideEditor?editor:null,session:source.session,tasks:source.tasks,contract:Contract,storage,transport:{async reviewIELTS(request,options){requests.push({request,options});return review?review(request,options):response(request);}},getRevision:()=>revision,getSession:()=>canonical,isCurrent:()=>current,onFocusRevision:()=>focused++,now:()=>NOW,makeId:()=>`synthetic-review-${++sequence}`,isOnline:()=>online,setTimer:fn=>{timers.set(++timerId,fn);return timerId;},clearTimer:id=>timers.delete(id)});
+ return {api,container,editor,editorQ,nodes,rows,writes,requests,revision,timers,q,focused:()=>focused,setCurrent:v=>current=v,setCanonical:v=>canonical=v,failWrites:v=>writesFail=v,
+  async click(action){(besideEditor&&['revision','cancel'].includes(action)?editorEvents:events).click?.({target:{closest:()=>({dataset:{reviewAction:action}})}});await flush();},
   async select(id){events.change?.({target:{dataset:{reviewField:'task'},value:id}});await flush();},
   input(field,value){events.input?.({target:{dataset:{reviewField:field},value}});},
   changed(){api.revisionChanged();},status:()=>q('[data-review-status]').textContent,result:()=>q('[data-review-result]').innerHTML};
@@ -147,4 +149,23 @@ test('server busy and timeout codes are explained without limiting further study
 test('UTF-8 request byte limit refuses oversized review without truncating the original or contacting the provider',async()=>{
  const source=original();source.session.texts[source.tasks[0].id]='õ'.repeat(14000);const before=clone(source.state),h=mount({source,revision:{text:'A'.repeat(14000),focus:''}});
  await h.click('revision');assert.match(h.status(),/too large for direct feedback/);assert.equal(h.requests.length,0);assert.equal(h.writes.length,0);assert.deepEqual(source.state,before);h.api.destroy();
+});
+
+
+test('single-task comparison result and status stay beside its editor, restore on reload and clear after new edits',async()=>{
+ const source=original(),rows=new Map(),revision={text:'My own revision explains a specific example.',focus:''},h=mount({source,rows,revision,besideEditor:true});
+ assert.doesNotMatch(h.container.innerHTML,/data-review-action="revision"/);assert.match(h.editor.innerHTML,/Check my change/);
+ await h.click('revision');await until(()=>h.editorQ('[data-review-comparison]').innerHTML.includes('One priority'));
+ assert.equal(h.result(),'');assert.match(h.editorQ('[data-review-status]').textContent,/Feedback ready/);h.api.destroy();
+ const again=mount({source,rows,revision,besideEditor:true});await until(()=>again.editorQ('[data-review-comparison]').innerHTML.includes('One priority'));
+ assert.equal(again.requests.length,0);assert.match(again.editorQ('[data-review-status]').textContent,/Saved feedback/);
+ revision.text='A newly edited version.';again.changed();assert.equal(again.editorQ('[data-review-comparison]').innerHTML,'');assert.match(again.editorQ('[data-review-status]').textContent,/revision changed/);again.api.destroy();
+});
+
+
+test('an original review does not leave an old editor comparison visible after later revision edits',async()=>{
+ const revision={text:'A first own revision.',focus:''},h=mount({revision,besideEditor:true});
+ await h.click('revision');await until(()=>h.editorQ('[data-review-comparison]').innerHTML.includes('One priority'));
+ await h.click('original');await until(()=>h.result().includes('One priority'));
+ revision.text='A later own revision.';h.changed();assert.equal(h.editorQ('[data-review-comparison]').innerHTML,'');assert.match(h.result(),/One priority/);h.api.destroy();
 });

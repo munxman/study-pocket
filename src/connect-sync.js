@@ -8,7 +8,7 @@
  const bar=document.createElement('section');bar.className='backup-status';bar.hidden=!connection?.confirmed&&!invitation;bar.setAttribute('aria-label',txt('Privaatne sünkroonimine','Private sync'));
  const status=document.createElement('span');status.setAttribute('role','status');const retry=document.createElement('button');retry.textContent=txt('Sünkrooni nüüd','Sync now');const syncHint=document.createElement('span');syncHint.id='backup-sync-help';syncHint.className='backup-control-help';syncHint.textContent=txt('Saadab õpitöö kontole ja toob sealt uuemad tulemused.','Saves study progress to your account and brings back newer results.');retry.setAttribute('aria-describedby',syncHint.id);bar.append(status,retry,syncHint);
  (document.querySelector('header')||document.body).insertAdjacentElement('afterend',bar);
- let busy=false,timer=null,changed=false,initialized=false,lastError=null,lastAttempt=null,pendingWork=null;
+ let busy=false,timer=null,changed=false,initialized=false,lastError=null,lastAttempt=null,pendingWork=null,syncWork=null;
  const reread=()=>{try{const saved=JSON.parse(read(localStorage,KEY)||'null');if(saved?.confirmed&&saved.key)connection=saved;}catch{}};
  const say=s=>{status.textContent=s;};
  const save=()=>write(localStorage,KEY,JSON.stringify(connection));
@@ -22,8 +22,46 @@
   if(!r.ok||!r.headers.get('content-type')?.includes('application/json')||Number(r.headers.get('content-length')||0)>2000000)throw Error('Optional photos unavailable');
   const text=await r.text();if(text.length>2000000)throw Error('Optional photos unavailable');return text;
  }
- // Deliberate review requests are separate from progress sync. No retries, queued
- // prose, saved credentials in UI state, or canonical learning writes here.
+ // The selected submitted answer must finish its ordinary sync before a review.
+ // Joining that sync must never cancel another subject's upload or create a
+ // provider retry. Already acknowledged sources incur no extra sync request.
+ async function feedbackSourceReady(payload,paired,signal){
+  if(typeof payload?.sessionId!=='string'||typeof payload?.taskId!=='string'||typeof payload?.originalText!=='string'||!Number.isSafeInteger(payload?.sourceCompletedAt))return;
+  const fail=code=>Object.assign(Error('IELTS review unavailable'),{code});
+  const matches=source=>source?.completedAt===payload.sourceCompletedAt&&source.texts?.[payload.taskId]===payload.originalText;
+  const acknowledged=()=>{
+   let saved;try{saved=JSON.parse(read(localStorage,KEY)||'null');}catch{}
+   if(!saved?.confirmed||saved.key!==paired.key)throw fail('not_connected');
+   const local=window.BackupStore?.snapshot()?.modules?.['hendrik-ielts-v1']?.sessions;
+   const current=Array.isArray(local)?local.filter(s=>s?.id===payload.sessionId):[];
+   if(current.length!==1||!matches(current[0]))throw fail('source_changed');
+   const sessions=saved.base?.['hendrik-ielts-v1']?.sessions;
+   const found=Array.isArray(sessions)?sessions.filter(s=>s?.id===payload.sessionId):[];
+   return found.length===1&&matches(found[0]);
+  };
+  if(acknowledged())return;
+  const waiting=new AbortController(),cancel=()=>waiting.abort();
+  let timedOut=false;
+  signal.addEventListener('abort',cancel,{once:true});
+  const limit=setTimeout(()=>{timedOut=true;waiting.abort();},10000);
+  const waitFor=work=>new Promise((resolve,reject)=>{
+   const stop=()=>{waiting.signal.removeEventListener('abort',stop);reject(timedOut?fail('source_pending'):new DOMException('Review cancelled','AbortError'));};
+   if(waiting.signal.aborted){stop();return;}
+   waiting.signal.addEventListener('abort',stop,{once:true});
+   Promise.resolve(work).then(()=>{waiting.signal.removeEventListener('abort',stop);resolve();},error=>{waiting.signal.removeEventListener('abort',stop);reject(error);});
+  });
+  try{
+   if(signal.aborted)cancel();
+   const existing=syncWork;
+   if(existing)await waitFor(existing);
+   if(waiting.signal.aborted)throw timedOut?fail('source_pending'):new DOMException('Review cancelled','AbortError');
+   if(!acknowledged())await waitFor(sync());
+   if(signal.aborted)throw new DOMException('Review cancelled','AbortError');
+   if(!acknowledged())throw fail(lastError==='authorization'?'not_authorized':'source_pending');
+  }finally{clearTimeout(limit);signal.removeEventListener('abort',cancel);}
+ }
+ // Deliberate review requests use the existing sync before one provider request.
+ // No provider retries, queued prose or saved credentials in UI state.
  async function reviewIELTS(payload,{signal}={}){
   const fail=code=>Object.assign(Error('IELTS review unavailable'),{code});
   let paired;try{paired=JSON.parse(read(localStorage,KEY)||'null');}catch{}
@@ -37,6 +75,12 @@
   signal?.addEventListener('abort',cancel,{once:true});
   const timeout=setTimeout(()=>controller.abort(),30000);
   try{
+   await feedbackSourceReady(payload,paired,controller.signal);
+   if(controller.signal.aborted)throw new DOMException('Review cancelled','AbortError');
+   // Even an acknowledged source yields above; a pairing revoked or replaced
+   // during that turn must not send a review with the previously captured key.
+   let currentPairing;try{currentPairing=JSON.parse(read(localStorage,KEY)||'null');}catch{}
+   if(!currentPairing?.confirmed||currentPairing.key!==paired.key)throw fail('not_connected');
    const r=await fetch(API+'/ielts-feedback',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{Authorization:'Bearer '+paired.key,'Content-Type':'application/json'},body:encoded,signal:controller.signal});
    if(!r.headers.get('content-type')?.includes('application/json')||Number(r.headers.get('content-length')||0)>20000)throw fail('invalid_review');
    // Stop oversized streamed responses before buffering the entire body.
@@ -49,15 +93,24 @@
    return result;
   }finally{clearTimeout(timeout);signal?.removeEventListener('abort',cancel);}
  }
- async function sync(){
+ function sync(){
+  if(syncWork)return syncWork;
+  syncWork=runSync().finally(()=>{syncWork=null;});return syncWork;
+ }
+ async function runSync(){
   if(busy||!initialized)return;reread();if(!connection?.key||!connection.confirmed){lastError='not_connected';return;}bar.hidden=false;retry.hidden=false;
   busy=true;retry.disabled=true;changed=false;lastAttempt=Date.now();lastError=null;
+  const syncKey=connection.key,checkConnection=()=>{
+   let saved;try{saved=JSON.parse(read(localStorage,KEY)||'null');}catch{}
+   if(!saved?.confirmed||saved.key!==syncKey){const error=Error('Connection changed');error.auth=true;throw error;}
+  };
   try{
-   const S=window.BackupStore;if(S.corrupt())throw Error('Storage needs recovery');await S.flush();
+   const S=window.BackupStore;if(S.corrupt())throw Error('Storage needs recovery');await S.flush();checkConnection();
    const remote=await request('/geometry-sync');if(remote.format!=='pocket-sync-v1'||!remote.modules)throw Error('Invalid response');
+   checkConnection();
    // Preserve current local edits, including edits made during the network request.
    const values=Object.fromEntries(Object.entries(remote.modules).map(([k,v])=>[k,v.data]));
-   await S.receive(values,connection.base||{});if(!S.isSaved()&&Object.keys(values).length)throw Error('Storage unavailable');
+   await S.receive(values,connection.base||{});if(!S.isSaved()&&Object.keys(values).length)throw Error('Storage unavailable');checkConnection();
    connection.initialized=true;connection.base=values;connection.revisions=Object.fromEntries(Object.entries(remote.modules).map(([k,v])=>[k,v.revision]));save();
    let reportingPending=remote.reportingPending;
    for(const key of window.BackupModel.keys){
@@ -65,7 +118,7 @@
     // Never upload an initial blank module created by simply opening a page.
     if(!connection.base[key]&&!(local.sessions?.length||Object.keys(local.repairs||{}).length))continue;
     const sent=window.BackupModel.clone(local),v=await request('/geometry-sync','PUT',{module:key,revision:connection.revisions[key]||0,data:sent});
-    await S.receive({[key]:v.data},{[key]:sent});connection.base[key]=v.data;connection.revisions[key]=v.revision;reportingPending ||= v.reportingPending;save();
+    checkConnection();await S.receive({[key]:v.data},{[key]:sent});checkConnection();connection.base[key]=v.data;connection.revisions[key]=v.revision;reportingPending ||= v.reportingPending;save();
    }
    const latest=S.snapshot().modules,pending=window.BackupModel.keys.some(k=>latest[k]&&JSON.stringify(latest[k])!==JSON.stringify(connection.base[k])&&(latest[k].sessions?.length||Object.keys(latest[k].repairs||{}).length));
    pendingWork=Boolean(pending);if(!pending)connection.lastSync=Date.now();save();

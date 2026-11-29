@@ -1,14 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),M=require('../src/backup-model.js'),S=require('../src/sync-model.js');
 const K='hendrik-bio-basics-v1',key='study-pocket:connection:v1';
 const state=id=>({version:1,serial:1,cards:{},activeId:null,sessions:id?[{id,concept:'cell',stage:'done',startedAt:1,answeredAt:2,completedAt:3,correct:false,checkCorrect:false}]:[]});
-async function setup({local={},remote={},offline=false,onPut,saveFail=false,invitation=null,confirmed=true,pairStatus=200,photoDelivery,photoRead,feedbackRead}={}){
+async function setup({local={},remote={},offline=false,onGet,onPut,saveFail=false,invitation=null,confirmed=true,pairStatus=200,photoDelivery,photoRead,feedbackRead}={}){
  const map=new Map([[key,JSON.stringify({key:'a'.repeat(43),confirmed,base:{},revisions:{}})]]),events={},nodes=[],calls=[];
  let snapshot={...M.fresh(),modules:M.clone(local)},isOffline=offline;
  const node=()=>({hidden:false,disabled:false,textContent:'',setAttribute(){},append(){},remove(){},insertAdjacentElement(){}});
  const document={documentElement:{lang:'en'},hidden:false,body:node(),createElement(){const n=node();nodes.push(n);return n;},createTextNode:t=>t,querySelector:()=>null,addEventListener:(n,f)=>events[n]=f};
  const store={getItem:k=>map.get(k)||null,setItem(k,v){map.set(k,v)},removeItem:k=>map.delete(k)};
- const ctx={FamilyPhotoDelivery:photoDelivery,document,localStorage:store,sessionStorage:{getItem:()=>invitation,removeItem(){invitation=null;}},BackupModel:M,BackupStore:{snapshot:()=>M.clone(snapshot),corrupt:()=>false,flush:async()=>{},isSaved:()=>!saveFail,async receive(modules,bases){if(saveFail)throw Error('Could not save');for(const[k,v]of Object.entries(modules))snapshot.modules[k]=S.merge(k,bases[k],snapshot.modules[k],v);}},fetch:async(url,opts)=>{calls.push({url,method:opts.method});if(url.endsWith('/ielts-feedback'))return feedbackRead?.(opts)||Response.json({error:'feedback_unavailable'},{status:503});if(url.endsWith('/family-photos'))return photoRead?.(opts)||Response.json({});if(isOffline)throw Error('offline');if(url.endsWith('/pair'))return Response.json({}, {status:pairStatus});if(opts.method==='GET')return Response.json({format:'pocket-sync-v1',modules:M.clone(remote)});const b=JSON.parse(opts.body);await onPut?.(snapshot,b);remote[b.module]={revision:b.revision+1,data:M.clone(b.data)};return Response.json({...remote[b.module]});},AbortController,AbortSignal,DOMException,Response,Date,JSON,Map,Promise,TextEncoder,TextDecoder,Uint8Array,crypto:require('node:crypto').webcrypto,btoa,schedule:[],setTimeout:(f,ms)=>{ctx.schedule.push(f);return ctx.schedule.length},clearTimeout(){},setInterval(){},addEventListener:(n,f)=>events[n]=f};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/backup-sync.js','utf8'),ctx);for(let i=0;i<10;i++)await new Promise(setImmediate);
- return{ctx,calls,nodes,get:()=>snapshot,remote,online:()=>isOffline=false,events,connection:()=>JSON.parse(map.get(key))};
+ const ctx={FamilyPhotoDelivery:photoDelivery,document,localStorage:store,sessionStorage:{getItem:()=>invitation,removeItem(){invitation=null;}},BackupModel:M,BackupStore:{snapshot:()=>M.clone(snapshot),corrupt:()=>false,flush:async()=>{},isSaved:()=>!saveFail,async receive(modules,bases){if(saveFail)throw Error('Could not save');for(const[k,v]of Object.entries(modules))snapshot.modules[k]=S.merge(k,bases[k],snapshot.modules[k],v);}},fetch:async(url,opts)=>{calls.push({url,method:opts.method});if(url.endsWith('/ielts-feedback'))return feedbackRead?.(opts)||Response.json({error:'feedback_unavailable'},{status:503});if(url.endsWith('/family-photos'))return photoRead?.(opts)||Response.json({});if(isOffline)throw Error('offline');if(url.endsWith('/pair'))return Response.json({}, {status:pairStatus});if(opts.method==='GET'){await onGet?.();return Response.json({format:'pocket-sync-v1',modules:M.clone(remote)});}const b=JSON.parse(opts.body);await onPut?.(snapshot,b);remote[b.module]={revision:b.revision+1,data:M.clone(b.data)};return Response.json({...remote[b.module]});},AbortController,AbortSignal,DOMException,Response,Date,JSON,Map,Promise,TextEncoder,TextDecoder,Uint8Array,crypto:require('node:crypto').webcrypto,btoa,schedule:[],timers:new Map(),setTimeout:(f,ms)=>{ctx.schedule.push(f);const id=ctx.schedule.length;ctx.timers.set(id,{f,ms});return id},clearTimeout:id=>ctx.timers.delete(id),setInterval(){},addEventListener:(n,f)=>events[n]=f};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/backup-sync.js','utf8'),ctx);for(let i=0;i<10;i++)await new Promise(setImmediate);
+ return{ctx,calls,nodes,get:()=>snapshot,remote,online:()=>isOffline=false,events,connection:()=>JSON.parse(map.get(key)),runTimer(ms){const entry=[...ctx.timers].find(([,t])=>t.ms===ms);assert.ok(entry,'requested timer exists');ctx.timers.delete(entry[0]);entry[1].f();}};
 }
 test('Initial setup pulls history before uploads and unchanged reconnect does not write',async()=>{const h=await setup({remote:{[K]:{revision:7,data:state('old')}}});assert.equal(h.get().modules[K].sessions[0].id,'old');assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);await h.ctx.PocketSync.sync();assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);assert.equal(h.connection().initialized,true);});
 test('Unpaired study keeps work local without a setup banner or automatic pairing',async()=>{
@@ -99,8 +99,76 @@ test('IELTS review refuses oversized requests, offline requests and cancelled re
 });
 test('IELTS review cancels an in-flight request and does not auto-retry',async()=>{
  const h=await setup({feedbackRead:o=>new Promise((resolve,reject)=>o.signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError'))))}),abort=new AbortController();
- const pending=h.ctx.PocketSync.reviewIELTS({}, {signal:abort.signal});abort.abort();await assert.rejects(pending,e=>e.name==='AbortError');
+ const pending=h.ctx.PocketSync.reviewIELTS({}, {signal:abort.signal});while(!h.calls.some(c=>c.url.endsWith('/ielts-feedback')))await new Promise(setImmediate);abort.abort();await assert.rejects(pending,e=>e.name==='AbortError');
  assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);assert.equal(h.ctx.PocketSync.diagnostics().busy,false);
+});
+
+function reviewSource(){
+ const E=require('../src/ielts-engine.js'),C=require('../src/ielts-content.js'),task=C.writing.find(t=>t.kind==='task2'),s=E.fresh(),now=Date.now()-60000;
+ const session=E.start(s,{kind:'writing',taskIds:[task.id],title:'Synthetic sync check',mode:'short'},now);
+ session.texts[task.id]='Universities should offer practical experience because it helps students apply ideas.';E.submit(s,[],now+1000);E.leave(s);session.draftVersions=[];
+ return{key:E.KEY,state:s,session,payload:{requestId:'synthetic-sync-review',sessionId:session.id,taskId:task.id,originalText:session.texts[task.id],sourceCompletedAt:session.completedAt}};
+}
+const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
+async function tick(){for(let i=0;i<5;i++)await new Promise(setImmediate);}
+
+test('A newly submitted IELTS answer syncs once before its explicit review without manual retry',async()=>{
+ const source=reviewSource(),h=await setup({feedbackRead:async()=>{assert.equal(h.remote[source.key].data.sessions[0].completedAt,source.session.completedAt);return Response.json({ok:true});}});
+ h.get().modules[source.key]=M.clone(source.state);h.events['backup-changed']();const before=JSON.stringify(h.get());
+ assert.equal((await h.ctx.PocketSync.reviewIELTS(source.payload)).ok,true);
+ assert.equal(h.calls.filter(c=>c.method==='PUT').length,1);assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);
+ assert.equal(JSON.stringify(h.get()),before);assert.equal(h.ctx.PocketSync.diagnostics().pending,false);
+ const count=h.calls.length;await h.ctx.PocketSync.reviewIELTS({...source.payload,requestId:'synthetic-explicit-again'});
+ assert.equal(h.calls.length,count+1,'acknowledged source bypasses another sync');
+});
+test('Review joins an in-flight sync, then uploads a later submission once if that sync missed it',async()=>{
+ const source=reviewSource(),gate=deferred();let gets=0;
+ const h=await setup({onGet:()=>++gets===1?gate.promise:undefined,feedbackRead:async()=>Response.json({ok:true})});
+ h.get().modules[source.key]=M.clone(source.state);
+ const review=h.ctx.PocketSync.reviewIELTS(source.payload);await tick();assert.equal(gets,1);assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+ gate.resolve();assert.equal((await review).ok,true);assert.equal(h.calls.filter(c=>c.method==='PUT').length,1);assert.equal(gets,1);
+});
+test('A submission made while its previous version uploads gets one fresh sync before review',async()=>{
+ const source=reviewSource(),gate=deferred(),draft=M.clone(source.state);draft.sessions[0].completedAt=0;draft.sessions[0].status='active';draft.sessions[0].updatedAt-=500;
+ let puts=0;const h=await setup({local:{[source.key]:draft},onPut:()=>++puts===1?gate.promise:undefined,feedbackRead:async()=>Response.json({ok:true})});
+ h.get().modules[source.key]=M.clone(source.state);
+ const review=h.ctx.PocketSync.reviewIELTS(source.payload);await tick();assert.equal(puts,1);gate.resolve();
+ assert.equal((await review).ok,true);assert.equal(puts,2);assert.equal(h.remote[source.key].data.sessions[0].completedAt,source.session.completedAt);
+ assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);
+});
+test('Cancelling a review while waiting for source sync leaves the ordinary upload running',async()=>{
+ const source=reviewSource(),gate=deferred(),h=await setup({onGet:()=>gate.promise});h.get().modules[source.key]=M.clone(source.state);
+ const abort=new AbortController(),review=h.ctx.PocketSync.reviewIELTS(source.payload,{signal:abort.signal});await tick();abort.abort();
+ await assert.rejects(review,e=>e.name==='AbortError');assert.equal(h.ctx.PocketSync.diagnostics().busy,true);assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+ gate.resolve();await h.ctx.PocketSync.sync();assert.equal(h.remote[source.key].data.sessions[0].completedAt,source.session.completedAt);assert.equal(h.ctx.PocketSync.diagnostics().busy,false);
+});
+test('Slow source sync has a bounded feedback wait and never schedules a late provider request',async()=>{
+ const source=reviewSource(),gate=deferred(),h=await setup({onGet:()=>gate.promise});h.get().modules[source.key]=M.clone(source.state);
+ const review=h.ctx.PocketSync.reviewIELTS(source.payload);await tick();h.runTimer(10000);
+ await assert.rejects(review,e=>e.code==='source_pending');assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+ gate.resolve();await h.ctx.PocketSync.sync();await tick();assert.equal(h.remote[source.key].data.sessions[0].completedAt,source.session.completedAt);assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+});
+test('Failed source sync retains the answer and permits an explicit retry after connection recovery',async()=>{
+ const source=reviewSource(),h=await setup({offline:true,feedbackRead:async()=>Response.json({ok:true})});h.get().modules[source.key]=M.clone(source.state);const before=JSON.stringify(h.get());
+ await assert.rejects(h.ctx.PocketSync.reviewIELTS(source.payload),e=>e.code==='source_pending');assert.equal(JSON.stringify(h.get()),before);assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+ h.online();assert.equal((await h.ctx.PocketSync.reviewIELTS(source.payload)).ok,true);assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);
+});
+test('Pairing removed while a source sync is pending prevents the provider request',async()=>{
+ const source=reviewSource(),gate=deferred();let puts=0;
+ const h=await setup({local:{[source.key]:source.state},onPut:()=>{puts++;return gate.promise;}});
+ const review=h.ctx.PocketSync.reviewIELTS(source.payload);await tick();h.ctx.localStorage.removeItem(key);gate.resolve();
+ await assert.rejects(review,e=>e.code==='not_connected');assert.equal(puts,1);assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);assert.equal(h.ctx.localStorage.getItem(key),null,'late sync does not restore a removed pairing');
+});
+test('Replacing the pairing while sync waits never reuses the old device or overwrites the new connection',async()=>{
+ const source=reviewSource(),gate=deferred(),h=await setup({onGet:()=>gate.promise});h.get().modules[source.key]=M.clone(source.state);
+ const review=h.ctx.PocketSync.reviewIELTS(source.payload);await tick();const replacement={key:'b'.repeat(43),confirmed:true,base:{},revisions:{}};
+ h.ctx.localStorage.setItem(key,JSON.stringify(replacement));gate.resolve();await assert.rejects(review,e=>e.code==='not_connected');
+ assert.deepEqual(h.connection(),replacement);assert.equal(h.calls.some(c=>c.method==='PUT'||c.url.endsWith('/ielts-feedback')),false);
+});
+test('A changed source during the sync wait is not sent for review under its old identity',async()=>{
+ const source=reviewSource(),gate=deferred(),h=await setup({onGet:()=>gate.promise});h.get().modules[source.key]=M.clone(source.state);
+ const review=h.ctx.PocketSync.reviewIELTS(source.payload);await tick();h.get().modules[source.key].sessions[0].texts[source.payload.taskId]='A conflicting source from another saved copy.';
+ gate.resolve();await assert.rejects(review,e=>e.code==='source_changed');assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
 });
 test('IELTS review cancellation also releases a stalled response body',async()=>{
  let received=false,cancelled=false;const h=await setup({feedbackRead:async()=>{received=true;return new Response(new ReadableStream({start(){},cancel(){cancelled=true;}}),{headers:{'content-type':'application/json'}});}}),abort=new AbortController();
@@ -118,5 +186,18 @@ test('IELTS review retains useful known failure codes without changing sync diag
  for(const code of ['source_pending','source_changed','review_busy','review_timeout','feedback_unavailable']){
   const h=await setup({feedbackRead:async()=>Response.json({error:code},{status:503})}),before=JSON.stringify(h.ctx.PocketSync.diagnostics());
   await assert.rejects(h.ctx.PocketSync.reviewIELTS({}),e=>e.code===code);assert.equal(JSON.stringify(h.ctx.PocketSync.diagnostics()),before);
+ }
+});
+
+
+test('An acknowledged-source review rechecks pairing after its readiness yield before sending',async()=>{
+ for(const replacement of [null,{key:'b'.repeat(43),confirmed:true,base:{},revisions:{}}]){
+  const source=reviewSource(),h=await setup({local:{[source.key]:source.state},feedbackRead:async()=>Response.json({ok:true})});
+  assert.equal(h.connection().base[source.key].sessions[0].completedAt,source.session.completedAt);
+  const review=h.ctx.PocketSync.reviewIELTS(source.payload);
+  if(replacement)h.ctx.localStorage.setItem(key,JSON.stringify(replacement));else h.ctx.localStorage.removeItem(key);
+  await assert.rejects(review,e=>e.code==='not_connected');
+  assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+  assert.deepEqual(JSON.parse(h.ctx.localStorage.getItem(key)),replacement);
  }
 });

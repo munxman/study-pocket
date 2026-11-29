@@ -7,24 +7,28 @@
  function localRead(storage,key){try{const raw=storage?.getItem(key);if(raw===null||raw===undefined)return {ok:true,entries:[]};const parsed=JSON.parse(raw);if(!record(parsed)||parsed.version!==1||!Array.isArray(parsed.entries)||parsed.entries.length>100||parsed.entries.some(e=>!record(e)))return {ok:false,entries:[]};return {ok:true,entries:parsed.entries};}catch{return {ok:false,entries:[]};}}
  function localWrite(storage,key,entries){try{const raw=JSON.stringify({version:1,entries});storage.setItem(key,raw);return storage.getItem(key)===raw;}catch{return false;}}
  function mount(options){
-  const {container,session,tasks,contract,transport,storage,getRevision=()=>({text:'',focus:''}),getSession=()=>session,isCurrent=()=>true,onFocusRevision=()=>{},now=()=>Date.now(),makeId=()=>globalThis.crypto?.randomUUID?.()||'ielts-feedback-'+Date.now()+'-'+Math.random().toString(16).slice(2),isOnline=()=>typeof navigator==='undefined'||navigator.onLine!==false,setTimer=setTimeout,clearTimer=clearTimeout}=options;
+  const {container,revisionContainer=null,session,tasks,contract,transport,storage,getRevision=()=>({text:'',focus:''}),getSession=()=>session,isCurrent=()=>true,onFocusRevision=()=>{},now=()=>Date.now(),makeId=()=>globalThis.crypto?.randomUUID?.()||'ielts-feedback-'+Date.now()+'-'+Math.random().toString(16).slice(2),isOnline=()=>typeof navigator==='undefined'||navigator.onLine!==false,setTimer=setTimeout,clearTimer=clearTimeout}=options;
   if(!container||!session||!Array.isArray(tasks)||!tasks.length||!contract?.prepare||!contract?.validateResponse||!transport?.reviewIELTS)return {destroy(){},revisionChanged(){}};
   const source=clone(session),items=tasks.filter(t=>source.taskIds?.includes(t.id)),multiple=items.length>1;
+  const revisionRoot=!multiple?revisionContainer:null;
+  let statusMode='original',hasRevisionResult=false;
   let selected=multiple?'':items[0]?.id||'',disposed=false,serial=0,pending=null,displayed=null,scopedText='',scopedFocus='',scopedDirty=false,scopedToken=0,scopeBinding='',cacheWarning='';
-  const q=selector=>container.querySelector(selector),status=text=>{const n=q('[data-review-status]');if(n)n.textContent=text;};
+  const q=selector=>container.querySelector(selector),rq=selector=>(revisionRoot||container).querySelector(selector);
+  const resultNode=mode=>revisionRoot&&mode==='revision'?rq('[data-review-comparison]'):q('[data-review-result]');
+  const status=text=>{const n=statusMode==='revision'&&revisionRoot?rq('[data-review-status]'):q('[data-review-status]');if(n)n.textContent=text;};
   const validView=()=>!disposed&&isCurrent();
   const activeTask=()=>items.find(t=>t.id===selected);
   const currentRevision=()=>multiple?{text:scopedText,focus:scopedFocus}:getRevision()||{text:'',focus:''};
   const originalMatches=()=>{const current=getSession();return current&&current.id===source.id&&current.completedAt===source.completedAt&&current.startedAt===source.startedAt&&current.kind===source.kind&&current.mode===source.mode&&current.part===source.part&&JSON.stringify(current.taskIds)===JSON.stringify(source.taskIds)&&items.every(t=>(current.texts?.[t.id]||'')===(source.texts?.[t.id]||''));};
   const snapshot=(mode)=>JSON.stringify({task:selected,original:source.texts?.[selected]||'',mode,revision:mode==='revision'?currentRevision().text||'':'',focus:mode==='revision'?currentRevision().focus||'':''});
-  function buttons(){const busy=!!pending;for(const mode of ['original','revision']){const b=q('[data-review-action="'+mode+'"]');if(b)b.disabled=busy||!selected;}const cancel=q('[data-review-action="cancel"]');if(cancel)cancel.hidden=!busy;}
+  function buttons(){const busy=!!pending;for(const mode of ['original','revision']){const b=(mode==='revision'?rq:q)('[data-review-action="'+mode+'"]');if(b)b.disabled=busy||!selected;}for(const node of [container,revisionRoot].filter(Boolean)){const cancel=node.querySelector('[data-review-action="cancel"]');if(cancel)cancel.hidden=!busy;}}
   function cancel(message='Request cancelled. You can keep studying.'){
    serial++;if(pending){pending.controller.abort();clearTimer(pending.timer);pending=null;}buttons();if(message&&validView())status(message);
   }
   function renderResult(feedback,mode){
-   if(!validView())return;displayed={feedback,mode};const f=feedback,p=f.priority,c=f.comparison;
+   if(!validView())return;if(mode==='revision')hasRevisionResult=true;else if(!revisionRoot)hasRevisionResult=false;displayed={feedback,mode};const f=feedback,p=f.priority,c=f.comparison;
    const html=`<div class="en-correct"><p class="en-note">AI feedback on this ${mode==='revision'?'revision':'answer'} · check it against the task</p>${f.strength?`<h3>One thing that works</h3><blockquote>${esc(f.strength.quote)}</blockquote><p>${esc(f.strength.comment)}</p>`:''}<h3>One priority · ${esc(({task_achievement:'describing the task',task_response:'answering the question',spoken_content:'relevant ideas',coherence:'clear organisation',vocabulary:'word choice',grammar:'grammar'})[p.criterion]||p.criterion)}</h3>${p.quote?`<blockquote>${esc(p.quote)}</blockquote>`:''}<p>${esc(p.reason)}</p><p><strong>Try this:</strong> ${esc(p.action)}</p><p><strong>Check for yourself:</strong> ${esc(p.selfCheck)}</p>${c?`<h3>${c.outcome==='improved'?'This particular change looks stronger':c.outcome==='not_yet'?'This change needs another try':'The effect of this change is uncertain'}</h3><p><strong>Original:</strong> “${esc(c.originalQuote)}”</p><p><strong>Revision:</strong> “${esc(c.revisionQuote)}”</p><p>${esc(c.explanation)}</p>`:''}<button class="en-button" data-review-action="focus">Work on this point</button>${f.limits?.length?`<p class="en-note">${f.limits.map(esc).join(' ')}</p>`:''}<p class="en-note">This is guidance on this response, not an IELTS band or proof of mastery.</p></div>`;
-   const result=q('[data-review-result]');if(result)result.innerHTML=html;
+   const result=resultNode(mode);if(result)result.innerHTML=html;
   }
   async function prepare(mode){
    if(!activeTask())return {ok:false,error:'select_task'};
@@ -49,11 +53,11 @@
     if(!validView()||ticket!==serial||taskId!==selected||identity!==snapshot(mode)||!originalMatches()||!prepared.ok)return;
     const entry=loaded.entries.filter(e=>e.sourceHash===prepared.request.sourceHash&&e.sessionId===source.id&&e.taskId===selected&&Number.isFinite(e.at)&&e.at<=now()).sort((a,b)=>b.at-a.at)[0];if(!entry)continue;
     const validation=contract.validateResponse(entry.review,{...prepared.request,requestId:entry.requestId});
-    if(validation.ok){renderResult(validation.feedback,mode);status('Saved feedback on this exact '+(mode==='revision'?'revision':'answer')+' · kept in this browser.');return;}
+    if(validation.ok){statusMode=mode;renderResult(validation.feedback,mode);status('Saved feedback on this exact '+(mode==='revision'?'revision':'answer')+' · kept in this browser.');return;}
    }
   }
   async function request(mode){
-   if(!validView())return;cancel('');const ticket=serial,identity=snapshot(mode);let prepared;
+   if(!validView())return;statusMode=mode;cancel('');const ticket=serial,identity=snapshot(mode);let prepared;
    try{prepared=await prepare(mode);}catch{status('Feedback could not be prepared. Your work is unchanged.');return;}
    if(!validView()||ticket!==serial||identity!==snapshot(mode))return;
    if(!prepared.ok){status(explain(prepared));return;}
@@ -72,7 +76,7 @@
   }
   const scopedKey=()=>JSON.stringify([source.id,source.completedAt,selected]);
   async function chooseTask(){
-   cancel('');displayed=null;const result=q('[data-review-result]');if(result)result.innerHTML='';scopedText='';scopedFocus='';scopedDirty=false;scopedToken=0;scopeBinding='';
+   cancel('');displayed=null;hasRevisionResult=false;const result=q('[data-review-result]');if(result)result.innerHTML='';scopedText='';scopedFocus='';scopedDirty=false;scopedToken=0;scopeBinding='';
    const label=q('[data-selected-task]');if(label)label.textContent=activeTask()?.title||'Choose one task above.';
    if(multiple){
     const loaded=localRead(storage,SCOPED_KEY),entry=loaded.entries.find(e=>e.key===scopedKey());
@@ -92,7 +96,7 @@
   }
   function revisionChanged(){
    if(pending?.mode==='revision'&&pending.identity!==snapshot('revision'))cancel('Your revision changed. Ask to check the new version when you are ready.');
-   if(displayed?.mode==='revision'){displayed=null;const result=q('[data-review-result]');if(result)result.innerHTML='';status('Your revision changed; the earlier comparison does not describe these new words.');}
+   if(hasRevisionResult){hasRevisionResult=false;if(displayed?.mode==='revision')displayed=null;statusMode='revision';const result=resultNode('revision');if(result)result.innerHTML='';status('Your revision changed; the earlier comparison does not describe these new words.');}
   }
   function click(event){const button=event.target.closest?.('[data-review-action]');if(!button)return;const action=button.dataset.reviewAction;
    if(action==='cancel'){cancel();return;}if(action==='original'||action==='revision'){request(action);return;}
@@ -100,9 +104,10 @@
   }
   function change(event){if(event.target.dataset.reviewField==='task'){selected=event.target.value;chooseTask();}}
   function input(event){const field=event.target.dataset.reviewField;if(!multiple||!selected||!['revision','focus'].includes(field))return;if(field==='revision')scopedText=event.target.value.slice(0,15000);else scopedFocus=event.target.value.slice(0,500);scopedDirty=true;unsavedScopes.set(scopedKey(),{text:scopedText,focus:scopedFocus,token:scopedToken});revisionChanged();saveScoped();}
-  container.innerHTML=`<section class="en-card en-section"><h2>Feedback here · one useful next step</h2><p>Ask for one specific improvement, revise in your own words, then check the change.</p>${multiple?`<label>Choose one submitted task <select class="en-input" data-review-field="task"><option value="">Choose a task…</option>${items.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select></label><p data-selected-task>Choose one task above.</p>`:`<p class="en-note">${esc(items[0]?.title||'This submitted response')}</p>`}<p class="en-note">When you ask, the selected task and your answer are sent to OpenAI; checking a change also sends your revision. Saved feedback is kept in this browser. Your original answer is unchanged.</p><div class="en-row"><button class="en-button main" data-review-action="original">Get feedback on my answer</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-result></div>${multiple?`<h3>Revision for the selected task only</h3><p class="en-note">The combined revision below is separate. Nothing is copied from it automatically.</p><label>One focus · optional<input class="en-input" data-review-field="focus" maxlength="500" disabled></label><label>Your own revised passage<textarea class="en-text" data-review-field="revision" maxlength="15000" disabled></textarea></label>`:''}<div class="en-row"><button class="en-button" data-review-action="revision">Check my change</button></div><p class="en-note">You can study something else at any time. A review never creates a score or completed block.</p></section>`;
+  container.innerHTML=`<section class="en-card en-section"><h2>Get feedback here</h2><p>Ask for one specific improvement, revise in your own words, then check the change.</p>${multiple?`<label>Choose one submitted task <select class="en-input" data-review-field="task"><option value="">Choose a task…</option>${items.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select></label><p data-selected-task>Choose one task above.</p>`:`<p class="en-note">${esc(items[0]?.title||'This submitted response')}</p>`}<p class="en-note">When you ask, the selected task and your answer are sent to OpenAI; checking a change also sends your revision. Saved feedback is kept in this browser. Your original answer is unchanged.</p><div class="en-row"><button class="en-button main" data-review-action="original">Get feedback on my answer</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-result></div>${multiple?`<h3>Revision for the selected task only</h3><p class="en-note">The combined revision below is separate. Nothing is copied from it automatically.</p><label>One focus · optional<input class="en-input" data-review-field="focus" maxlength="500" disabled></label><label>Your own revised passage<textarea class="en-text" data-review-field="revision" maxlength="15000" disabled></textarea></label>`:''}${revisionRoot?'':'<div class="en-row"><button class="en-button" data-review-action="revision">Check my change</button></div>'}<p class="en-note">You can study something else at any time. A review never creates a score or completed block.</p></section>`;
+  if(revisionRoot){revisionRoot.innerHTML='<div class="en-row"><button class="en-button main" data-review-action="revision">Check my change</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-comparison></div>';revisionRoot.addEventListener('click',click);}
   container.addEventListener('click',click);container.addEventListener('change',change);container.addEventListener('input',input);buttons();if(selected)loadCached();
-  return {destroy(){disposed=true;cancel('');container.removeEventListener('click',click);container.removeEventListener('change',change);container.removeEventListener('input',input);},revisionChanged,hasUnsavedWork:()=>scopedDirty};
+  return {destroy(){disposed=true;cancel('');container.removeEventListener('click',click);container.removeEventListener('change',change);container.removeEventListener('input',input);revisionRoot?.removeEventListener('click',click);},revisionChanged,isPending:()=>!!pending,matchesSource:originalMatches,hasUnsavedWork:()=>scopedDirty};
  }
  return {mount,CACHE_KEY,SCOPED_KEY,hasUnsavedWork:()=>unsavedScopes.size>0};
 });

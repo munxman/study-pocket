@@ -62,7 +62,7 @@ test('continuation uses a real local revision draft, then releases chemistry wit
  assert.equal(saved.ok,true);
  const modules={[I.KEY]:en},before=structuredClone(modules),storage=store(modules),d={...deps,IELTSImprovementModel:R,localStorage};
  let next=N.choose(storage,'hendrik-imat-bio-v1',{version:1,sessions:[]},'en',NOW,d);
- assert.match(next.href,/session=.*&review=1#improve/);assert.match(next.label,/Improve one part/);
+ assert.match(next.href,/session=.*&review=1#improve/);assert.match(next.label,/Feedback and one IELTS improvement/);
  const done=R.save(localStorage,a,{text:'A specific reason makes this claim clearer.'},NOW,{expectedUpdatedAt:saved.entry.updatedAt,complete:true});assert.equal(done.ok,true);
  next=N.choose(storage,I.KEY,en,'en',NOW,d);assert.match(next.href,/subject=chemistry/);
  assert.deepEqual(modules,before);

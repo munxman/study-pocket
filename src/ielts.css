@@ -6,3 +6,8 @@
 .en-map{display:grid;grid-template-columns:1fr .7fr 1fr;grid-template-rows:repeat(3,minmax(78px,auto));border:3px solid #142f38;margin:12px 0 20px;background:#eef4ef;gap:5px;padding:6px}.en-map-room{border:1px solid #718e86;padding:8px 5px;display:flex;align-items:center;justify-content:center;text-align:center;background:white;font-size:.8rem;overflow-wrap:anywhere}figure .en-steps li+li:before{content:'↓';display:block;color:var(--teal);font-size:1.4rem}figure .en-grid{grid-template-columns:1fr}
 /* Button display rules must not expose an inactive cancel control. */
 .en-button[hidden]{display:none}
+
+/* Feedback and its comparison stay readable beside the revision on narrow screens. */
+#en-direct-feedback,#en-direct-revision-feedback{overflow-wrap:anywhere}
+#en-direct-feedback blockquote,#en-direct-revision-feedback blockquote{margin:12px 0;padding-left:14px;border-left:3px solid var(--teal)}
+#en-direct-revision-feedback .en-row{margin-bottom:12px}
