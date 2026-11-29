@@ -32,6 +32,44 @@ function readyCore() {
   };
 }
 const build = (modules = {}, options = {}, now = NOW) => M.build(modules, now, {bank: B, chemistry, ...options});
+
+test('IELTS is the first daily suggestion even after yesterday’s productive practice, never a gate',()=>{
+ const modules=readyCore();modules[KEYS.ielts].sessions=[ielts('writing',NOW-DAY),ielts('speaking',NOW-2*DAY)];
+ modules[KEYS.chemistry].sessions=[ordinary('chemistry',NOW-8*DAY)];
+ const first=build(modules);assert.equal(first.primary.subject,'ielts');
+ const next=build(modules,{prefs:{deferred:{ielts:NOW+DAY}}});assert.equal(next.primary.subject,'chemistry');
+});
+
+test('a valid review recommendation leads directly to the frozen response without creating work',()=>{
+ const modules=readyCore(),source=modules[KEYS.ielts].sessions[0],before=structuredClone(modules);
+ const r=build(modules,{ieltsReview:{sessionId:source.id,kind:'writing',reason:'feedback'}});
+ assert.equal(r.primary.kind,'ielts-revision');assert.equal(r.primary.sessionId,source.id);
+ assert.match(r.primary.href,/review=1#improve$/);assert.equal(r.primary.skill,'writing');assert.deepEqual(modules,before);
+});
+
+test('worked productive draft takes precedence over a review of a different IELTS skill',()=>{
+ const modules=readyCore(),source=modules[KEYS.ielts].sessions[0],s=modules[KEYS.ielts];
+ const draft=I.start(s,{kind:'speaking',taskIds:['speech'],title:'Own draft'},NOW-1000);draft.texts={speech:'A saved thought to finish.'};
+ const r=build(modules,{ieltsReview:{sessionId:source.id,kind:'writing',reason:'feedback'}});
+ assert.equal(r.primary.kind,'resume');assert.equal(r.primary.sessionId,draft.id);assert.equal(r.primary.skill,'speaking');
+});
+
+test('finishing a local revision lets chemistry follow without manufacturing an IELTS block',()=>{
+ const modules=readyCore(),before=structuredClone(modules),count=modules[KEYS.ielts].sessions.length;
+ const r=build(modules,{ieltsReviewAt:NOW-500});assert.equal(r.primary.subject,'chemistry');
+ assert.equal(modules[KEYS.ielts].sessions.length,count);assert.deepEqual(modules,before);
+ assert.equal(build(modules,{ieltsReviewAt:NOW+DAY}).primary.subject,'ielts');
+});
+
+test('missing, guest, duplicated or mismatched source cannot become a revision recommendation',()=>{
+ for(const change of [a=>{a.participant='guest';},a=>{a.kind='reading';},a=>{a.completedAt=0;},a=>{a.completedAt=NOW+DAY;}]){
+  const modules=readyCore(),a=modules[KEYS.ielts].sessions[0];change(a);
+  assert.notEqual(build(modules,{ieltsReview:{sessionId:a.id,kind:'writing',reason:'feedback'}}).primary.kind,'ielts-revision');
+ }
+ const modules=readyCore(),a=modules[KEYS.ielts].sessions[0];modules[KEYS.ielts].sessions.push(structuredClone(a));
+ assert.notEqual(build(modules,{ieltsReview:{sessionId:a.id,kind:'writing',reason:'feedback'}}).primary.kind,'ielts-revision');
+ assert.notEqual(build(readyCore(),{ieltsReview:{sessionId:'missing',kind:'writing',reason:'feedback'}}).primary.kind,'ielts-revision');
+});
 function satAnswer(state, videoId, at, {help = false, correct = true} = {}) {
   const a = V.start(state, B, at - 1000, videoId), q = V.question(B, a);
   if (help) V.expose(state, 'gist', at - 500);

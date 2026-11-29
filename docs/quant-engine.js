@@ -124,6 +124,16 @@
   s.cards[a.concept]={lastExposure:now,lastAt:now,...(old.lastExternalExposure?{lastExternalExposure:old.lastExternalExposure}:{}),due:evidence.length?Math.min(...evidence.map(c=>c.due)):now+DAY*(good?Math.min(7,2**streak):1),delayedSuccesses:evidence.length?Math.min(...evidence.map(c=>c.delayedSuccesses)):streak,needsHelp:evidence.length?evidence.some(c=>c.needsHelp):!a.correct||!a.checkCorrect,failures:evidence.length?evidence.reduce((n,c)=>n+c.failures,0):!a.correct||!a.checkCorrect?(old.failures||0)+1:0};return true;
  }
  function lesson(b,a){const t=topic(b,a);return a.routingVersion===ROUTING_VERSION?route(t,a.routeIndex)||t:t;}
- function more(s,b,now=Date.now()){const a=active(s);if(a?.stage!=='done')return a;if(a)a.moreChosen=true;s.activeId=null;return start(s,b,now,null,a?.concept);}
+ function more(s,b,now=Date.now()){
+  const a=active(s);if(a?.stage!=='done')return a;if(a)a.moreChosen=true;s.activeId=null;
+  const next=start(s,b,now,null,a?.concept);if(next)return next;
+  // The learner explicitly asked for more. Exhausting currently fresh/due
+  // items must not turn that choice into a stop or an extra topic-selection step.
+  // Keep candidate() unchanged so home guidance does not prescribe repeats.
+  const different=b.topics.filter(t=>t.id!==a?.concept),choices=different.length?different:b.topics;
+  const last=t=>Math.max(0,...s.sessions.filter(x=>x.concept===t.id).map(x=>Math.max(time(x.startedAt),time(x.answeredAt),time(x.taughtAt),time(x.checkAnsweredAt||x.completedAt))));
+  const repeat=choices.slice().sort((x,y)=>last(x)-last(y)||x.id.localeCompare(y.id))[0];
+  return repeat?start(s,b,now,repeat.id):null;
+ }
  return {DAY,FIRST,ROUTING_VERSION,fresh,restore,active,topic,start,startSkill,recommendSkill,help,submit,beginCheck,check,more,candidate,seen,skillEvidence,lesson};
 });

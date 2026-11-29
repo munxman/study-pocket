@@ -18,8 +18,23 @@ test('Later eligible unaided retrieval is separate from immediate checks and use
 test('Partial selection, explanation and unfinished check survive save/reload and sync conflict merge',()=>{
  for(const b of Object.values(bank())){const s=E.fresh(),a=E.start(s,b,now);a.selected=0;a.confidence='unsure';let r=E.restore(s,b);assert.equal(E.active(r).selected,0);E.submit(r,b,now+1);E.beginCheck(r);let rr=E.restore(r,b);assert.equal(E.active(rr).stage,'check');assert.equal(E.start(rr,b,now+2).id,a.id);const merged=S.merge(b.key,s,rr,s);assert.equal(E.active(merged).stage,'check');const snap=M.fresh();snap.modules[b.key]=merged;assert.equal(M.parse(JSON.stringify(snap)).modules[b.key].sessions.length,1);}
 });
-test('All first-answer items can be reached without forced same-topic loops; due reviews return across days',()=>{
- for(const b of Object.values(bank())){const s=E.fresh();let a=E.start(s,b,now),previous=null;for(let i=0;i<b.topics.length*4;i++){assert.ok(a);assert.notEqual(a.concept,previous);previous=a.concept;finish(s,b,now+i*10+1);a=E.more(s,b,now+i*10+3);}assert.equal(a,null);assert.equal(s.sessions.length,b.topics.length*4);for(const t of b.topics)assert.equal(E.seen(s,t.id).size,4);assert.ok(E.start(s,b,now+2*E.DAY));}
+function exhaustFirsts(s,b,at){let a=E.start(s,b,at),previous=null;for(let i=0;i<b.topics.length*4;i++){assert.ok(a);assert.notEqual(a.concept,previous);previous=a.concept;finish(s,b,at+i*10+1);if(i+1<b.topics.length*4)a=E.more(s,b,at+i*10+3);}return a;}
+test('Explicit more continues after first-item exhaustion while home availability and due eligibility stay honest',()=>{
+ for(const b of [...Object.values(bank()),require('../src/chemistry-content.js')]){
+  const s=E.fresh();exhaustFirsts(s,b,now);const before=structuredClone(s),size=b.topics.length*4;
+  assert.equal(s.sessions.length,size);for(const t of b.topics)assert.equal(E.seen(s,t.id).size,4);
+  assert.equal(E.candidate(s,b,now+1000),null,'ordinary home guidance still distinguishes no fresh/due item');
+  for(let i=0;i<20;i++){
+   const previous=E.active(s),a=E.more(s,b,now+1000+i*10);
+   assert.ok(a);assert.notEqual(a.concept,previous.concept);assert.notEqual(a.id,previous.id);
+   assert.equal(a.repeatedQuestion,true);assert.equal(a.initialProbe,false);assert.equal(a.delayedEligibleAtStart,false);
+   finish(s,b,now+1001+i*10,i%2===0);assert.equal(a.delayedProbe,false);
+  }
+  assert.equal(s.sessions.length,size+20);
+  for(const old of before.sessions)assert.deepEqual(s.sessions.find(x=>x.id===old.id),{...old,moreChosen:true},'only the explicit continuation flag changes');
+  const review=E.more(s,b,now+2*E.DAY);assert.ok(review);assert.equal(review.delayedEligibleAtStart,true);
+  finish(s,b,now+2*E.DAY+1);assert.equal(review.delayedProbe,true,'genuinely eligible later recall is preserved');
+ }
 });
 test('Subject completion earns one calendar day and remains distinct from biology',()=>{
  const chain=require('../src/study-chain.js'),b=bank().physics,s=E.fresh();E.start(s,b,now);finish(s,b,now+1);const r=chain.summarize({[b.key]:s},now+100);assert.equal(r.total,1);const d=r.dates.values().next().value;assert.equal(d.physics,1);assert.equal(d.biology,0);assert.equal(d.maths,0);
@@ -37,6 +52,21 @@ function screen(subject='maths',initial=null,options={}){
  ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/quant.js','utf8'),ctx);
  return{main,writes,location,replaced,read:()=>JSON.parse(saved.get(b.key)||'null'),readModule:key=>JSON.parse(saved.get(key)||'null'),sync(data){subscriptions[b.key](data);},change(name,value){events.change({target:{name,value}})},click(action,topic){events.click({target:{closest:()=>({dataset:{action,topic}})}})},submit(){events.submit({preventDefault(){}})}};
 }
+test('Exhausted chemistry More opens a labelled repeat that survives reload and still offers unrestricted continuation',()=>{
+ const b=require('../src/chemistry-content.js'),s=E.fresh();exhaustFirsts(s,b,Date.now()-10000);
+ const previous=structuredClone(E.active(s)),h=screen('chemistry',s);
+ assert.match(h.main.innerHTML,/Veel üks · teine teema/);h.click('more');
+ const next=E.active(h.read());assert.ok(next);assert.notEqual(next.concept,previous.concept);assert.equal(next.repeatedQuestion,true);
+ assert.match(h.main.innerHTML,/Seda küsimust oled juba vastanud\. See on kordusharjutus\./);
+ assert.doesNotMatch(h.main.innerHTML,/Tänane väike samm on tehtud/);
+ const r=screen('chemistry',h.read());assert.equal(E.active(r.read()).id,next.id);assert.match(r.main.innerHTML,/kordusharjutus/);
+ const t=E.topic(b,next);r.change('choice',String((t.questions[next.questionIndex].answer+1)%4));r.change('confidence','sure');r.submit();r.click('check');
+ const check=E.active(r.read());r.change('choice',String((t.questions[check.checkIndex].answer+1)%4));r.submit();
+ assert.equal(E.active(r.read()).delayedProbe,false);assert.equal(E.active(r.read()).checkCorrect,false);
+ assert.match(r.main.innerHTML,/Veel üks · teine teema/);assert.match(r.main.innerHTML,/Valin ise/);assert.match(r.main.innerHTML,/Tänaseks piisab/);
+ r.click('more');assert.equal(E.active(r.read()).stage,'question');assert.notEqual(E.active(r.read()).id,next.id);
+ assert.deepEqual(r.read().sessions.find(x=>x.id===previous.id),{...previous,moreChosen:true});
+});
 test('quantitative sync keeps the displayed draft when another device changes its active task',()=>{
  const banks={...bank(),chemistry:require('../src/chemistry-content.js')};
  for(const [subject,b]of Object.entries(banks)){

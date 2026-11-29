@@ -2,6 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const N=require('../src/medical-next.js'),M=require('../src/medical-plan.js'),Q=require('../src/quant-engine.js'),C=require('../src/chemistry-content.js'),I=require('../src/ielts-engine.js');
 const NOW=Date.parse('2026-11-18T10:00:00Z'),DAY=86400000;
 const deps={MedicalPlan:M,QuantEngine:Q,ChemistryContent:C};
+const R=require('../src/ielts-improvement-model.js');
 const english=()=>{const s=I.fresh(),a=I.start(s,{kind:'writing',taskIds:['synthetic'],title:'Synthetic'},NOW-1000);a.texts={synthetic:'My own answer.'};I.submit(s,[],NOW-500);return s;};
 const store=(modules,prefs={})=>({getItem:k=>JSON.stringify(k==='opitasku-medical-guidance-v1'?prefs:modules[k]??null),setItem(){throw Error('No write allowed');}});
 test('finished IELTS links straight to chemistry, then chemistry links to biology without creating sessions',()=>{
@@ -52,4 +53,17 @@ test('a biology result names the existing IELTS skill and the next submitted res
  const following=N.choose(store({...modules,[I.KEY]:response}),C.key,chem,'et',NOW+500,deps);
  assert.match(following.href,/imat\.html/);
  assert.equal(resume.checkCorrect,false);assert.equal(resume.stage,'done');
+});
+
+test('continuation uses a real local revision draft, then releases chemistry with original history untouched',()=>{
+ const en=english(),a=en.sessions[0];a.startedAt-=DAY;a.completedAt-=DAY;a.updatedAt-=DAY;
+ const local=new Map(),localStorage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v)};
+ const saved=R.save(localStorage,a,{text:'A specific reason makes this claim clearer.'},NOW-1000);
+ assert.equal(saved.ok,true);
+ const modules={[I.KEY]:en},before=structuredClone(modules),storage=store(modules),d={...deps,IELTSImprovementModel:R,localStorage};
+ let next=N.choose(storage,'hendrik-imat-bio-v1',{version:1,sessions:[]},'en',NOW,d);
+ assert.match(next.href,/session=.*&review=1#improve/);assert.match(next.label,/Improve one part/);
+ const done=R.save(localStorage,a,{text:'A specific reason makes this claim clearer.'},NOW,{expectedUpdatedAt:saved.entry.updatedAt,complete:true});assert.equal(done.ok,true);
+ next=N.choose(storage,I.KEY,en,'en',NOW,d);assert.match(next.href,/subject=chemistry/);
+ assert.deepEqual(modules,before);
 });

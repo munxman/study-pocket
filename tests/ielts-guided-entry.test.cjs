@@ -1,12 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const R=require('../src/ielts-improvement-model.js');
 const E=require('../src/ielts-engine.js'),C=require('../src/ielts-content.js'),L=require('../src/ielts-listening.js');
 const NOW=Date.UTC(2026,10,16,21),copy=x=>JSON.parse(JSON.stringify(x));
 const SCRIPT=fs.readFileSync(require.resolve('../src/ielts.js'),'utf8');
 
 // Executes the actual IELTS UI handlers and engine with simulated DOM nodes.
 // It does not claim physical-device rendering, speech, microphone or browser QA.
-async function screen({search='',hash='',initial=null,medicalNext,encouragement}={}){
+async function screen({search='',hash='',initial=null,medicalNext,encouragement,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false}={}){
  const rows=new Map(initial===null?[]:[[E.KEY,typeof initial==='string'?initial:JSON.stringify(initial)]]),writes=[],events={},subscribers={},nodes=new Map();
+ const localRows=new Map(notebook===null?[]:[[R.KEY,typeof notebook==='string'?notebook:JSON.stringify(notebook)]]),localWrites=[],copied=[];
+ const localStore={getItem(key){if(localReadsFail)throw Error('storage denied');return localRows.get(key)||null;},setItem(key,value){if(localWritesFail)throw Error('storage full');localWrites.push(key);localRows.set(key,value);}};
  let url=new URL('https://example.test/study-pocket/ielts.html'+search+hash);
  const node=id=>({id,innerHTML:'',textContent:'',events:{},focus(){},scrollIntoView(){},insertAdjacentHTML(){},querySelector(){return null;},querySelectorAll(){return [];},addEventListener(type,fn){this.events[type]=fn;}});
  const main=node('english-main');nodes.set('english-main',main);
@@ -14,19 +17,21 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement}
  const location={get search(){return url.search;},get hash(){return url.hash;},set hash(value){url.hash=value;events.hashchange?.();}};
  class Clock extends Date{static now(){return NOW;}}
  const engine={...E,start:(s,args)=>E.start(s,args,NOW),resume:(s,id)=>E.resume(s,id,NOW),pause:s=>E.pause(s,NOW),submit:(s,q,now,timed)=>E.submit(s,q,now??NOW,timed),edit:(s,k,v)=>E.edit(s,k,v,NOW)};
- const context={IELTSEngine:engine,IELTS_CONTENT:C,IELTS_LISTENING:L,MedicalNext:medicalNext,StudyEncouragement:encouragement,
+ const context={IELTSImprovementModel:revisionModel?R:undefined,localStorage:localStore,IELTSEngine:engine,IELTS_CONTENT:C,IELTS_LISTENING:L,MedicalNext:medicalNext,StudyEncouragement:encouragement,
   StudySync:{storage:store,subscribe(key,fn){subscribers[key]=fn;}},
   IELTSAudioStorage:{createRecordingStore(){return {purgeExpired:async()=>{},record:async()=>null,keys:async()=>[]};}},
   document:{hidden:false,activeElement:null,getElementById(id){if(!nodes.has(id))nodes.set(id,node(id));return nodes.get(id);},querySelectorAll(){return [];},querySelector(){return null;},addEventListener(){},dispatchEvent(){return true;}},
-  location,history:{replaceState(_s,_t,path){url=new URL(path,url);}},navigator:{},Date:Clock,Intl,URL,URLSearchParams,Blob,
+  location,history:{replaceState(_s,_t,path){url=new URL(path,url);}},navigator:{clipboard:{async writeText(text){copied.push(text);}}},Date:Clock,Intl,URL,URLSearchParams,Blob,
   setInterval(){},clearTimeout(){},setTimeout(){return 1;},addEventListener(type,fn){events[type]=fn;},removeEventListener(){}};
  context.window=context;
  await vm.runInNewContext(SCRIPT,context,{filename:'ielts.js'});
- return {main,rows,writes,nodes,state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
+ return {main,rows,writes,nodes,localRows,localWrites,copied,localStore,failLocalWrites(value=true){localWritesFail=value;},notebook:()=>JSON.parse(localRows.get(R.KEY)||'null'),state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
   async click(action,data={}){await main.events.click({target:{closest:selector=>selector==='button[data-action]'?{dataset:{action,...data}}:null}});},
+  focusRevision(field='text'){context.document.activeElement={matches:selector=>selector==='[data-revision-field]'||selector==='input,textarea,select'};},blur(){context.document.activeElement=null;},
+  revisionInput(field,value){const el=context.document.getElementById(field==='text'?'en-revision-text':'en-revision-focus');el.value=value;main.events.input({target:{dataset:{revisionField:field},value}});},
   input(taskId,value){main.events.input({target:{dataset:{text:taskId},value}});},
   answer(questionId,value){main.events.input({target:{dataset:{question:questionId},value}});},
-  sync(state){subscribers[E.KEY](state);},windowEvent(name){events[name]?.({preventDefault(){},returnValue:''});},active(){const s=this.state();return s?.sessions.find(a=>a.id===s.activeId)||null;}};
+  sync(state){subscribers[E.KEY](state);},windowEvent(name,extra={}){const event={preventDefault(){this.prevented=true;},returnValue:'',...extra};events[name]?.(event);return event;},active(){const s=this.state();return s?.sessions.find(a=>a.id===s.activeId)||null;}};
 }
 function attempt(state,kind,extra={}){
  const task=kind==='writing'?C.writing.find(t=>t.kind==='task2'):kind==='speaking'?C.speaking[0]:C.reading[0];
@@ -285,4 +290,163 @@ test('encouragement follows a saved IELTS submission and leaves further study av
  await h.click('start',{kind:'writing',taskkind:'task2'});
  assert.equal(h.active().completedAt,0);assert.equal(h.state().sessions.length,2);
  assert.deepEqual(calls,['ielts:'+a.id]);
+});
+
+function submittedProduction(kind='writing',{feedback=false,taskId}={}){
+ const state=E.fresh(),a=attempt(state,kind,taskId?{taskIds:[taskId]}:{});
+ a.texts[a.taskIds[0]]='My original synthetic response: a claim without a specific example.';
+ E.submit(state,[],NOW-30000);
+ if(feedback)E.addEvaluation(state,{sessionId:a.id,source:'Teacher',band:'',feedback:'Explain how your example supports the claim. <script>untrusted()</script>'},NOW-20000);
+ return {state,a};
+}
+function reviewOptions(state,a,other={}){return {search:'?guided=1&session='+a.id+'&review=1',hash:'#improve',initial:state,...other};}
+
+test('IELTS home prioritises worked production, then feedback, then least-recent production without auto-starting',async()=>{
+ const empty=await screen({initial:E.fresh()});assert.match(empty.main.innerHTML,/Start a short Writing answer/);assert.equal(empty.state().sessions.length,0);
+ const {state,a}=submittedProduction('writing',{feedback:true});
+ const review=await screen({initial:state});assert.match(review.main.innerHTML,/Use feedback · improve one answer/);assert.equal(review.writes.length,0);
+ const draft=attempt(state,'speaking');draft.texts[draft.taskIds[0]]='A saved speaking draft';E.pause(state,NOW-1000);
+ const resume=await screen({initial:state});assert.match(resume.main.innerHTML,/Continue my Speaking answer/);
+ assert.ok(resume.main.innerHTML.indexOf('Continue my Speaking answer')<resume.main.innerHTML.indexOf('Just 2 minutes'));assert.equal(resume.writes.length,0);
+ const local=new Map(),storage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v)};
+ R.save(storage,a,{text:'A new own revision with a specific example.'},NOW,{complete:true});
+ // Use the same bound source, rather than carrying a revision to an unrelated new session.
+ const same=await screen({initial:{...state,sessions:[a]},notebook:JSON.parse(local.get(R.KEY))});
+ assert.match(same.main.innerHTML,/Start a short Speaking answer/);assert.equal(same.writes.length,0);
+});
+
+test('revision entry shows actual feedback before work and leaves original response, task and history unchanged',async()=>{
+ const {state,a}=submittedProduction('writing',{feedback:true}),before=JSON.stringify(state),h=await screen(reviewOptions(state,a));
+ assert.match(h.main.innerHTML,/Make one useful change/);assert.match(h.main.innerHTML,/Your saved feedback · use one point/);
+ assert.ok(h.main.innerHTML.indexOf('Your saved feedback')<h.main.innerHTML.indexOf('Your original answer'));
+ assert.match(h.main.innerHTML,/entered manually, unverified/);assert.match(h.main.innerHTML,/&lt;script&gt;untrusted\(\)&lt;\/script&gt;/);assert.doesNotMatch(h.main.innerHTML,/<script>untrusted/);
+ assert.match(h.main.innerHTML,/Task and source information/);assert.match(h.main.innerHTML,/My original synthetic response/);
+ assert.match(h.main.innerHTML,/<textarea[^>]*id="en-revision-text"[^>]*><\/textarea>/);
+ assert.equal(h.rows.get(E.KEY),before);assert.deepEqual(h.writes,[]);assert.deepEqual(h.localWrites,[]);
+ assert.match(h.main.innerHTML,/You can continue without revising/);assert.match(h.main.innerHTML,/Choose another IELTS skill/);
+});
+
+test('local revision autosaves and reloads without canonical changes, submissions, bands or encouragement',async()=>{
+ const {state,a}=submittedProduction(),observations=[];
+ const h=await screen(reviewOptions(state,a,{encouragement:{afterCompletion(...args){observations.push(args);}}}));
+ h.revisionInput('focus','Explain one concrete example');h.revisionInput('text','For example, a weekly plan gives a student a clear next task.');
+ const draft=h.notebook().entries[0];assert.equal(draft.completedAt,0);assert.equal(draft.text,'For example, a weekly plan gives a student a clear next task.');
+ assert.deepEqual(h.state(),state);assert.equal(h.writes.length,0);assert.ok(h.localWrites.every(k=>k===R.KEY));
+ const reload=await screen(reviewOptions(state,a,{notebook:h.notebook()}));assert.match(reload.main.innerHTML,/a weekly plan gives a student/);assert.match(reload.main.innerHTML,/Explain one concrete example/);
+ await reload.click('revision-save');assert.equal(reload.notebook().entries[0].completedAt,NOW);
+ assert.deepEqual(reload.state(),state);assert.equal(reload.writes.length,0);assert.deepEqual(observations,[]);
+ assert.match(reload.main.innerHTML,/has not been graded/);assert.equal(reload.state().sessions.length,1);assert.deepEqual(reload.state().evaluations,[]);
+ reload.windowEvent('pagehide');assert.equal(reload.writes.length,0);
+});
+
+test('a fresh matched task starts only on request and remains available without completing the revision',async()=>{
+ for(const kind of ['writing','speaking']){
+  const {state,a}=submittedProduction(kind),before=copy(a),h=await screen(reviewOptions(state,a));
+  assert.equal(h.state().sessions.length,1);assert.match(h.main.innerHTML,new RegExp('Try a different '+(kind==='writing'?'Writing':'Speaking')+' task'));
+  await h.click('revision-fresh');const next=h.active();assert.equal(next.kind,kind);assert.ok(!a.taskIds.includes(next.taskIds[0]));
+  assert.equal(next.completedAt,0);assert.equal(next.mode,'short');assert.deepEqual(next.texts,{});assert.equal(h.state().sessions.length,2);
+  assert.deepEqual(h.state().sessions.find(s=>s.id===a.id),before);assert.equal(h.notebook(),null);assert.equal(h.url().hash,'#session');
+ }
+});
+
+test('when all matched Writing tasks have been used the offered task is labelled practice and remains available',async()=>{
+ const state=E.fresh();let original;
+ for(const t of C.writing.filter(t=>t.kind==='task2')){const a=attempt(state,'writing',{taskIds:[t.id]});a.texts[t.id]='Synthetic original '+t.id;E.submit(state,[],NOW-1000);original||=a;}
+ const h=await screen(reviewOptions(state,original));assert.match(h.main.innerHTML,/Practise another Writing task/);assert.doesNotMatch(h.main.innerHTML,/Try a different Writing task/);
+ await h.click('revision-fresh');assert.ok(h.active());assert.equal(h.active().completedAt,0);assert.notEqual(h.active().taskIds[0],original.taskIds[0]);
+});
+
+test('unchanged original cannot become a completed local revision and never gates further study',async()=>{
+ const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a));h.revisionInput('text',a.texts[a.taskIds[0]]);
+ await h.click('revision-save');assert.equal(h.notebook().entries[0].completedAt,0);assert.match(h.nodes.get('en-revision-status').textContent,/same text as your original/);
+ await h.click('revision-fresh');assert.equal(h.state().sessions.length,2);assert.deepEqual(h.state().sessions[0],a);
+});
+
+test('unavailable or unreadable local storage keeps typed revision visible and other study open',async()=>{
+ for(const options of [{localWritesFail:true},{localReadsFail:true},{notebook:'{broken'}]){
+  const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a,options));h.revisionInput('text','My unsaved own revision');
+  assert.match(h.nodes.get('en-revision-status').textContent,/could not be saved/);assert.equal(h.nodes.get('en-revision-text').value,'My unsaved own revision');
+  h.windowEvent('pageshow');assert.equal(h.nodes.get('en-revision-text').value,'My unsaved own revision');assert.deepEqual(h.state(),state);
+  assert.equal(h.windowEvent('beforeunload').prevented,true);assert.equal(h.writes.length,0);
+  await h.click('revision-fresh');assert.equal(h.state().sessions.length,2);
+ }
+});
+
+test('conflicting local revision is preserved while unsaved typing survives sync and back-cache refresh',async()=>{
+ const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a));
+ const other=R.save(h.localStore,a,{text:'A revision saved in another tab'},NOW);assert.equal(other.ok,true);
+ h.revisionInput('text','My in-progress version');assert.match(h.nodes.get('en-revision-status').textContent,/newer saved revision exists/);
+ const before=copy(h.notebook()),updated=copy(state);E.addEvaluation(updated,{sessionId:a.id,source:'Teacher',feedback:'One new useful point.',band:''},NOW-100);
+ h.sync(updated);h.windowEvent('storage',{key:R.KEY});h.windowEvent('pageshow');
+ assert.equal(h.nodes.get('en-revision-text').value,'My in-progress version');assert.deepEqual(h.notebook(),before);
+ await h.click('revision-copy-prompt');assert.match(h.copied[0],/My in-progress version/);assert.doesNotMatch(h.copied[0],/A revision saved in another tab/);
+ assert.deepEqual(h.state().sessions,state.sessions);assert.equal(h.writes.length,0);
+});
+
+test('a failed local write can be retried without resetting typed text or creating a duplicate entry',async()=>{
+ const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a,{localWritesFail:true}));h.revisionInput('text','My revised point with an example');
+ h.failLocalWrites(false);await h.click('revision-save');assert.equal(h.notebook().entries.length,1);assert.equal(h.notebook().entries[0].text,'My revised point with an example');assert.equal(h.notebook().entries[0].completedAt,NOW);
+ assert.equal(h.writes.length,0);assert.deepEqual(h.state(),state);
+});
+
+test('Later defers the optional revision without delaying access to any skill or changing study results',async()=>{
+ const {state,a}=submittedProduction('writing',{feedback:true}),h=await screen(reviewOptions(state,a));
+ h.revisionInput('text','A saved unfinished revision');await h.click('revision-later');
+ assert.ok(h.notebook().entries[0].deferredUntil>=NOW+86400000);assert.equal(h.notebook().entries[0].completedAt,0);
+ assert.equal(h.url().hash,'#home');assert.match(h.main.innerHTML,/Start a short Speaking answer/);assert.match(h.main.innerHTML,/Just 2 minutes/);
+ assert.deepEqual(h.state(),state);assert.equal(h.writes.length,0);
+ await h.click('start',{kind:'writing'});assert.equal(h.active().kind,'writing');assert.equal(h.active().completedAt,0);
+});
+
+test('guided skill resumes worked response before revision, while an explicit session keeps its own identity',async()=>{
+ const {state,a}=submittedProduction('writing',{feedback:true}),empty=attempt(state,'writing');E.pause(state,NOW-1000);
+ const suggested=await screen({search:'?guided=1&skill=writing',initial:state});assert.equal(suggested.url().searchParams.get('session'),a.id);assert.equal(suggested.url().hash,'#improve');assert.equal(suggested.writes.length,0);
+ const explicit=await screen({search:'?guided=1&session='+empty.id,initial:state});assert.equal(explicit.active().id,empty.id);
+ empty.texts[empty.taskIds[0]]='My worked unfinished response';
+ const worked=await screen({search:'?guided=1&skill=writing',initial:state});assert.equal(worked.active().id,empty.id);assert.equal(worked.url().hash,'#session');
+});
+
+test('revision comparison prompt includes chosen task, frozen original and latest local words only after deliberate copy',async()=>{
+ const {state,a}=submittedProduction('speaking'),h=await screen(reviewOptions(state,a));
+ assert.deepEqual(h.copied,[]);h.revisionInput('focus','Give a specific example');h.revisionInput('text','I learned to organise a weekly study plan.');
+ await h.click('revision-copy-prompt');const prompt=h.copied[0];
+ assert.match(prompt,/Describe a useful skill/);assert.match(prompt,/ORIGINAL SUBMITTED RESPONSE/);assert.match(prompt,/My original synthetic response/);
+ assert.match(prompt,/Give a specific example/);assert.match(prompt,/I learned to organise a weekly study plan/);assert.match(prompt,/Do not rewrite the answer/);assert.match(prompt,/Do not assign an IELTS band/);assert.match(prompt,/Typed Speaking cannot establish pronunciation/);
+ assert.deepEqual(h.state(),state);assert.equal(h.writes.length,0);assert.equal(h.notebook().entries[0].completedAt,0);
+});
+
+test('pages without the new model retain normal IELTS study and explicit results',async()=>{
+ const {state,a}=submittedProduction(),h=await screen({initial:state,revisionModel:false});assert.match(h.main.innerHTML,/Start a short Speaking answer/);
+ await h.click('start',{kind:'speaking'});assert.equal(h.active().kind,'speaking');
+ const result=await screen({initial:state,search:'?guided=1&session='+a.id,hash:'#result',revisionModel:false});assert.match(result.main.innerHTML,/Your response is saved/);assert.equal(result.writes.length,0);
+});
+
+
+test('unsaved revision survives choosing another task and returning; fresh task URL cannot reopen the old review',async()=>{
+ const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a,{localWritesFail:true}));h.revisionInput('text','This unsaved revision remains available.');
+ await h.click('revision-fresh');const next=h.active();assert.notEqual(next.id,a.id);assert.equal(h.url().searchParams.get('review'),null);assert.equal(h.url().searchParams.get('session'),next.id);
+ await h.click('improve',{id:a.id});assert.match(h.main.innerHTML,/This unsaved revision remains available/);assert.match(h.main.innerHTML,/could not be saved/);
+ h.failLocalWrites(false);await h.click('revision-save');assert.equal(h.notebook().entries[0].text,'This unsaved revision remains available.');assert.deepEqual(h.state().sessions[0],a);
+});
+
+
+test('background sync, storage and back-cache refresh preserve focus while the saved revision editor is in use',async()=>{
+ const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a));h.revisionInput('text','My own saved revision');h.focusRevision();const html=h.main.innerHTML;
+ const incoming=copy(state);E.addEvaluation(incoming,{sessionId:a.id,source:'Teacher',feedback:'A newer specific comment.',band:''},NOW-100);h.sync(incoming);
+ const prior=h.notebook().entries[0],other=R.save(h.localStore,a,{text:'A newer version from another tab'},NOW,{expectedUpdatedAt:prior.updatedAt});assert.equal(other.ok,true);
+ h.windowEvent('storage',{key:R.KEY});h.windowEvent('pageshow');assert.equal(h.main.innerHTML,html);assert.equal(h.nodes.get('en-revision-text').value,'My own saved revision');
+ h.revisionInput('text','My new words after the sync');assert.match(h.nodes.get('en-revision-status').textContent,/newer saved revision exists/);assert.equal(h.notebook().entries[0].text,'A newer version from another tab');
+ h.blur();h.windowEvent('pageshow');assert.equal(h.nodes.get('en-revision-text').value,'My new words after the sync');
+});
+
+test('reviewing a submitted full Speaking rehearsal displays all original parts without starting another timer',async()=>{
+ const state=E.fresh(),a=attempt(state,'speaking',{mode:'full'});a.texts[a.taskIds[0]]='Synthetic completed full speaking transcript';E.submit(state,[],NOW-1000);
+ const h=await screen(reviewOptions(state,a)),t=C.speaking.find(t=>t.id===a.taskIds[0]);
+ assert.ok(h.main.innerHTML.includes(t.part1[0]));assert.ok(h.main.innerHTML.includes(t.part2.prompt));assert.ok(h.main.innerHTML.includes(t.part3[0]));assert.equal(h.writes.length,0);assert.deepEqual(h.state(),state);
+});
+
+
+test('manually selectable revision review prompt follows text and focus edits without copying or rerendering',async()=>{
+ const {state,a}=submittedProduction(),h=await screen(reviewOptions(state,a));h.revisionInput('text','My latest local revision with a concrete example.');h.revisionInput('focus','Connect example to claim');
+ const prompt=h.nodes.get('en-revision-review-prompt').value;assert.match(prompt,/My latest local revision with a concrete example/);assert.match(prompt,/Connect example to claim/);assert.doesNotMatch(prompt,/\[Not written yet\]/);assert.deepEqual(h.copied,[]);assert.deepEqual(h.state(),state);assert.equal(h.writes.length,0);
 });

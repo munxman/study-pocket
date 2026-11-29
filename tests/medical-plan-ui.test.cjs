@@ -11,6 +11,7 @@ const V = require('../src/video-engine.js');
 const B = require('../src/video-content.js');
 const L = require('../src/video-links.js');
 const I = require('../src/ielts-engine.js');
+const R = require('../src/ielts-improvement-model.js');
 const DAY = 86400000, NOW = Date.parse('2026-11-17T10:00:00Z');
 const CK = C.key, IK = I.KEY, BK = 'hendrik-imat-bio-v1', PK = 'hendrik-physics-v1';
 const PLAN_PREFS = 'opitasku-medical-guidance-v1';
@@ -30,7 +31,7 @@ class Element {
   all() { return this.children.flatMap(x => [x, ...x.all()]); }
   text() { return this.textContent + this.children.map(x => x.text()).join(' '); }
 }
-function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false} = {}) {
+function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false, improvement = false} = {}) {
   const original = structuredClone(modules), local = new Map(Object.entries(prefs)), writes = [], subscriptions = {}, events = {};
   const target = new Element('section'), welcome = new Element('section'), choices = new Element('div');
   const ids = {'today-plan': target, 'video-welcome': welcome, 'subject-choices': choices};
@@ -46,6 +47,7 @@ function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writ
     addEventListener(name, fn) { events[name] = fn; }
   };
   if (medical) context.MedicalPlan = M;
+  if (improvement) context.IELTSImprovementModel = R;
   context.window = context; context.globalThis = context;
   vm.runInNewContext(script, context, {filename: 'today-plan.js'});
   return {target, welcome, choices, modules, original, local, writes, location: context.location, pageshow:()=>events.pageshow(),
@@ -57,7 +59,7 @@ function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writ
 }
 function productive(kind, at) {
   const state = I.fresh(), a = I.start(state, {kind, taskIds: ['own-' + kind], title: 'Synthetic own work'}, at - 1000);
-  a.texts = {response: 'A deliberately written original practice response.'}; I.submit(state, [], at); return a;
+  a.texts = {[a.taskIds[0]]: 'A deliberately written original practice response.'}; I.submit(state, [], at); return a;
 }
 function chemistryState(at = NOW - 3 * DAY) {
   const state = Q.fresh(), a = Q.startSkill(state, C, at, 'concentration_dilution', 'dilution_amount_conservation');
@@ -190,4 +192,24 @@ test('Home back-cache and another-step preserve SAT choices saved after the page
  const saved=JSON.parse(h.local.get(PLAN_PREFS));assert.deepEqual(saved.satReview,newer.satReview);
  assert.equal(saved.deferred.physics,NOW+DAY);assert.equal(saved.deferred.ielts,NOW+DAY);
  h.pageshow();assert.ok(h.find('Ava minu SAT-i järgmine samm'));assert.deepEqual(state,h.original);
+});
+
+test('real local review model guides home to saved feedback and then chemistry without another completion',()=>{
+ const state=modules(),source=state[IK].sessions[0];
+ state[IK].evaluations=[{id:'feedback-local-test',sessionId:source.id,at:NOW-DAY,kind:'writing',source:'Teacher',feedback:'Clarify the reason for the claim.'}];
+ const h=screen({modules:state,improvement:true}),before=structuredClone(state);
+ assert.match(h.primary().href,/ielts\.html\?guided=1&session=.*&review=1#improve/);
+ assert.match(h.target.text(),/salvestatud tagasiside/);
+ const localStorage={getItem:k=>h.local.get(k)||null,setItem:(k,v)=>h.local.set(k,v)};
+ const result=R.save(localStorage,source,{text:'I now explain the specific reason for my claim.',focus:'Explain one reason.'},NOW,{complete:true});
+ assert.equal(result.ok,true);
+ h.pageshow();assert.match(h.primary().href,/subject=chemistry/);
+ assert.deepEqual(state,before);assert.equal(h.writes.length,0);
+});
+
+test('corrupt local review storage retains study choices and falls back without discarding its bytes',()=>{
+ const h=screen({modules:modules(),improvement:true,prefs:{[R.KEY]:'{broken'}});
+ assert.ok(h.primary());assert.match(h.primary().href,/ielts\.html/);
+ assert.doesNotMatch(h.primary().href,/review=1/);assert.equal(h.local.get(R.KEY),'{broken');
+ h.find('Valin teise sammu').click();assert.match(h.primary().href,/subject=chemistry/);
 });

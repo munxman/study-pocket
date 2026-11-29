@@ -52,9 +52,11 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const help=window.TodayPlan.visibleHelp(bank&&window.VideoLinks?.suggestedHelp(modules,bank,now),prefs,now);
   const video=due||(help?{...help,kind:'video-help'}:null),fallback=window.TodayPlan.recommend(modules,bridge,now,video);
   let chemistry=null,chemistryAvailable=true;try{const chem=window.QuantEngine.restore(modules['hendrik-chemistry-v1'],window.ChemistryContent);chemistry=window.QuantEngine.recommendSkill(chem,window.ChemistryContent,now);chemistryAvailable=!!window.QuantEngine.candidate(chem,window.ChemistryContent,now);}catch{}
-  const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank}),r=plan?.primary||fallback;target.replaceChildren();
+  const improvement=window.IELTSImprovementModel,notebook=improvement?.read(localStorage),ieltsState=modules['hendrik-ielts-v1'];
+  const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null,ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
+  const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt}),r=plan?.primary||fallback;target.replaceChildren();
   const label=element('p','JÄRGMINE SAMM MEDITSIINIÕPPE POOLE','backup-muted'),title=element('h2',r.title),reason=element('p',r.reason);
-  const start=element('a',r.kind==='resume'?'Jätkan':r.kind==='video-help'?'Vaatan selle seose selgitust':'Proovin seda sammu','backup-primary');start.href=r.href;
+  const start=element('a',r.kind==='resume'?'Jätkan':r.kind==='ielts-revision'?'Parandan üht mõtet':r.kind==='video-help'?'Vaatan selle seose selgitust':'Proovin seda sammu','backup-primary');start.href=r.href;
   const note=element('p','Valik on sinu. Teised ained ja kahe minuti algus on allpool alati olemas.','backup-muted');
   target.append(label,title,reason,start);
   if(planError){const warning=element('p',planError);warning.setAttribute('role','alert');target.append(warning);}
@@ -88,5 +90,5 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  }
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);
- window.addEventListener('storage',event=>{if(event.key===planKey)draw();});window.addEventListener('pageshow',draw);
+ window.addEventListener('storage',event=>{if(event.key===planKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
 })();}
