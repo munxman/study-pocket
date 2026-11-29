@@ -22,6 +22,33 @@
   if(!r.ok||!r.headers.get('content-type')?.includes('application/json')||Number(r.headers.get('content-length')||0)>2000000)throw Error('Optional photos unavailable');
   const text=await r.text();if(text.length>2000000)throw Error('Optional photos unavailable');return text;
  }
+ // Deliberate review requests are separate from progress sync. No retries, queued
+ // prose, saved credentials in UI state, or canonical learning writes here.
+ async function reviewIELTS(payload,{signal}={}){
+  const fail=code=>Object.assign(Error('IELTS review unavailable'),{code});
+  let paired;try{paired=JSON.parse(read(localStorage,KEY)||'null');}catch{}
+  if(!paired?.confirmed||!/^[A-Za-z0-9_-]{43}$/.test(paired.key||''))throw fail('not_connected');
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)throw fail('offline');
+  if(signal?.aborted)throw new DOMException('Review cancelled','AbortError');
+  let encoded;try{encoded=JSON.stringify(payload);}catch{throw fail('invalid_request');}
+  if(typeof encoded!=='string')throw fail('invalid_request');
+  if(new TextEncoder().encode(encoded).length>40000)throw fail('request_too_large');
+  const controller=new AbortController(),cancel=()=>controller.abort();
+  signal?.addEventListener('abort',cancel,{once:true});
+  const timeout=setTimeout(()=>controller.abort(),30000);
+  try{
+   const r=await fetch(API+'/ielts-feedback',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{Authorization:'Bearer '+paired.key,'Content-Type':'application/json'},body:encoded,signal:controller.signal});
+   if(!r.headers.get('content-type')?.includes('application/json')||Number(r.headers.get('content-length')||0)>20000)throw fail('invalid_review');
+   // Stop oversized streamed responses before buffering the entire body.
+   const reader=r.body?.getReader();let text='';
+   if(reader){const decoder=new TextDecoder();let size=0;const stopRead=()=>{reader.cancel().catch(()=>{});};controller.signal.addEventListener('abort',stopRead,{once:true});try{for(;;){if(controller.signal.aborted)throw new DOMException('Review cancelled','AbortError');const part=await reader.read();if(controller.signal.aborted)throw new DOMException('Review cancelled','AbortError');if(part.done)break;size+=part.value.byteLength;if(size>20000){await reader.cancel();throw fail('invalid_review');}text+=decoder.decode(part.value,{stream:true});}text+=decoder.decode();}finally{controller.signal.removeEventListener('abort',stopRead);await reader.cancel().catch(()=>{});reader.releaseLock();}}
+   else{text=await r.text();if(new TextEncoder().encode(text).length>20000)throw fail('invalid_review');}
+   if(controller.signal.aborted)throw new DOMException('Review cancelled','AbortError');
+   let result;try{result=JSON.parse(text);}catch{throw fail('invalid_review');}
+   if(!r.ok||result.error){const allowed=['feedback_unavailable','not_authorized','source_pending','source_changed','invalid_request','review_busy','review_timeout','invalid_review'];throw fail(allowed.includes(result.error)?result.error:'feedback_unavailable');}
+   return result;
+  }finally{clearTimeout(timeout);signal?.removeEventListener('abort',cancel);}
+ }
  async function sync(){
   if(busy||!initialized)return;reread();if(!connection?.key||!connection.confirmed){lastError='not_connected';return;}bar.hidden=false;retry.hidden=false;
   busy=true;retry.disabled=true;changed=false;lastAttempt=Date.now();lastError=null;
@@ -79,5 +106,5 @@
  window.addEventListener('backup-ready',ready,{once:true});if(window.BackupStore)ready();
  window.addEventListener('backup-changed',()=>{changed=true;schedule();});window.addEventListener('online',()=>schedule(0));document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(0);});setInterval(()=>{if(!document.hidden)schedule(0);},45000);
  window.addEventListener('storage',e=>{if(e.key===KEY)schedule(0);});
- window.PocketSync={sync,diagnostics:()=>({connected:Boolean(connection?.confirmed&&connection?.key),busy,lastAttempt,lastAcknowledged:connection?.lastSync||null,pending:pendingWork,error:lastError})};
+ window.PocketSync={sync,reviewIELTS,diagnostics:()=>({connected:Boolean(connection?.confirmed&&connection?.key),busy,lastAttempt,lastAcknowledged:connection?.lastSync||null,pending:pendingWork,error:lastError})};
 })();

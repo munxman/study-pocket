@@ -1,13 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),M=require('../src/backup-model.js'),S=require('../src/sync-model.js');
 const K='hendrik-bio-basics-v1',key='study-pocket:connection:v1';
 const state=id=>({version:1,serial:1,cards:{},activeId:null,sessions:id?[{id,concept:'cell',stage:'done',startedAt:1,answeredAt:2,completedAt:3,correct:false,checkCorrect:false}]:[]});
-async function setup({local={},remote={},offline=false,onPut,saveFail=false,invitation=null,confirmed=true,pairStatus=200,photoDelivery,photoRead}={}){
+async function setup({local={},remote={},offline=false,onPut,saveFail=false,invitation=null,confirmed=true,pairStatus=200,photoDelivery,photoRead,feedbackRead}={}){
  const map=new Map([[key,JSON.stringify({key:'a'.repeat(43),confirmed,base:{},revisions:{}})]]),events={},nodes=[],calls=[];
  let snapshot={...M.fresh(),modules:M.clone(local)},isOffline=offline;
  const node=()=>({hidden:false,disabled:false,textContent:'',setAttribute(){},append(){},remove(){},insertAdjacentElement(){}});
  const document={documentElement:{lang:'en'},hidden:false,body:node(),createElement(){const n=node();nodes.push(n);return n;},createTextNode:t=>t,querySelector:()=>null,addEventListener:(n,f)=>events[n]=f};
  const store={getItem:k=>map.get(k)||null,setItem(k,v){map.set(k,v)},removeItem:k=>map.delete(k)};
- const ctx={FamilyPhotoDelivery:photoDelivery,document,localStorage:store,sessionStorage:{getItem:()=>invitation,removeItem(){invitation=null;}},BackupModel:M,BackupStore:{snapshot:()=>M.clone(snapshot),corrupt:()=>false,flush:async()=>{},isSaved:()=>!saveFail,async receive(modules,bases){if(saveFail)throw Error('Could not save');for(const[k,v]of Object.entries(modules))snapshot.modules[k]=S.merge(k,bases[k],snapshot.modules[k],v);}},fetch:async(url,opts)=>{calls.push({url,method:opts.method});if(url.endsWith('/family-photos'))return photoRead?.(opts)||Response.json({});if(isOffline)throw Error('offline');if(url.endsWith('/pair'))return Response.json({}, {status:pairStatus});if(opts.method==='GET')return Response.json({format:'pocket-sync-v1',modules:M.clone(remote)});const b=JSON.parse(opts.body);await onPut?.(snapshot,b);remote[b.module]={revision:b.revision+1,data:M.clone(b.data)};return Response.json({...remote[b.module]});},AbortSignal,Response,Date,JSON,Map,Promise,TextEncoder,Uint8Array,crypto:require('node:crypto').webcrypto,btoa,schedule:[],setTimeout:(f,ms)=>{ctx.schedule.push(f);return ctx.schedule.length},clearTimeout(){},setInterval(){},addEventListener:(n,f)=>events[n]=f};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/backup-sync.js','utf8'),ctx);for(let i=0;i<10;i++)await new Promise(setImmediate);
+ const ctx={FamilyPhotoDelivery:photoDelivery,document,localStorage:store,sessionStorage:{getItem:()=>invitation,removeItem(){invitation=null;}},BackupModel:M,BackupStore:{snapshot:()=>M.clone(snapshot),corrupt:()=>false,flush:async()=>{},isSaved:()=>!saveFail,async receive(modules,bases){if(saveFail)throw Error('Could not save');for(const[k,v]of Object.entries(modules))snapshot.modules[k]=S.merge(k,bases[k],snapshot.modules[k],v);}},fetch:async(url,opts)=>{calls.push({url,method:opts.method});if(url.endsWith('/ielts-feedback'))return feedbackRead?.(opts)||Response.json({error:'feedback_unavailable'},{status:503});if(url.endsWith('/family-photos'))return photoRead?.(opts)||Response.json({});if(isOffline)throw Error('offline');if(url.endsWith('/pair'))return Response.json({}, {status:pairStatus});if(opts.method==='GET')return Response.json({format:'pocket-sync-v1',modules:M.clone(remote)});const b=JSON.parse(opts.body);await onPut?.(snapshot,b);remote[b.module]={revision:b.revision+1,data:M.clone(b.data)};return Response.json({...remote[b.module]});},AbortController,AbortSignal,DOMException,Response,Date,JSON,Map,Promise,TextEncoder,TextDecoder,Uint8Array,crypto:require('node:crypto').webcrypto,btoa,schedule:[],setTimeout:(f,ms)=>{ctx.schedule.push(f);return ctx.schedule.length},clearTimeout(){},setInterval(){},addEventListener:(n,f)=>events[n]=f};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/backup-sync.js','utf8'),ctx);for(let i=0;i<10;i++)await new Promise(setImmediate);
  return{ctx,calls,nodes,get:()=>snapshot,remote,online:()=>isOffline=false,events,connection:()=>JSON.parse(map.get(key))};
 }
 test('Initial setup pulls history before uploads and unchanged reconnect does not write',async()=>{const h=await setup({remote:{[K]:{revision:7,data:state('old')}}});assert.equal(h.get().modules[K].sessions[0].id,'old');assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);await h.ctx.PocketSync.sync();assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);assert.equal(h.connection().initialized,true);});
@@ -75,5 +75,48 @@ test('unpaired browser cannot download private photographs and HTML/photo-size f
  for(const response of [new Response('login',{headers:{'content-type':'text/html'}}),Response.json({},{status:403}),new Response('x'.repeat(2000001),{headers:{'content-type':'application/json'}})]){
   let failed=false;const h=await setup({local:{[K]:state('safe')},photoDelivery:{async run(read){try{await read();}catch{failed=true;}}},photoRead:async()=>response});
   assert.equal(failed,true);assert.equal(h.ctx.PocketSync.diagnostics().error,null);assert.equal(h.remote[K].data.sessions.length,1);
+ }
+});
+
+test('IELTS review is explicit, authenticated and separate from study sync',async()=>{
+ let opts;const h=await setup({local:{[K]:state('safe')},feedbackRead:async o=>{opts=o;return Response.json({ok:true,feedback:{priority:'synthetic'}});}});
+ assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+ const before=JSON.stringify(h.get()),connection=JSON.stringify(h.connection()),puts=h.calls.filter(c=>c.method==='PUT').length;
+ const result=await h.ctx.PocketSync.reviewIELTS({requestId:'synthetic'});
+ assert.equal(result.ok,true);assert.equal(opts.method,'POST');assert.equal(opts.credentials,'omit');assert.equal(opts.cache,'no-store');assert.equal(opts.redirect,'error');
+ assert.equal(opts.headers.Authorization,'Bearer '+'a'.repeat(43));assert.equal(JSON.parse(opts.body).requestId,'synthetic');
+ assert.equal(JSON.stringify(h.get()),before);assert.equal(JSON.stringify(h.connection()),connection);assert.equal(h.calls.filter(c=>c.method==='PUT').length,puts);
+ assert.equal(JSON.stringify(result).includes('a'.repeat(43)),false);
+});
+test('IELTS review never pairs, and revoking local pairing takes effect immediately',async()=>{
+ const h=await setup({confirmed:false});await assert.rejects(h.ctx.PocketSync.reviewIELTS({}),e=>e.code==='not_connected');assert.equal(h.calls.length,0);
+ const paired=await setup();paired.ctx.localStorage.removeItem(key);await assert.rejects(paired.ctx.PocketSync.reviewIELTS({}),e=>e.code==='not_connected');assert.equal(paired.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+});
+test('IELTS review refuses oversized requests, offline requests and cancelled requests before sending',async()=>{
+ const h=await setup();await assert.rejects(h.ctx.PocketSync.reviewIELTS({text:'x'.repeat(40001)}),e=>e.code==='request_too_large');
+ const cancel=new AbortController();cancel.abort();await assert.rejects(h.ctx.PocketSync.reviewIELTS({}, {signal:cancel.signal}),e=>e.name==='AbortError');
+ h.ctx.navigator={onLine:false};await assert.rejects(h.ctx.PocketSync.reviewIELTS({}),e=>e.code==='offline');assert.equal(h.calls.some(c=>c.url.endsWith('/ielts-feedback')),false);
+});
+test('IELTS review cancels an in-flight request and does not auto-retry',async()=>{
+ const h=await setup({feedbackRead:o=>new Promise((resolve,reject)=>o.signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError'))))}),abort=new AbortController();
+ const pending=h.ctx.PocketSync.reviewIELTS({}, {signal:abort.signal});abort.abort();await assert.rejects(pending,e=>e.name==='AbortError');
+ assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);assert.equal(h.ctx.PocketSync.diagnostics().busy,false);
+});
+test('IELTS review cancellation also releases a stalled response body',async()=>{
+ let received=false,cancelled=false;const h=await setup({feedbackRead:async()=>{received=true;return new Response(new ReadableStream({start(){},cancel(){cancelled=true;}}),{headers:{'content-type':'application/json'}});}}),abort=new AbortController();
+ const pending=h.ctx.PocketSync.reviewIELTS({}, {signal:abort.signal});while(!received)await new Promise(setImmediate);await new Promise(setImmediate);abort.abort();
+ await assert.rejects(pending,e=>e.name==='AbortError');assert.equal(cancelled,true);assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);
+});
+test('IELTS review rejects malformed/oversized responses and hides arbitrary upstream errors',async()=>{
+ for(const response of [new Response('login',{headers:{'content-type':'text/html'}}),new Response('{',{headers:{'content-type':'application/json'}}),new Response('x'.repeat(20001),{headers:{'content-type':'application/json'}}),Response.json({error:'private-provider-debug'},{status:500})]){
+  const h=await setup({local:{[K]:state('safe')},feedbackRead:async()=>response}),before=JSON.stringify(h.get());
+  await assert.rejects(h.ctx.PocketSync.reviewIELTS({}),e=>['invalid_review','feedback_unavailable'].includes(e.code)&&!e.message.includes('private-provider-debug'));
+  assert.equal(JSON.stringify(h.get()),before);assert.equal(h.calls.filter(c=>c.url.endsWith('/ielts-feedback')).length,1);
+ }
+});
+test('IELTS review retains useful known failure codes without changing sync diagnostics',async()=>{
+ for(const code of ['source_pending','source_changed','review_busy','review_timeout','feedback_unavailable']){
+  const h=await setup({feedbackRead:async()=>Response.json({error:code},{status:503})}),before=JSON.stringify(h.ctx.PocketSync.diagnostics());
+  await assert.rejects(h.ctx.PocketSync.reviewIELTS({}),e=>e.code===code);assert.equal(JSON.stringify(h.ctx.PocketSync.diagnostics()),before);
  }
 });
