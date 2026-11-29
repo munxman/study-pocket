@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const M = require('../src/medical-plan.js');
 const O = require('../src/official-practice.js');
+const S = require('../src/sat-official-model.js');
 const Q = require('../src/quant-engine.js');
 const C = require('../src/chemistry-content.js');
 const V = require('../src/video-engine.js');
@@ -19,6 +20,7 @@ const script = fs.readFileSync(require.resolve('../src/today-plan.js'), 'utf8');
 class Element {
   constructor(tag) { this.tagName = tag; this.textContent = ''; this.children = []; this.listeners = {}; this.hidden = false; }
   append(...children) { this.children.push(...children); }
+  setAttribute(key,value) { this[key]=value; }
   replaceChildren(...children) { this.children = [...children]; }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   focus() { this.focused = true; }
@@ -28,7 +30,7 @@ class Element {
   all() { return this.children.flatMap(x => [x, ...x.all()]); }
   text() { return this.textContent + this.children.map(x => x.text()).join(' '); }
 }
-function screen({modules = {}, prefs = {}, corrupt = false, medical = true} = {}) {
+function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false} = {}) {
   const original = structuredClone(modules), local = new Map(Object.entries(prefs)), writes = [], subscriptions = {}, events = {};
   const target = new Element('section'), welcome = new Element('section'), choices = new Element('div');
   const ids = {'today-plan': target, 'video-welcome': welcome, 'subject-choices': choices};
@@ -36,17 +38,17 @@ function screen({modules = {}, prefs = {}, corrupt = false, medical = true} = {}
   class Clock extends Date { static now() { return NOW; } }
   const context = {Date: Clock, Intl,
     document: {getElementById: id => ids[id] || null, createElement: tag => new Element(tag)},
-    localStorage: {getItem: key => local.get(key) || null, setItem(key, value) { writes.push([key, value]); local.set(key, value); }},
+    localStorage: {getItem: key => local.get(key) || null, setItem(key, value) { if(writeFailure)throw Error("Storage unavailable");writes.push([key, value]); local.set(key, value); }},
     BackupStore: {corrupt: () => broken, snapshot: () => ({modules})},
     BackupModel: {keys: [CK, IK, BK, PK, V.MODULE_ID]},
     StudySync: {subscribe(key, fn) { subscriptions[key] = fn; }, storage: {setItem() { throw Error('Home guidance must not write learner history.'); }}},
-    VIDEO_CONTENT: B, VideoLinks: L, QuantEngine: Q, ChemistryContent: C, OfficialPractice: O,
+    VIDEO_CONTENT: B, VideoLinks: L, QuantEngine: Q, ChemistryContent: C, OfficialPractice: O, SatOfficial: S, location: {},
     addEventListener(name, fn) { events[name] = fn; }
   };
   if (medical) context.MedicalPlan = M;
   context.window = context; context.globalThis = context;
   vm.runInNewContext(script, context, {filename: 'today-plan.js'});
-  return {target, welcome, choices, modules, original, local, writes,
+  return {target, welcome, choices, modules, original, local, writes, location: context.location, pageshow:()=>events.pageshow(),
     find: label => target.all().find(x => x.textContent === label),
     primary: () => target.children.find(x => x.tagName === 'a' && x.className === 'backup-primary'),
     refresh: key => subscriptions[key](),
@@ -130,13 +132,13 @@ test('a targeted chemistry skill does not inherit an unrelated video solely from
 test('SAT invitation stays secondary and Later/done never manufacture a score, submission or study day', () => {
   for (const action of ['Tuleta hiljem meelde', 'Olen proovi juba teinud']) {
     const state = modules(); state[V.MODULE_ID] = satState(); const h = screen({modules: state}), before = structuredClone(state);
-    const link = h.find('Vaata ametlikku SAT-i proovi');
-    assert.equal(link.href, 'https://satsuite.collegeboard.org/practice/practice-tests/bluebook');
-    assert.equal(link.target, '_blank'); assert.equal(link.rel, 'noopener noreferrer');
+    const link = h.find('Vaata SAT-i proovi ja järgmist sammu');
+    assert.equal(link.href, './sat-official.html');
+    assert.equal(link.target, undefined, 'local guidance uses the same tab');
     assert.match(h.target.text(), /iPhone’is saad jätkata/);
-    assert.equal(h.find('Milline seade sobib?').href, 'https://bluebook.collegeboard.org/students/prepare-your-device/approved-devices');
     h.find(action).click();
-    assert.equal(h.find('Vaata ametlikku SAT-i proovi'), undefined);
+    if(action==='Tuleta hiljem meelde')assert.equal(h.find('Vaata SAT-i proovi ja järgmist sammu'), undefined);
+    else assert.equal(h.location.href,'./sat-official.html');
     assert.deepEqual(state, before); assert.match(h.primary().href, /ielts\.html/);
     const prefs = JSON.parse(h.local.get(PLAN_PREFS));
     if (action === 'Tuleta hiljem meelde') assert.equal(prefs.satUntil, NOW + 7 * DAY);
@@ -162,10 +164,30 @@ test('older clients without MedicalPlan retain the existing safe recommendation 
 test('one official invitation follows real production, Later hides the whole invitation without changing work', () => {
  const state=modules();state[IK].sessions.push(productive('writing',NOW-1000));state[V.MODULE_ID]=satState();
  const h=screen({modules:state}),before=structuredClone(state);
- assert.ok(h.find('Ava ametlik IELTS-i harjutus'));
- assert.equal(h.find('Vaata ametlikku SAT-i proovi'),undefined);
+ assert.ok(h.find('Vaata SAT-i proovi ja järgmist sammu'));
+ assert.equal(h.find('Ava ametlik IELTS-i harjutus'),undefined);
  h.find('Tuleta hiljem meelde').click();
  assert.equal(h.find('Ava ametlik IELTS-i harjutus'),undefined);
- assert.equal(h.find('Vaata ametlikku SAT-i proovi'),undefined);
+ assert.equal(h.find('Vaata SAT-i proovi ja järgmist sammu'),undefined);
  assert.deepEqual(state,before);assert.ok(h.primary());
+});
+
+test('Home SAT preferences preserve unreadable bytes and do not claim a failed save succeeded',()=>{
+ for(const config of [{prefs:{[PLAN_PREFS]:'{unreadable'}},{prefs:{[PLAN_PREFS]:JSON.stringify({deferred:{chemistry:NOW+DAY}})},writeFailure:true}]){
+  const state=modules();state[V.MODULE_ID]=satState();const before=structuredClone(state),h=screen({modules:state,...config});
+  const original=h.local.get(PLAN_PREFS);h.find('Olen proovi juba teinud').click();
+  assert.equal(h.local.get(PLAN_PREFS),original);assert.equal(h.location.href,undefined);
+  assert.match(h.target.text(),/Valikut ei saanud salvestada/);assert.ok(h.primary());
+  assert.ok(h.find('Vaata SAT-i proovi ja järgmist sammu'));assert.deepEqual(state,before);
+ }
+});
+
+test('Home back-cache and another-step preserve SAT choices saved after the page first loaded',()=>{
+ const state=modules(),h=screen({modules:state});
+ const newer=S.saveReview({deferred:{physics:NOW+DAY}},['sat-linear-equation'],NOW-10);
+ h.local.set(PLAN_PREFS,JSON.stringify(newer));
+ h.find('Valin teise sammu').click();
+ const saved=JSON.parse(h.local.get(PLAN_PREFS));assert.deepEqual(saved.satReview,newer.satReview);
+ assert.equal(saved.deferred.physics,NOW+DAY);assert.equal(saved.deferred.ielts,NOW+DAY);
+ h.pageshow();assert.ok(h.find('Ava minu SAT-i järgmine samm'));assert.deepEqual(state,h.original);
 });

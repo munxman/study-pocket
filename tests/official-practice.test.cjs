@@ -1,10 +1,45 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const O=require('../src/official-practice.js'),M=require('../src/medical-plan.js'),I=require('../src/ielts-engine.js'),E=require('../src/exam-plan.js');
+const S=require('../src/sat-official-model.js'),V=require('../src/video-engine.js'),B=require('../src/video-content.js');
 const NOW=Date.parse('2026-11-18T10:00:00Z'),DAY=86400000;
 function modules(){const en=I.fresh(),a=I.start(en,{kind:'writing',taskIds:['synthetic'],title:'Synthetic'},NOW-2000);a.texts={synthetic:'My own response.'};I.submit(en,[],NOW-1000);return {[I.KEY]:en,'hendrik-chemistry-v1':{sessions:[{id:'chem-synthetic',completedAt:NOW-500,correct:false,checkCorrect:false}]}};}
 test('recent self-authored IELTS work suggests one authentic sample, no accuracy threshold or history write',()=>{
  const m=modules(),before=structuredClone(m);assert.equal(O.suggest(m,NOW,{model:M}).id,'ielts');assert.deepEqual(m,before);
  for(const mutation of [a=>a.participant='guest',a=>a.completedAt=NOW+DAY,a=>a.status='empty',a=>{a.texts={};a.wordCount=0;}]){const m=modules();mutation(m[I.KEY].sessions[0]);assert.equal(O.suggest(m,NOW,{model:M}),null);}
+});
+
+function satModules(){
+ const state=V.fresh();
+ for(const [i,id] of ['sat-linear-equation','sat-inferences','sat-linear-model','sat-transitions'].entries()){
+  const at=NOW-[3,3,2,1][i]*DAY+i*1000,a=V.start(state,B,at-10,id);
+  a.selected=(V.question(B,a).answer+1)%4;a.confidence='unsure';V.expose(state,'gist',at-5);V.submit(state,B,at);
+ }
+ return {...modules(),[V.MODULE_ID]:state};
+}
+test('SAT invitation is not starved by eligible IELTS external practice and never changes the medical primary',()=>{
+ const m=satModules(),before=structuredClone(m),primary=M.build(m,NOW,{bank:B}).primary;
+ const r=O.suggest(m,NOW,{model:M,bank:B,officialModel:S});
+ assert.equal(r.id,'sat');assert.equal(r.stage,'test');assert.equal(r.href,'./sat-official.html');assert.equal(r.local,true);
+ assert.deepEqual(m,before);assert.deepEqual(M.build(m,NOW,{bank:B}).primary,primary);
+ assert.equal(O.suggest({},NOW,{model:M,bank:B,officialModel:S}),null);
+});
+test('legacy already-done and new review preferences lead onward without scores or canonical completion',()=>{
+ for(const prefs of [{satDoneAt:NOW-1000},{official:{sat:{doneAt:NOW-1000}}}]){
+  const before=structuredClone(prefs),r=O.satSuggestion({},NOW,{model:M,bank:B,prefs,officialModel:S});
+  assert.equal(r.stage,'review');assert.equal(r.href,'./sat-official.html');assert.deepEqual(prefs,before);
+ }
+ const prefs=S.saveReview({},['sat-linear-equation','sat-advanced-math'],NOW-10);
+ assert.equal(O.satSuggestion({},NOW,{model:M,bank:B,prefs,officialModel:S}).stage,'targets');
+ assert.deepEqual(S.preferredVideoIds(prefs,NOW),['sat-linear-equation']);
+ assert.equal(M.build({},NOW,{bank:B,prefs}).primary.subject,'ielts');
+});
+test('SAT snooze suppresses only optional cards while resources and all study routes remain open',()=>{
+ const prefs=S.snooze(S.markTestDone({},NOW-10),NOW);
+ assert.equal(O.satSuggestion({},NOW,{model:M,bank:B,prefs,officialModel:S}),null);
+ assert.equal(O.suggest(satModules(),NOW,{model:M,bank:B,prefs,officialModel:S}),null);
+ assert.equal(O.satSuggestion({},NOW+8*DAY,{model:M,bank:B,prefs,officialModel:S}).stage,'review');
+ assert.ok(M.build({},NOW,{bank:B,prefs}).primary.href);
+ assert.match(E.renderOfficial(O.resources),/sat-official\.html/);
 });
 test('local preferences rotate to UT only after current English and chemistry participation; recent Later does not pile up another invitation',()=>{
  const m=modules(),before=structuredClone(m),prefs={official:{ielts:{doneAt:NOW-100}},officialUntil:NOW+DAY};

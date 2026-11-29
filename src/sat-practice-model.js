@@ -19,10 +19,11 @@
   // returned item. No plan, answer, exposure, due date or completion is written.
   // `repeat` labels familiar practice. An explicit continuation may start it
   // immediately; it must not consume the question reserved for a later visit.
-  function choose(state, bank, now = Date.now(), {section, excludeVideoIds = []} = {}) {
+  function choose(state, bank, now = Date.now(), {section, excludeVideoIds = [], preferredVideoIds = []} = {}) {
     if (!E || !time(now) || !Array.isArray(bank?.videos) ||
         section !== undefined && section !== 'auto' && !Object.hasOwn(sections, section)) return null;
     const excluded = new Set(Array.isArray(excludeVideoIds) ? excludeVideoIds : []);
+    const preferred = Array.isArray(preferredVideoIds) ? [...new Set(preferredVideoIds.filter(id => getSection(id)))] : [];
     const videos = bank.videos.filter(v => {
       if (!getSection(v.id) || v.domain !== 'sat' || !v.exams?.includes('SAT')) return false;
       try { E.video(bank, v.id); return true; } catch { return false; }
@@ -88,6 +89,17 @@
     const ready = items => {
       const weak = items.filter(x => x.due && x.unresolved).sort(dueOrder);
       if (weak.length) return result(weak[0], 'weak-due');
+      // A learner-selected Bluebook theme guides fresh practice only. It is
+      // neither an inferred mistake nor a new mastery/result signal. Keep due
+      // retrieval ahead of this preference, and stop favouring it once fresh
+      // examples are exhausted so other available work remains easy to reach.
+      const target = preferred.map(id => items.find(x => x.videoId === id &&
+        (!x.history.length || x.freshPractice))).find(Boolean);
+      if (target) {
+        const dueBeforeTarget = items.filter(x => x.due).sort(dueOrder);
+        if (dueBeforeTarget.length) return result(dueBeforeTarget[0], 'due');
+        return result(target, 'official-target');
+      }
       const unseen = items.find(x => !x.history.length);
       if (unseen) return result(unseen, 'unseen');
       const due = items.filter(x => x.due).sort(dueOrder);

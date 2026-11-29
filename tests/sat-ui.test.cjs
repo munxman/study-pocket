@@ -6,13 +6,16 @@ const B = require('../src/video-content.js');
 const E = require('../src/video-engine.js');
 const L = require('../src/video-links.js');
 const M = require('../src/sat-practice-model.js');
+const O = require('../src/sat-official-model.js');
+const MedicalPlan = require('../src/medical-plan.js');
+const OfficialPractice = require('../src/official-practice.js');
 const NOW = Date.UTC(2026, 10, 16, 10);
 const HTML = fs.readFileSync(require.resolve('../src/sat.html'), 'utf8');
 const SCRIPT = fs.readFileSync(require.resolve('../src/sat.js'), 'utf8');
 
 // This fixture executes the actual handlers with the real engine/content/model.
 // It checks saved state and navigation, not physical-device rendering or focus.
-function screen({search = '', initial = {}, online = true, failWrites = false} = {}) {
+function screen({search = '', initial = {}, online = true, failWrites = false, failPreferenceWrites = false} = {}) {
   const rows = new Map(Object.entries(initial).map(([key, value]) => [key,
     typeof value === 'string' ? value : JSON.stringify(value)]));
   const writes = [], subscribers = new Map(), globalEvents = {};
@@ -33,7 +36,8 @@ function screen({search = '', initial = {}, online = true, failWrites = false} =
   };
   class Clock extends Date { static now() { return NOW; } }
   const context = {
-    VIDEO_CONTENT: B, VideoEngine: E, VideoLinks: L, SatPracticeModel: M,
+    VIDEO_CONTENT: B, VideoEngine: E, VideoLinks: L, SatPracticeModel: M, SatOfficial: O, MedicalPlan, OfficialPractice,
+    localStorage: {getItem: key => rows.get(key) ?? null, setItem(key, value) { if (failPreferenceWrites) throw Error('Preference storage unavailable'); writes.push(key); rows.set(key, value); }},
     StudySync: { storage: store, subscribe(key, callback) { subscribers.set(key, callback); } },
     document: { getElementById: id => elements.get(id) || null },
     location: { get search() { return url.search; } },
@@ -356,4 +360,67 @@ test('next continues fresh Maths when English is exhausted, while explicit Engli
   assert.equal(h.active().repeatedQuestion, true);
   assert.match(h.main.innerHTML, /varem vastatud küsimuse kordus/);
   assert.notEqual(h.active().questionIndex, 1);
+});
+
+
+test('official SAT link is always available while its optional invitation waits until after a submitted answer', () => {
+  const h = screen({initial: {[O.PREF_KEY]: {satDoneAt: NOW - 100}}});
+  assert.match(h.main.innerHTML, /href="\.\/sat-official.html"/);
+  assert.doesNotMatch(h.main.innerHTML, /data-action="official-later"/);
+  answer(h); assert.match(h.main.innerHTML, /data-action="official-later"/);
+  assert.ok(h.main.innerHTML.indexOf('data-action="next"') < h.main.innerHTML.indexOf('data-action="official-later"'));
+  const frozen = h.active(), prefsBefore = h.rows.get(O.PREF_KEY);
+  h.click('data-action', 'official-later');
+  assert.notEqual(h.rows.get(O.PREF_KEY), prefsBefore);
+  assert.equal(JSON.parse(h.rows.get(O.PREF_KEY)).satUntil, NOW + 7 * E.DAY);
+  assert.deepEqual(h.active(), frozen);
+  assert.doesNotMatch(h.main.innerHTML, /data-action="official-later"/);
+  assert.match(h.main.innerHTML, /href="\.\/sat-official.html"/);
+  h.click('data-action', 'next'); assert.equal(h.active().answeredAt, 0);
+});
+
+test('a failed optional invitation snooze hides it for this page and leaves further study available', () => {
+  const prefs = {satDoneAt: NOW - 100}, h = screen({initial: {[O.PREF_KEY]: prefs}, failPreferenceWrites: true});
+  answer(h); const frozen = h.active(); h.click('data-action', 'official-later');
+  assert.equal(h.rows.get(O.PREF_KEY), JSON.stringify(prefs)); assert.deepEqual(h.active(), frozen);
+  assert.match(h.main.innerHTML, /7 päeva valikut ei saanud salvestada/);
+  assert.doesNotMatch(h.main.innerHTML, /data-action="official-later"/);
+  h.click('data-action', 'next'); assert.equal(h.active().answeredAt, 0);
+});
+
+test('selected official themes guide fresh questions without help or recording the preference as a result', () => {
+  const prefs = O.saveReview({}, ['sat-area-volume'], NOW - 100);
+  const h = screen({initial: {[O.PREF_KEY]: prefs}});
+  assert.equal(h.active().videoId, 'sat-area-volume'); assert.equal(h.active().assisted, false);
+  assert.equal(h.active().answeredAt, 0); assert.deepEqual(h.active().exposures, []);
+  assert.equal(h.rows.get(O.PREF_KEY), JSON.stringify(prefs));
+  assert.match(h.main.innerHTML, /Valisid selle SAT-i teema harjutamiseks/);
+  assert.ok(h.writes.every(key => key === E.MODULE_ID));
+});
+
+test('direct supported topic links respect saved attempts and due retrieval before a fresh selected theme', () => {
+  const fresh = screen({search: '?topic=sat-transitions'});
+  assert.equal(fresh.active().videoId, 'sat-transitions');
+  assert.match(fresh.main.innerHTML, /Valisid selle SAT-i teema harjutamiseks/);
+  assert.doesNotMatch(fresh.main.innerHTML, /Valisid selle teema oma ametliku proovi ülevaate põhjal/);
+  assert.equal(fresh.rows.get(O.PREF_KEY), undefined, 'a URL is not a saved official review');
+  const state = E.fresh(), pending = E.start(state, B, NOW - 1000, 'sat-linear-model'); pending.selected = 1;
+  const resumed = screen({search: '?topic=sat-transitions', initial: {[E.MODULE_ID]: state}});
+  assert.equal(resumed.active().id, pending.id); assert.equal(resumed.active().selected, 1);
+  assert.equal(resumed.state().sessions.length, 1);
+  const due = E.fresh(); completed(due, 'sat-inferences', NOW - 2 * E.DAY, false);
+  const reviewed = screen({search: '?topic=sat-transitions', initial: {[E.MODULE_ID]: due}});
+  assert.equal(reviewed.active().videoId, 'sat-inferences'); assert.equal(reviewed.active().delayedEligibleAtStart, true);
+  const exact = screen({search: '?session=' + pending.id + '&topic=sat-transitions', initial: {[E.MODULE_ID]: state}});
+  assert.equal(exact.active().id, pending.id); assert.deepEqual(exact.writes, []);
+});
+
+test('unsupported and malformed local topic requests do not invent coverage or overwrite preferences', () => {
+  for (const topic of ['sat-advanced-math', 'not-a-topic', '%3Cscript%3E']) {
+    const h = screen({search: '?topic=' + topic, initial: {[O.PREF_KEY]: '{broken'}});
+    assert.equal(h.active().videoId, 'sat-linear-equation');
+    assert.equal(h.rows.get(O.PREF_KEY), '{broken');
+    answer(h); assert.match(h.main.innerHTML, /data-action="next"/);
+    assert.match(h.main.innerHTML, /href="\.\/sat-official.html"/);
+  }
 });

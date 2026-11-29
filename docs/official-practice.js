@@ -1,4 +1,4 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.OfficialPractice=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
+(function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.OfficialPractice=api;})(typeof globalThis!=='undefined'?globalThis:this,root=>{
  'use strict';
  const DAY=86400000;
  const resources=[
@@ -6,20 +6,34 @@
   {id:'sat',title:'Leia rahulik aeg ametlikuks SAT-i prooviks',action:'Vaata ametlikku SAT-i proovi',href:'https://satsuite.collegeboard.org/practice/practice-tests/bluebook',deviceHref:'https://bluebook.collegeboard.org/students/prepare-your-device/approved-devices',reason:'Tee üks seni lahendamata ja läbi vaatamata Bluebooki täistest. Tulemuse oskuste ülevaade aitab valida järgmist harjutamist. Hoia teine test hilisemaks võrdluseks.',note:'Planeeri pikem katkestusteta aeg toetatud arvutis või sobivas iPadis. iPhone’is saad jätkata Õpitasku lühiharjutustega.'},
   {id:'academic',title:'Tartu varuvariandiks: proovi üht ametlikku näidist',action:'Ava TÜ näidisülesanded',href:'https://ut.ee/sites/default/files/2023-02/Akadeemilise%20testi%20n%C3%A4idis%C3%BClesanded.pdf',answersHref:'https://ut.ee/sites/default/files/2023-03/Akadeemilise%20testi%20n%C3%A4idis%C3%BClesanded_vastused.pdf',reason:'Alusta ühest tabeli või diagrammi ülesandest. Lahenda ise, siis võrdle vastusega ja vaata, milline arutlussamm vajas abi.',note:'See on näidis, mitte terve adaptiivne test ega vastuvõtupunktide hinnang. Vastuseid vaata pärast oma katset.'}
  ];
- function suggest(modules,now,{model,bank,prefs={}}={}){
+ function satSuggestion(modules,now,{model,bank,prefs={},officialModel=root.SatOfficial}={}){
+  if(!Number.isSafeInteger(now)||now<=0)return null;
+  if([prefs.officialUntil,prefs.satUntil,prefs.official?.sat?.until].some(t=>Number.isSafeInteger(t)&&t>now))return null;
+  const stage=officialModel?.stage(prefs,now)||'test';
+  if(stage==='test'&&!model?.satPrompt(modules,bank,now,prefs))return null;
+  const base={...resources.find(r=>r.id==='sat'),href:'./sat-official.html',local:true,stage,deviceHref:undefined};
+  if(stage==='review')return {...base,title:'SAT-i proov tehtud? Võtame tulemusest järgmise sammu',action:'Vaatan tulemust ja valin harjutuse',reason:'Ava My Practice ja vaata, millised ülesanded raskeks jäid. Sealt saad tulemusest lähtuva ametliku harjutuse; siia võid märkida kuni kaks teemat.',note:'Sinu märge, et proovisid testi, ei too College Boardi tulemust siia automaatselt.'};
+  if(stage==='targets')return {...base,title:'Jätkan SAT-i tulemuse järgi valitud teemasid',action:'Ava minu SAT-i järgmine samm',reason:'Lühiharjutused lähtuvad teemadest, mille sa tulemuse ülevaatest valisid. Ametlik Get Tailored Practice kasutab sinu Bluebooki vastuseid.',note:'Need on sinu valitud harjutussuunad, mitte kinnitatud oskuse või eksamivalmiduse hinnang.'};
+  return {...base,action:'Vaata SAT-i proovi ja järgmist sammu'};
+ }
+ function suggest(modules,now,{model,bank,prefs={},officialModel=root.SatOfficial}={}){
   if(!model||!Number.isSafeInteger(now)||now<=0)return null;
   const valid=key=>model.rows(modules[key],now);
   const english=valid('hendrik-ielts-v1').filter(a=>model.completed(a,true));
   const recent=items=>items.some(a=>a.completedAt>=now-7*DAY);
   const production=english.filter(a=>['writing','speaking'].includes(a.kind));
   const chemistry=valid('hendrik-chemistry-v1').filter(a=>model.completed(a));
-  const sat=model.satPrompt(modules,bank,now,prefs);
-  const eligible={ielts:recent(production),sat:!!sat,academic:recent(production)&&recent(chemistry)};
+  const eligible={ielts:recent(production),academic:recent(production)&&recent(chemistry)};
   // One optional invitation at a time. Familiarity is a navigation cue, never
   // a readiness threshold or a prerequisite to accessing the official links.
   const pref=id=>prefs.official?.[id]||{};
   if(Number.isSafeInteger(prefs.officialUntil)&&prefs.officialUntil>now)return null;
+  // Keep one optional card and today's medical-study priorities unchanged.
+  // A qualifying SAT invitation or its result review must not be starved by
+  // an undismissed IELTS external-test invitation.
+  const sat=satSuggestion(modules,now,{model,bank,prefs,officialModel});
+  if(sat)return sat;
   return resources.find(r=>eligible[r.id]&&!(Number.isSafeInteger(pref(r.id).doneAt)&&pref(r.id).doneAt>0&&pref(r.id).doneAt<=now)&&!(Number.isSafeInteger(pref(r.id).until)&&pref(r.id).until>now))||null;
  }
- return {resources,suggest};
+ return {resources,suggest,satSuggestion};
 });
