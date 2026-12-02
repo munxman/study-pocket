@@ -80,16 +80,20 @@
   const reviewSource=production.find(a=>a.id===ieltsReview?.sessionId&&a.kind===ieltsReview?.kind);
   const review=reviewSource&&['draft','feedback','self-check'].includes(ieltsReview?.reason)?ieltsReview:null;
   const productionResume=resumes.find(r=>r.subject==='ielts'&&!r.timed&&['writing','speaking'].includes(r.skill));
-  const englishResume=focus?resumes.find(r=>r.subject==='ielts'&&!r.timed):productionResume;
+  const englishResume=focus&&!urgentEnglish?resumes.find(r=>r.subject==='ielts'&&!r.timed):productionResume;
   // Self-check invitations are useful outside the focus, but must not keep
   // unpractised skills behind a new writing/speaking review. A local revision
   // done today releases the next route; it never advances skill recency.
   const unfinishedReview=review&&(review.reason==='feedback'||review.reason==='draft'&&review.entry&&!review.entry.completedAt&&typeof review.entry.text==='string'&&review.entry.text.trim());
   const nextReview=focus?(unfinishedReview&&!reviewDoneToday?review:null):review;
-  const kinds=focus?IELTS_SKILLS:urgentEnglish?['writing','speaking']:IELTS_SKILLS;
+  // Familiar scored practice must not displace a first productive response of
+  // the day. After a response or own revision, the four-skill rotation returns.
+  // This changes a suggestion only; saved work and every study route stay open.
+  const productionKind=['writing','speaking'].sort((a,b)=>last(english,a)-last(english,b))[0];
+  const kinds=urgentEnglish?['writing','speaking']:IELTS_SKILLS;
   const englishKind=englishResume?.skill||nextReview?.kind||kinds.slice().sort((a,b)=>last(english,a)-last(english,b)||kinds.indexOf(a)-kinds.indexOf(b))[0];
   const candidates=[
-   {subject:'ielts',kind:'ielts-sample',key:'ielts:'+englishKind,title:englishKind==='writing'?'Üks oma vastus · IELTS Writing':englishKind==='speaking'?'Üks mõte oma sõnadega · IELTS Speaking':englishKind==='reading'?'Leian tekstist tõendi · IELTS Reading':'Kuulan ja kontrollin · IELTS Listening',href:'./ielts.html?guided=1&skill='+englishKind+(focus?'&practice=next':''),skill:englishKind,last:last(english),reason:focus?'IELTS on praegu esikohal. Nelja oskuse seast pakun seda, mille salvestatud vastus on vanim või veel puudub. See on lühike harjutus; võid alati valida teise sammu või lõpetada.':urgentEnglish?'Võtame ühe väikese kirjutamis- või rääkimisnäite. Vastuse kirjutad või ütled ise; seejärel saad siin äpis küsida tagasisidet ja proovida üht parandust.':'Järgmine IELTS-i oskus valitakse sinu salvestatud töö järgi. See on lühike harjutus, mitte tasemehinnang.'},
+   {subject:'ielts',kind:'ielts-sample',key:'ielts:'+englishKind,title:englishKind==='writing'?'Üks oma vastus · IELTS Writing':englishKind==='speaking'?'Üks mõte oma sõnadega · IELTS Speaking':englishKind==='reading'?'Leian tekstist tõendi · IELTS Reading':'Kuulan ja kontrollin · IELTS Listening',href:'./ielts.html?guided=1&skill='+englishKind+(focus?'&practice=next':''),skill:englishKind,last:last(english),reason:focus&&urgentEnglish?'Alustame täna sinu enda Writing- või Speaking-vastusest. Pakun neist seda, mille salvestatud vastus on vanem või veel puudub. Pärast saad siin küsida tagasisidet ja proovida üht parandust. Võid alati valida teise sammu.':focus?'IELTS on praegu esikohal. Nelja oskuse seast pakun seda, mille salvestatud vastus on vanim või veel puudub. See on lühike harjutus; võid alati valida teise sammu või lõpetada.':urgentEnglish?'Võtame ühe väikese kirjutamis- või rääkimisnäite. Vastuse kirjutad või ütled ise; seejärel saad siin äpis küsida tagasisidet ja proovida üht parandust.':'Järgmine IELTS-i oskus valitakse sinu salvestatud töö järgi. See on lühike harjutus, mitte tasemehinnang.'},
    {subject:'chemistry',kind:chemistry?.eligible?'chemistry-skill':'chemistry-practice',key:chemistry?.eligible?'chemistry:'+chemistry.concept+':'+chemistry.skill:'chemistry',title:chemistry?.eligible?'Proovin keerulisemat keemiaseost uuesti':'Üks keemia alusmõte',href:'./quant.html?subject=chemistry&from=plan'+(chemistry?.eligible?'&concept='+encodeURIComponent(chemistry.concept)+'&skill='+encodeURIComponent(chemistry.skill):'&next=1'),module:CHEM,concept:chemistry?.concept,skill:chemistry?.skill,last:last(chem),reason:chemistry?.eligible?'Varasem vastus või kontroll jäi selles oskuses valeks või ebakindlaks. Proovi teist ülesannet; selgituse ja kalkulaatori saad vajadusel avada.':'Keemia alused toetavad nii IMAT-i kui ka Tartu ettevalmistust. Alusta ühest küsimusest ja peatu, kui soovid.'},
    {subject:'biology',kind:'biology-practice',key:'biology',title:'Jätkan bioloogia seoste harjutamist',href:'./imat.html?guided=8',last:last(bio),reason:'Bioloogia jääb Itaalia meditsiiniõppe ettevalmistuses kesksele kohale. Meenuta, proovi uut rakendust ja jätka soovi korral.'}
   ].filter(c=>c.subject!=='chemistry'||chemistryAvailable!==false||chemistry?.eligible||resumes.some(r=>r.subject==='chemistry'));
@@ -109,8 +113,9 @@
   // A new-feature invitation is a route to existing work, not a second daily
   // recommendation or a completion. Respect productive drafts before reviews.
   const feedbackKind=production.slice().sort((a,b)=>b.completedAt-a.completedAt)[0]?.kind==='writing'?'speaking':'writing';
-  const ieltsFeedbackHref=productionResume?.href||(nextReview?'./ielts.html?guided=1&session='+encodeURIComponent(nextReview.sessionId)+'&review=1#improve':'./ielts.html?guided=1&skill='+feedbackKind);
-  return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs),ieltsFeedbackHref,focus};
+  const ieltsFeedbackHref=productionResume?.href||(nextReview?'./ielts.html?guided=1&session='+encodeURIComponent(nextReview.sessionId)+'&review=1#improve':'./ielts.html?guided=1&skill='+feedbackKind+'&practice=next');
+  const freshProduction=primary.subject==='ielts'&&['resume','ielts-revision'].includes(primary.kind)?{skill:productionKind,title:'Proovin uut '+(productionKind==='writing'?'Writing':'Speaking')+'-ülesannet',href:'./ielts.html?guided=1&skill='+productionKind+'&practice=new'}:null;
+  return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs),ieltsFeedbackHref,focus,freshProduction};
  }
  return {DAY,day,rows,completed,build,satPrompt};
 });

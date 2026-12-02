@@ -19,16 +19,16 @@ function response(request){
 }
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 function mount({source=original(),review,rows=new Map(),writesFail=false,online=true,revision={text:'',focus:''},current=true,besideEditor=false}={}){
- const nodes=new Map(),events={},requests=[],writes=[],timers=new Map();let timerId=0,focused=0;
+ const nodes=new Map(),events={},requests=[],writes=[],timers=new Map();let timerId=0,focused=0;const focuses=[];
  const q=selector=>{if(!nodes.has(selector))nodes.set(selector,{innerHTML:'',textContent:'',value:'',hidden:false,disabled:false,focus(){focused++;}});return nodes.get(selector);};
  const editorNodes=new Map(),editorEvents={},editorQ=selector=>{if(!editorNodes.has(selector))editorNodes.set(selector,{innerHTML:'',textContent:'',hidden:false,disabled:false});return editorNodes.get(selector);};
  const editor={innerHTML:'',querySelector:editorQ,addEventListener:(name,fn)=>editorEvents[name]=fn,removeEventListener:(name,fn)=>{if(editorEvents[name]===fn)delete editorEvents[name];}};
  const container={innerHTML:'',querySelector:q,addEventListener:(name,fn)=>events[name]=fn,removeEventListener:(name,fn)=>{if(events[name]===fn)delete events[name];}};
  const storage={getItem:key=>rows.get(key)||null,setItem(key,value){if(writesFail)throw Error('full');writes.push(key);rows.set(key,value);}};
  let canonical=source.session;
- const api=UI.mount({container,revisionContainer:besideEditor?editor:null,session:source.session,tasks:source.tasks,contract:Contract,storage,transport:{async reviewIELTS(request,options){requests.push({request,options});return review?review(request,options):response(request);}},getRevision:()=>revision,getSession:()=>canonical,isCurrent:()=>current,onFocusRevision:()=>focused++,now:()=>NOW,makeId:()=>`synthetic-review-${++sequence}`,isOnline:()=>online,setTimer:fn=>{timers.set(++timerId,fn);return timerId;},clearTimer:id=>timers.delete(id)});
- return {api,container,editor,editorQ,nodes,rows,writes,requests,revision,timers,q,focused:()=>focused,setCurrent:v=>current=v,setCanonical:v=>canonical=v,failWrites:v=>writesFail=v,
-  async click(action){(besideEditor&&['revision','cancel'].includes(action)?editorEvents:events).click?.({target:{closest:()=>({dataset:{reviewAction:action}})}});await flush();},
+ const api=UI.mount({container,revisionContainer:besideEditor?editor:null,session:source.session,tasks:source.tasks,contract:Contract,storage,transport:{async reviewIELTS(request,options){requests.push({request,options});return review?review(request,options):response(request);}},getRevision:()=>revision,getSession:()=>canonical,isCurrent:()=>current,onFocusRevision:focus=>{focused++;focuses.push(focus);},now:()=>NOW,makeId:()=>`synthetic-review-${++sequence}`,isOnline:()=>online,setTimer:fn=>{timers.set(++timerId,fn);return timerId;},clearTimer:id=>timers.delete(id)});
+ return {api,container,editor,editorQ,nodes,rows,writes,requests,revision,timers,q,focused:()=>focused,focuses,setCurrent:v=>current=v,setCanonical:v=>canonical=v,failWrites:v=>writesFail=v,
+  async click(action,focusMode){(besideEditor&&['revision','cancel'].includes(action)?editorEvents:events).click?.({target:{closest:()=>({dataset:{reviewAction:action,reviewFocusMode:focusMode}})}});await flush();},
   async select(id){events.change?.({target:{dataset:{reviewField:'task'},value:id}});await flush();},
   input(field,value){events.input?.({target:{dataset:{reviewField:field},value}});},
   changed(){api.revisionChanged();},status:()=>q('[data-review-status]').textContent,result:()=>q('[data-review-result]').innerHTML};
@@ -47,6 +47,36 @@ test('checking a change uses current own revision and focus without canonical sc
  await h.click('revision');await until(()=>h.result().includes('effect of this change'));
  assert.equal(h.requests[0].request.revisionText,revision.text);assert.equal(h.requests[0].request.focus,revision.focus);assert.match(h.result(),/Original:/);assert.match(h.result(),/Revision:/);
  assert.deepEqual(source.state,before);assert.equal(source.state.evaluations.length,0);assert.equal(source.state.sessions.length,1);await h.click('focus');assert.equal(h.focused(),1);h.api.destroy();
+});
+
+test('only an explicit focus click hands off the validated action, never answer text or another request',async()=>{
+ const source=original(),before=clone(source.state),revision={text:'My own draft passage.',focus:''},h=mount({source,revision});
+ await flush();assert.deepEqual(h.focuses,[]);assert.equal(h.requests.length,0);
+ await h.click('original');assert.deepEqual(h.focuses,[]);
+ await h.click('focus','original');
+ assert.deepEqual(h.focuses,['Add one example and explain its connection to the point.']);
+ assert.deepEqual(revision,{text:'My own draft passage.',focus:''});assert.deepEqual(source.state,before);assert.equal(h.requests.length,1);
+ h.api.destroy();
+ const cached=mount({source,rows:h.rows,revision});await flush();assert.equal(cached.requests.length,0);assert.deepEqual(cached.focuses,[]);
+ await cached.click('focus','original');assert.deepEqual(cached.focuses,h.focuses);assert.equal(cached.requests.length,0);cached.api.destroy();
+});
+
+test('priority handoff is bounded and stale source, task or revision feedback cannot supply a focus',async()=>{
+ const longAction='Explain one relevant reason clearly. '.repeat(16).trim(),h=mount({review:r=>{const out=response(r);out.feedback.priority.action=longAction;return out;}});
+ await h.click('original');await h.click('focus','original');assert.equal(h.focuses.length,1);assert.ok(h.focuses[0].length<=500);assert.ok(h.focuses[0].endsWith('…'));assert.equal(h.requests.length,1);
+ h.setCanonical({...original().session,texts:{}});await h.click('focus','original');assert.equal(h.focuses.length,1);h.api.destroy();
+ const revision={text:'My first revision has a concrete example.',focus:''},stale=mount({revision});await stale.click('revision');revision.text='My different revision.';
+ await stale.click('focus','revision');assert.equal(stale.focuses.length,0);assert.match(stale.status(),/earlier version/);assert.equal(stale.requests.length,1);stale.api.destroy();
+ const scopedSource=original({multiple:true}),scoped=mount({source:scopedSource});await scoped.select(scopedSource.tasks[0].id);await scoped.click('original');
+ await scoped.select(scopedSource.tasks[1].id);await scoped.click('focus','original');assert.equal(scoped.q('[data-review-field="focus"]').value,'');assert.equal(scoped.requests.length,1);scoped.api.destroy();
+});
+
+test('task-scoped focus fills only an empty focus and preserves existing revision words',async()=>{
+ const source=original({multiple:true}),h=mount({source});await h.select(source.tasks[1].id);
+ h.input('revision','These are my own revision words.');await h.click('original');await h.click('focus','original');
+ assert.equal(h.q('[data-review-field="focus"]').value,'Add one example and explain its connection to the point.');
+ let saved=JSON.parse(h.rows.get(UI.SCOPED_KEY)).entries[0];assert.equal(saved.text,'These are my own revision words.');assert.equal(saved.focus,h.q('[data-review-field="focus"]').value);assert.equal(h.requests.length,1);
+ h.input('focus','My chosen grammar point');await h.click('focus','original');saved=JSON.parse(h.rows.get(UI.SCOPED_KEY)).entries[0];assert.equal(saved.focus,'My chosen grammar point');assert.equal(saved.text,'These are my own revision words.');assert.equal(h.requests.length,1);h.api.destroy();
 });
 
 test('empty revision and recorded-only response fail honestly without provider traffic',async()=>{

@@ -13,6 +13,7 @@
   const revisionRoot=!multiple?revisionContainer:null;
   let statusMode='original',hasRevisionResult=false;
   let selected=multiple?'':items[0]?.id||'',disposed=false,serial=0,pending=null,displayed=null,scopedText='',scopedFocus='',scopedDirty=false,scopedToken=0,scopeBinding='',cacheWarning='';
+  const focusReviews=new Map();
   const q=selector=>container.querySelector(selector),rq=selector=>(revisionRoot||container).querySelector(selector);
   const resultNode=mode=>revisionRoot&&mode==='revision'?rq('[data-review-comparison]'):q('[data-review-result]');
   const status=text=>{const n=statusMode==='revision'&&revisionRoot?rq('[data-review-status]'):q('[data-review-status]');if(n)n.textContent=text;};
@@ -27,7 +28,8 @@
   }
   function renderResult(feedback,mode){
    if(!validView())return;if(mode==='revision')hasRevisionResult=true;else if(!revisionRoot)hasRevisionResult=false;displayed={feedback,mode};const f=feedback,p=f.priority,c=f.comparison;
-   const html=`<div class="en-correct"><p class="en-note">AI feedback on this ${mode==='revision'?'revision':'answer'} · check it against the task</p>${f.strength?`<h3>One thing that works</h3><blockquote>${esc(f.strength.quote)}</blockquote><p>${esc(f.strength.comment)}</p>`:''}<h3>One priority · ${esc(({task_achievement:'describing the task',task_response:'answering the question',spoken_content:'relevant ideas',coherence:'clear organisation',vocabulary:'word choice',grammar:'grammar'})[p.criterion]||p.criterion)}</h3>${p.quote?`<blockquote>${esc(p.quote)}</blockquote>`:''}<p>${esc(p.reason)}</p><p><strong>Try this:</strong> ${esc(p.action)}</p><p><strong>Check for yourself:</strong> ${esc(p.selfCheck)}</p>${c?`<h3>${c.outcome==='improved'?'This particular change looks stronger':c.outcome==='not_yet'?'This change needs another try':'The effect of this change is uncertain'}</h3><p><strong>Original:</strong> “${esc(c.originalQuote)}”</p><p><strong>Revision:</strong> “${esc(c.revisionQuote)}”</p><p>${esc(c.explanation)}</p>`:''}<button class="en-button" data-review-action="focus">Work on this point</button>${f.limits?.length?`<p class="en-note">${f.limits.map(esc).join(' ')}</p>`:''}<p class="en-note">This is guidance on this response, not an IELTS band or proof of mastery.</p></div>`;
+   focusReviews.set(mode,{taskId:selected,identity:snapshot(mode),action:p.action});
+   const html=`<div class="en-correct"><p class="en-note">AI feedback on this ${mode==='revision'?'revision':'answer'} · check it against the task</p>${f.strength?`<h3>One thing that works</h3><blockquote>${esc(f.strength.quote)}</blockquote><p>${esc(f.strength.comment)}</p>`:''}<h3>One priority · ${esc(({task_achievement:'describing the task',task_response:'answering the question',spoken_content:'relevant ideas',coherence:'clear organisation',vocabulary:'word choice',grammar:'grammar'})[p.criterion]||p.criterion)}</h3>${p.quote?`<blockquote>${esc(p.quote)}</blockquote>`:''}<p>${esc(p.reason)}</p><p><strong>Try this:</strong> ${esc(p.action)}</p><p><strong>Check for yourself:</strong> ${esc(p.selfCheck)}</p>${c?`<h3>${c.outcome==='improved'?'This particular change looks stronger':c.outcome==='not_yet'?'This change needs another try':'The effect of this change is uncertain'}</h3><p><strong>Original:</strong> “${esc(c.originalQuote)}”</p><p><strong>Revision:</strong> “${esc(c.revisionQuote)}”</p><p>${esc(c.explanation)}</p>`:''}<button class="en-button" data-review-action="focus" data-review-focus-mode="${mode}">Work on this point</button>${f.limits?.length?`<p class="en-note">${f.limits.map(esc).join(' ')}</p>`:''}<p class="en-note">This is guidance on this response, not an IELTS band or proof of mastery.</p></div>`;
    const result=resultNode(mode);if(result)result.innerHTML=html;
   }
   async function prepare(mode){
@@ -76,7 +78,7 @@
   }
   const scopedKey=()=>JSON.stringify([source.id,source.completedAt,selected]);
   async function chooseTask(){
-   cancel('');displayed=null;hasRevisionResult=false;const result=q('[data-review-result]');if(result)result.innerHTML='';scopedText='';scopedFocus='';scopedDirty=false;scopedToken=0;scopeBinding='';
+   cancel('');displayed=null;focusReviews.clear();hasRevisionResult=false;const result=q('[data-review-result]');if(result)result.innerHTML='';scopedText='';scopedFocus='';scopedDirty=false;scopedToken=0;scopeBinding='';
    const label=q('[data-selected-task]');if(label)label.textContent=activeTask()?.title||'Choose one task above.';
    if(multiple){
     const loaded=localRead(storage,SCOPED_KEY),entry=loaded.entries.find(e=>e.key===scopedKey());
@@ -96,11 +98,19 @@
   }
   function revisionChanged(){
    if(pending?.mode==='revision'&&pending.identity!==snapshot('revision'))cancel('Your revision changed. Ask to check the new version when you are ready.');
+   focusReviews.delete('revision');
    if(hasRevisionResult){hasRevisionResult=false;if(displayed?.mode==='revision')displayed=null;statusMode='revision';const result=resultNode('revision');if(result)result.innerHTML='';status('Your revision changed; the earlier comparison does not describe these new words.');}
   }
   function click(event){const button=event.target.closest?.('[data-review-action]');if(!button)return;const action=button.dataset.reviewAction;
    if(action==='cancel'){cancel();return;}if(action==='original'||action==='revision'){request(action);return;}
-   if(action==='focus'){if(multiple){q('[data-review-field="revision"]')?.focus();}else onFocusRevision();}
+   if(action==='focus'){
+    const mode=button.dataset.reviewFocusMode||displayed?.mode,review=focusReviews.get(mode);
+    if(!validView()||!originalMatches()||!review||review.taskId!==selected||review.identity!==snapshot(mode)){status('This feedback belongs to an earlier version. Your own words are kept; use your own focus or request a new review.');return;}
+    // The chosen action is a revision focus, never text inserted into an answer.
+    const actionText=review.action.replace(/\s+/g,' ').trim(),focus=actionText.length<=500?actionText:actionText.slice(0,499).replace(/[\uD800-\uDBFF]$/,'').replace(/\s+\S*$/,'')+'…';
+    if(multiple){if(!scopedFocus.trim()){scopedFocus=focus;const field=q('[data-review-field="focus"]');if(field)field.value=focus;scopedDirty=true;unsavedScopes.set(scopedKey(),{text:scopedText,focus:scopedFocus,token:scopedToken});revisionChanged();saveScoped();}q('[data-review-field="revision"]')?.focus();}
+    else onFocusRevision(focus);
+   }
   }
   function change(event){if(event.target.dataset.reviewField==='task'){selected=event.target.value;chooseTask();}}
   function input(event){const field=event.target.dataset.reviewField;if(!multiple||!selected||!['revision','focus'].includes(field))return;if(field==='revision')scopedText=event.target.value.slice(0,15000);else scopedFocus=event.target.value.slice(0,500);scopedDirty=true;unsavedScopes.set(scopedKey(),{text:scopedText,focus:scopedFocus,token:scopedToken});revisionChanged();saveScoped();}

@@ -29,7 +29,7 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
  context.window=context;
  await vm.runInNewContext(SCRIPT,context,{filename:'ielts.js'});
  return {main,rows,writes,nodes,directMounts,
-  async reviewClick(action,editor=false){const holder=nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback');holder.events.click?.({target:{closest:()=>({dataset:{reviewAction:action}})}});for(let i=0;i<8;i++)await new Promise(setImmediate);},
+  async reviewClick(action,editor=false,focusMode){const holder=nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback');holder.events.click?.({target:{closest:()=>({dataset:{reviewAction:action,reviewFocusMode:focusMode}})}});for(let i=0;i<8;i++)await new Promise(setImmediate);},
   reviewNode(selector,editor=false){return nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback').querySelector(selector);},localRows,localWrites,copied,localStore,failLocalWrites(value=true){localWritesFail=value;},notebook:()=>JSON.parse(localRows.get(R.KEY)||'null'),state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
   async click(action,data={}){await main.events.click({target:{closest:selector=>selector==='button[data-action]'?{dataset:{action,...data}}:null}});},
   focusRevision(field='text'){context.document.activeElement={matches:selector=>selector==='[data-revision-field]'||selector==='input,textarea,select'};},blur(){context.document.activeElement=null;},
@@ -56,8 +56,38 @@ test('guided Speaking offers a short Part2 response with optional audio and no m
  const h=await screen({search:'?guided=1&skill=speaking'}),a=h.active();
  assert.equal(a.kind,'speaking');assert.equal(a.part,2);assert.equal(a.phase,'prep');assert.equal(a.timed,false);
  assert.equal(a.recorded,undefined);assert.deepEqual(a.texts,{});
- assert.match(h.main.innerHTML,/Optional audio for pronunciation feedback/);assert.match(h.main.innerHTML,/submit it on its own/);
+ assert.match(h.main.innerHTML,/Optional recording · listen back or share for outside feedback/);assert.match(h.main.innerHTML,/submit it on its own/);
  assert.equal(h.state().sessions.length,1);
+});
+
+test('explicit new production bypasses a worked draft without changing its words or requiring review',async()=>{
+ for(const kind of ['writing','speaking']){
+  const state=E.fresh(),draft=attempt(state,kind);draft.texts[draft.taskIds[0]]='My own saved unfinished words.';
+  const before=copy(draft),h=await screen({search:'?guided=1&skill='+kind+'&practice=new',initial:state}),next=h.active();
+  assert.notEqual(next.id,draft.id);assert.notEqual(next.taskIds[0],draft.taskIds[0]);assert.equal(next.timed,false);assert.equal(next.completedAt,0);assert.deepEqual(next.texts,{});
+  const kept=h.state().sessions.find(a=>a.id===draft.id);assert.equal(kept.status,'paused');assert.deepEqual(kept.texts,before.texts);assert.deepEqual(kept.taskIds,before.taskIds);assert.equal(kept.startedAt,before.startedAt);assert.equal(kept.completedAt,0);
+  assert.match(h.url().search,/session=/);assert.doesNotMatch(h.url().search,/practice=new/);
+  const reload=await screen({search:h.url().search,hash:h.url().hash,initial:h.state()});assert.equal(reload.state().sessions.length,2);assert.equal(reload.active().id,next.id);
+ }
+});
+
+test('default new Writing includes unexposed Task1 while explicit subtype, prompt and Speaking part remain honoured',async()=>{
+ const state=E.fresh();for(const t of C.writing.filter(t=>t.kind==='task2')){const a=attempt(state,'writing',{taskIds:[t.id]});a.texts[t.id]='Saved partial response.';E.pause(state,NOW-1000);}
+ const fresh=await screen({search:'?guided=1&skill=writing&practice=new',initial:state});assert.equal(C.writing.find(t=>t.id===fresh.active().taskIds[0]).kind,'task1');
+ const explicit=await screen({search:'?guided=1&skill=writing&practice=new&taskkind=task2',initial:state});assert.equal(C.writing.find(t=>t.id===explicit.active().taskIds[0]).kind,'task2');assert.match(explicit.main.innerHTML,/opened this task before/);
+ const chosen=C.writing.find(t=>t.kind==='task2');await fresh.click('start',{kind:'writing',taskkind:'task2',id:chosen.id});assert.deepEqual(fresh.active().taskIds,[chosen.id]);
+ const speaking=await screen({search:'?guided=1&skill=speaking&practice=new&part=3'});assert.equal(speaking.active().part,3);assert.equal(speaking.active().phase,'part3');assert.equal(speaking.active().timed,false);
+});
+
+test('opened production prompts are labelled repeats after exhaustion and never stop further voluntary attempts',async()=>{
+ for(const kind of ['writing','speaking']){
+  const state=E.fresh(),pool=kind==='writing'?C.writing:C.speaking;
+  for(const t of pool){const a=attempt(state,kind,{taskIds:[t.id]});E.pause(state,NOW-1000);}
+  const before=copy(state),h=await screen({search:'?guided=1&skill='+kind+'&practice=new',initial:state});assert.match(h.main.innerHTML,/opened this task before/);
+  for(let i=0;i<4;i++){await h.click('start',{kind});assert.ok(h.active());assert.equal(h.active().completedAt,0);assert.match(h.main.innerHTML,/practise it again or choose another task/);}
+  assert.equal(h.state().sessions.length,before.sessions.length+5);assert.equal(h.state().sessions.filter(a=>a.completedAt).length,0);assert.deepEqual(h.state().evaluations,[]);
+  for(const old of before.sessions)assert.deepEqual(h.state().sessions.find(a=>a.id===old.id).texts,old.texts);
+ }
 });
 
 test('guided Reading and Listening open original short samples without playing audio or submitting answers',async()=>{
@@ -354,6 +384,16 @@ test('a fresh matched task starts only on request and remains available without 
  }
 });
 
+test('a different task after revision avoids another already opened prompt and preserves its worked draft',async()=>{
+ for(const kind of ['writing','speaking']){
+  const {state,a}=submittedProduction(kind),pool=kind==='writing'?C.writing.filter(t=>t.kind==='task2'):C.speaking,other=pool.find(t=>!a.taskIds.includes(t.id));
+  const draft=attempt(state,kind,{taskIds:[other.id]});draft.texts[other.id]='Keep this earlier worked draft.';E.pause(state,NOW-1000);
+  const before=copy(draft),h=await screen(reviewOptions(state,a));await h.click('revision-fresh');
+  assert.ok(![...a.taskIds,...draft.taskIds].includes(h.active().taskIds[0]));assert.equal(h.active().mode,'short');
+  const kept=h.state().sessions.find(s=>s.id===draft.id);for(const field of ['texts','answers','taskIds','startedAt','completedAt','deadline'])assert.deepEqual(kept[field],before[field]);assert.equal(kept.status,'paused');assert.deepEqual(h.state().sessions.find(s=>s.id===a.id),a);
+ }
+});
+
 test('when all matched Writing tasks have been used the offered task is labelled practice and remains available',async()=>{
  const state=E.fresh();let original;
  for(const t of C.writing.filter(t=>t.kind==='task2')){const a=attempt(state,'writing',{taskIds:[t.id]});a.texts[t.id]='Synthetic original '+t.id;E.submit(state,[],NOW-1000);original||=a;}
@@ -468,6 +508,39 @@ test('direct feedback is discoverable from a submitted answer and comparison con
  assert.match(h.nodes.get('en-direct-revision-feedback').innerHTML,/Check my change/);
  assert.match(html,/Choose another IELTS skill/);assert.match(html,/Try a different Writing task/);
 });
+
+test('chosen direct feedback becomes an optional local focus only after a click and never writes an answer',async()=>{
+ for(const kind of ['writing','speaking']){
+  const {state,a}=submittedProduction(kind),before=copy(a),requests=[];
+  const h=await screen(reviewOptions(state,a,{directTransport:async request=>{requests.push(request);return syntheticDirectReview(request);}}));
+  assert.equal(h.notebook(),null);assert.equal(requests.length,0);
+  await h.reviewClick('original');assert.equal(h.notebook(),null);assert.equal(requests.length,1);
+  await h.reviewClick('focus',false,'original');const entry=h.notebook().entries[0];
+  assert.equal(entry.focus,'Explain one example and connect it to your point.');assert.equal(entry.text,'');assert.equal(entry.completedAt,0);assert.equal(requests.length,1);assert.deepEqual(h.state().sessions[0],before);
+  h.revisionInput('text','My own revised explanation uses a specific example.');await h.reviewClick('revision',true);
+  assert.equal(requests.length,2);assert.equal(requests[1].focus,entry.focus);assert.equal(requests[1].revisionText,'My own revised explanation uses a specific example.');assert.deepEqual(h.state().sessions[0],before);
+  for(const api of h.directMounts)api.destroy();
+ }
+});
+
+test('choosing feedback preserves an existing learner focus and revision, including unavailable local saving',async()=>{
+ for(const localWritesFail of [false,true]){
+  const {state,a}=submittedProduction(),before=copy(a),requests=[];
+  const h=await screen(reviewOptions(state,a,{localWritesFail,directTransport:async request=>{requests.push(request);return syntheticDirectReview(request);}}));
+  h.revisionInput('focus','My selected focus');h.revisionInput('text','Keep my own draft intact.');
+  await h.reviewClick('original');await h.reviewClick('focus',false,'original');
+  assert.equal(h.nodes.get('en-revision-focus').value,'My selected focus');assert.equal(h.nodes.get('en-revision-text').value,'Keep my own draft intact.');assert.equal(requests.length,1);assert.deepEqual(h.state().sessions[0],before);
+  await h.click('revision-fresh');assert.equal(h.state().sessions.length,2);assert.deepEqual(h.state().sessions[0],before);
+  for(const api of h.directMounts)api.destroy();
+ }
+});
+
+function syntheticDirectReview(request){
+ const words=request.revisionText||request.originalText;
+ return {version:1,requestId:request.requestId,sessionId:request.sessionId,taskId:request.taskId,sourceHash:request.sourceHash,feedback:{strength:null,
+  priority:{criterion:request.kind==='speaking'?'spoken_content':request.scope.endsWith('task1')?'task_achievement':'task_response',quote:words.slice(0,20),reason:'The idea could be connected to an example.',action:'Explain one example and connect it to your point.',selfCheck:'Does the example support your point?'},
+  comparison:request.revisionText===null?null:{outcome:'uncertain',originalQuote:request.originalText.slice(0,20),revisionQuote:request.revisionText.slice(0,20),explanation:'Check that the example explains your point.'},limits:FeedbackContract.requiredLimits(request)}};
+}
 
 test('valid background history and back-cache refresh preserve an active feedback request; source identity change cancels it',async()=>{
  const {state,a}=submittedProduction();let requestSignal,release;

@@ -415,7 +415,7 @@ test('focus skill choice ignores repeated correct scores, cards, evaluations and
   assert.equal(focusBuild(modules).primary.skill, 'speaking', 'a real new response changes recency independently of its score');
 });
 
-test('focus resumes a genuinely worked untimed draft in any IELTS skill before an unfinished review', () => {
+test('focus resumes productive drafts first and retains scored drafts until production or revision today', () => {
   for (const skill of ['writing', 'speaking', 'reading', 'listening']) {
     const source = focusSample('writing', FOCUS_NOW - DAY), modules = focusModules([source]);
     const draft = I.start(modules[KEYS.ielts], {kind: skill, taskIds: ['focus-draft'], title: 'Saved own work'}, FOCUS_NOW - 2000);
@@ -423,14 +423,25 @@ test('focus resumes a genuinely worked untimed draft in any IELTS skill before a
     else draft.texts = {'focus-draft': 'My unfinished own response.'};
     I.pause(modules[KEYS.ielts], FOCUS_NOW - 1000);
     const before = structuredClone(modules), result = focusBuild(modules, {ieltsReview: {sessionId: source.id, kind: 'writing', reason: 'feedback'}});
-    assert.equal(result.primary.kind, 'resume');
-    assert.equal(result.primary.sessionId, draft.id);
+    const scored = ['reading', 'listening'].includes(skill);
+    if (scored) {
+      assert.equal(result.primary.kind, 'ielts-revision');
+      assert.ok(result.resumes.some(r => r.sessionId === draft.id));
+      const after = focusBuild(modules, {ieltsReviewAt: FOCUS_NOW - 100});
+      assert.equal(after.primary.kind, 'resume');
+      assert.equal(after.primary.sessionId, draft.id);
+      assert.doesNotMatch(result.ieltsFeedbackHref, /skill=(reading|listening)/);
+    } else {
+      assert.equal(result.primary.kind, 'resume');
+      assert.equal(result.primary.sessionId, draft.id);
+      const url = new URL(result.primary.href, 'https://example.test/');
+      assert.equal(url.searchParams.get('skill'), skill);
+      assert.equal(url.searchParams.get('session'), draft.id);
+    }
     assert.doesNotMatch(result.primary.href, /practice=next/);
-    const url = new URL(result.primary.href, 'https://example.test/');
-    assert.equal(url.searchParams.get('skill'), skill);
-    assert.equal(url.searchParams.get('session'), draft.id);
+    assert.equal(result.freshProduction.skill, 'speaking');
+    assert.match(result.freshProduction.href, /practice=new$/);
     assert.deepEqual(modules, before);
-    if (['reading', 'listening'].includes(skill)) assert.doesNotMatch(result.ieltsFeedbackHref, /skill=(reading|listening)/);
   }
 });
 
@@ -461,7 +472,7 @@ test('focus unfinished revisions precede practice, while self-check invitations 
     {sessionId: source.id, kind: 'writing', reason: 'draft'},
     {sessionId: source.id, kind: 'writing', reason: 'draft', entry: {text: ' ', completedAt: 0}},
     {sessionId: source.id, kind: 'writing', reason: 'draft', entry: {text: 'Already done.', completedAt: FOCUS_NOW - 100}}
-  ]) assert.equal(focusBuild(modules, {ieltsReview: review}).primary.skill, 'reading');
+  ]) assert.equal(focusBuild(modules, {ieltsReview: review}).primary.skill, 'speaking');
   const allFour = focusModules(['writing', 'speaking', 'reading', 'listening'].map((kind, i) => focusSample(kind, FOCUS_NOW - (4 - i) * DAY)));
   assert.equal(focusBuild(allFour, {ieltsReviewAt: FOCUS_NOW - 100}).primary.skill, 'writing', 'local done does not make the source skill recently submitted');
 });
@@ -537,8 +548,39 @@ test('focus keeps timed IELTS recovery separate from optional short practice', (
   I.answer(modules[KEYS.ielts], 'question', 'saved timed answer', FOCUS_NOW - 500);
   const before = structuredClone(modules), result = focusBuild(modules);
   assert.equal(result.primary.kind, 'ielts-sample');
-  assert.equal(result.primary.skill, 'reading');
-  assert.match(result.primary.href, /guided=1&skill=reading/);
+  assert.equal(result.primary.skill, 'speaking');
+  assert.match(result.primary.href, /guided=1&skill=speaking/);
   assert.equal(result.resumes.find(r => r.sessionId === timed.id).href, './ielts.html#progress');
   assert.deepEqual(modules, before);
+});
+
+
+test('focus offers production before older scored-skill recency, then returns to all four skills', () => {
+  const modules = focusModules([
+    focusSample('listening', FOCUS_NOW - 20 * DAY),
+    focusSample('reading', FOCUS_NOW - 1000, {correct: true}),
+    focusSample('speaking', FOCUS_NOW - 7 * DAY),
+    focusSample('writing', FOCUS_NOW - 3 * DAY)
+  ]);
+  const before = structuredClone(modules), first = focusBuild(modules);
+  assert.equal(first.primary.skill, 'speaking');
+  assert.match(first.primary.reason, /tagasisidet/);
+  assert.equal(first.freshProduction, null);
+  assert.deepEqual(modules, before);
+  modules[KEYS.ielts].sessions.push(focusSample('speaking', FOCUS_NOW - 100));
+  assert.equal(focusBuild(modules).primary.skill, 'listening');
+  const tomorrow = FOCUS_NOW + DAY;
+  assert.equal(focusBuild(modules, {}, tomorrow).primary.skill, 'writing');
+});
+
+test('a pending feedback point never hides direct new production or other subjects', () => {
+  const source = focusSample('writing', FOCUS_NOW - DAY), modules = focusModules([source]);
+  const options = {ieltsReview:{sessionId:source.id,kind:'writing',reason:'feedback'}};
+  const before=structuredClone(modules), result=focusBuild(modules,options);
+  assert.equal(result.primary.kind,'ielts-revision');
+  assert.equal(result.freshProduction.href,'./ielts.html?guided=1&skill=speaking&practice=new');
+  const later=focusBuild(modules,{...options,prefs:{deferred:{ielts:FOCUS_NOW+DAY}}});
+  assert.equal(later.primary.subject,'chemistry');
+  assert.equal(later.freshProduction,null);
+  assert.deepEqual(modules,before);
 });

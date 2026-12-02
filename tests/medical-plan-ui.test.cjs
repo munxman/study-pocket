@@ -264,7 +264,7 @@ test('feedback invitation opens an eligible submitted response even when chemist
 test('new learner invitation enters one short productive task; guests do not select its topic or answer',()=>{
  for(const state of [{}, {[IK]:{...I.fresh(),sessions:[{...productive('writing',NOW-1000),participant:'guest'}]}}]){
   const h=screen({modules:state,improvement:true});
-  assert.equal(h.feedbackNotice.querySelector('a').href,'./ielts.html?guided=1&skill=writing');
+  assert.equal(h.feedbackNotice.querySelector('a').href,'./ielts.html?guided=1&skill=writing&practice=next');
   assert.deepEqual(state,h.original);assert.equal(h.writes.length,0);
  }
 });
@@ -289,4 +289,21 @@ test('blocked or unreadable notice storage never alters work or prevents current
  const corrupt=screen({modules:modules(),corrupt:true});
  assert.equal(corrupt.feedbackNotice.querySelector('a').href,'./ielts.html');
  assert.deepEqual(corrupt.modules,corrupt.original);assert.equal(corrupt.writes.length,0);
+});
+
+
+test('home offers direct new production beside a saved productive draft without rewriting or starting work',()=>{
+ const now=Date.parse('2026-12-03T08:00:00Z'),state=modules();
+ const draft=I.start(state[IK],{kind:'writing',taskIds:['saved-writing'],title:'Own saved answer'},now-2000);
+ draft.texts={'saved-writing':'My own draft must remain saved.'};
+ const before=structuredClone(state),h=screen({modules:state,now});
+ assert.ok(h.primary().href.includes('session='+encodeURIComponent(draft.id)));
+ const fresh=h.target.all().find(n=>n.tagName==='a'&&n.href?.includes('practice=new'));
+ assert.ok(fresh);assert.equal(fresh.className,'backup-secondary');
+ assert.match(fresh.href,/skill=writing|skill=speaking/);
+ assert.match(h.target.text(),/Pooleli vastus ja tagasiside jäävad alles/);
+ assert.deepEqual(state,before);assert.equal(h.writes.length,0);
+ h.find('Valin teise sammu').click();assert.match(h.primary().href,/subject=chemistry/);
+ assert.equal(h.target.all().some(n=>n.href?.includes('practice=new')),false);
+ assert.deepEqual(state,before);
 });
