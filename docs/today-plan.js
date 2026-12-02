@@ -73,7 +73,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const note=element('p','Valik on sinu. Teised ained ja kahe minuti algus on allpool alati olemas.','backup-muted');
   target.append(label,title,reason,start);
   if(plan?.focus){
-   target.append(element('p','Valmistume umbes 17. detsembri IELTS-iks. Järgmine soovitus lähtub sinu salvestatud tööst ja hoiab plaanis kõik neli oskust. Täpne eksamikuupäev on veel kinnitamata.','backup-muted'));
+   target.append(element('p','Valmistume esialgu 21. detsembri IELTS-iks. Järgmine soovitus lähtub sinu salvestatud tööst ja hoiab plaanis kõik neli oskust. Täpne broneering ja eksami vorm on veel kinnitamata.','backup-muted'));
    const practice=element('a','Pikemad IELTS-i proovid ja kõik neli oskust','backup-secondary');practice.href='./ielts.html#practice';target.append(practice);
   }
   if(planError){const warning=element('p',planError);warning.setAttribute('role','alert');target.append(warning);}

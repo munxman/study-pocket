@@ -63,11 +63,11 @@ function productive(kind, at) {
   a.texts = {[a.taskIds[0]]: 'A deliberately written original practice response.'}; I.submit(state, [], at); return a;
 }
 
-test('IELTS focus is visible with an approximate date and longer options without starting any task', () => {
+test('IELTS focus is visible with a provisional date and longer options without starting any task', () => {
  const now=Date.parse('2026-11-30T10:00:00Z'),h=screen({now});
  assert.match(h.target.text(),/IELTS ON PRAEGU ESIKOHAL/);
- assert.match(h.target.text(),/umbes 17\. detsembri/);
- assert.match(h.target.text(),/kinnitamata/);
+ assert.match(h.target.text(),/esialgu 21\. detsembri/);
+ assert.match(h.target.text(),/broneering ja eksami vorm on veel kinnitamata/);
  assert.match(h.primary().href,/ielts\.html\?guided=1&skill=/);
  assert.equal(h.find('Pikemad IELTS-i proovid ja kõik neli oskust').href,'./ielts.html#practice');
  assert.ok(h.find('Ava ametlik IELTS-i harjutus'));

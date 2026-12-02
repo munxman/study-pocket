@@ -4,7 +4,7 @@
  const IELTS_SKILLS=['writing','speaking','reading','listening'];
  // A bounded planning assumption from the learner's approximate date, not an
  // exam booking, countdown or claim about readiness. Dates use Tallinn time.
- const IELTS_FOCUS={subject:'ielts',label:'IELTS on praegu esikohal',startsOn:'2026-11-30',endsOn:'2026-12-17',timeZone:'Europe/Tallinn',planningAssumption:true};
+ const IELTS_FOCUS={subject:'ielts',label:'IELTS on praegu esikohal',startsOn:'2026-11-30',endsOn:'2026-12-21',timeZone:'Europe/Tallinn',planningAssumption:true};
  const satParts={maths:['sat-linear-equation','sat-linear-model','sat-area-volume','sat-mean-median'],english:['sat-inferences','sat-quantitative-evidence','sat-transitions','sat-sentence-boundaries']};
  const stamp=t=>Number.isSafeInteger(t)&&t>0;
  const day=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Tallinn',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);

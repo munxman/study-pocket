@@ -355,16 +355,16 @@ function focusModules(samples = []) {
 }
 
 test('IELTS priority has an inclusive Tallinn planning window, never a confirmed test date or countdown', () => {
-  const start = Date.parse('2026-11-29T22:00:00Z'), end = Date.parse('2026-12-17T21:59:59.999Z');
+  const start = Date.parse('2026-11-29T22:00:00Z'), end = Date.parse('2026-12-21T21:59:59.999Z');
   assert.equal(focusBuild({}, {}, start - 1).focus, null);
-  for (const now of [start, FOCUS_NOW, end]) {
+  for (const now of [start, FOCUS_NOW, Date.parse('2026-12-17T22:00:00Z'), end]) {
     assert.deepEqual(focusBuild({}, {}, now).focus, {
-      subject: 'ielts', label: 'IELTS on praegu esikohal', startsOn: '2026-11-30', endsOn: '2026-12-17',
+      subject: 'ielts', label: 'IELTS on praegu esikohal', startsOn: '2026-11-30', endsOn: '2026-12-21',
       timeZone: 'Europe/Tallinn', planningAssumption: true
     });
   }
   const after = end + 1, modules = focusModules([focusSample('writing', after - 1)]);
-  // A new production on 18 December restores the ordinary science rotation.
+  // A new production on 22 December restores the ordinary science rotation.
   modules[KEYS.ielts].sessions.push(focusSample('writing', after));
   assert.equal(focusBuild(modules, {}, after).focus, null);
   assert.equal(focusBuild(modules, {}, after).primary.subject, 'chemistry');
