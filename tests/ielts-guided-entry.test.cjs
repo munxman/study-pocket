@@ -7,7 +7,7 @@ const SCRIPT=fs.readFileSync(require.resolve('../src/ielts.js'),'utf8');
 
 // Executes the actual IELTS UI handlers and engine with simulated DOM nodes.
 // It does not claim physical-device rendering, speech, microphone or browser QA.
-async function screen({search='',hash='',initial=null,medicalNext,encouragement,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false,directTransport=null}={}){
+async function screen({search='',hash='',initial=null,medicalNext,encouragement,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false,directTransport=null,clock=NOW}={}){
  const rows=new Map(initial===null?[]:[[E.KEY,typeof initial==='string'?initial:JSON.stringify(initial)]]),writes=[],events={},subscribers={},nodes=new Map();
  const localRows=new Map(notebook===null?[]:[[R.KEY,typeof notebook==='string'?notebook:JSON.stringify(notebook)]]),localWrites=[],copied=[];
  const localStore={getItem(key){if(localReadsFail)throw Error('storage denied');return localRows.get(key)||null;},setItem(key,value){if(localWritesFail)throw Error('storage full');localWrites.push(key);localRows.set(key,value);}};
@@ -17,8 +17,8 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
  const main=node('english-main');nodes.set('english-main',main);
  const store={getItem:key=>rows.get(key)||null,setItem(key,value){writes.push(key);rows.set(key,value);}};
  const location={get search(){return url.search;},get hash(){return url.hash;},set hash(value){url.hash=value;events.hashchange?.();}};
- class Clock extends Date{static now(){return NOW;}}
- const engine={...E,start:(s,args)=>E.start(s,args,NOW),resume:(s,id)=>E.resume(s,id,NOW),pause:s=>E.pause(s,NOW),submit:(s,q,now,timed)=>E.submit(s,q,now??NOW,timed),edit:(s,k,v)=>E.edit(s,k,v,NOW)};
+ class Clock extends Date{static now(){return clock;}}
+ const engine={...E,start:(s,args)=>E.start(s,args,clock),resume:(s,id)=>E.resume(s,id,clock),pause:s=>E.pause(s,clock),submit:(s,q,now,timed)=>E.submit(s,q,now??clock,timed),edit:(s,k,v)=>E.edit(s,k,v,clock)};
  const context={IELTSImprovementModel:revisionModel?R:undefined,localStorage:localStore,IELTSEngine:engine,IELTS_CONTENT:C,IELTS_LISTENING:L,MedicalNext:medicalNext,StudyEncouragement:encouragement,
   StudySync:{storage:store,subscribe(key,fn){subscribers[key]=fn;}},
   ...(directTransport?{PocketSync:{reviewIELTS:directTransport},IELTSFeedbackContract:FeedbackContract,IELTSFeedbackUI:{...FeedbackUI,mount(options){const api=FeedbackUI.mount({...options,now:()=>NOW,makeId:()=>`synthetic-integrated-${++reviewSequence}`});directMounts.push(api);return api;}}}:{}),
@@ -58,6 +58,61 @@ test('guided Speaking offers a short Part2 response with optional audio and no m
  assert.equal(a.recorded,undefined);assert.deepEqual(a.texts,{});
  assert.match(h.main.innerHTML,/Optional recording · listen back or share for outside feedback/);assert.match(h.main.innerHTML,/submit it on its own/);
  assert.equal(h.state().sessions.length,1);
+});
+
+test('the home recommendation replaces yesterday’s empty Speaking opening with an unseen prompt and a full prep minute',async()=>{
+ const plan=require('../src/medical-plan.js'),state=E.fresh();
+ // Both openings fall on the same UTC date, on opposite sides of midnight in Tallinn.
+ const clock=Date.UTC(2026,11,13,22,1),beforeMidnight=clock-120000;
+ const writing=E.start(state,{kind:'writing',taskIds:[C.writing[0].id],mode:'short'},clock-E.DAY);
+ writing.texts[writing.taskIds[0]]='Synthetic writing sample.';E.submit(state,[],clock-E.DAY+1000);
+ const original=copy(writing);
+ const old=E.start(state,{kind:'speaking',taskIds:[C.speaking[0].id],mode:'short',part:2},beforeMidnight);
+ const {primary}=plan.build({[E.KEY]:state},clock),search=new URL(primary.href,'https://example.test/').search;
+ assert.equal(primary.skill,'speaking');assert.match(search,/practice=next/);
+ const h=await screen({initial:state,search,clock}),a=h.active();
+ assert.notEqual(a.id,old.id);assert.notEqual(a.taskIds[0],old.taskIds[0]);assert.equal(a.phase,'prep');
+ assert.equal(a.phaseDeadline,clock+60000);assert.match(h.main.innerHTML,/prepare for one minute/);
+ assert.deepEqual(h.state().sessions[0],original);assert.equal(h.state().sessions[1].completedAt,0);
+ assert.equal(h.state().sessions[1].startedAt,beforeMidnight);assert.deepEqual(h.state().sessions[1].taskIds,old.taskIds);
+ // A repeat tap on the home suggestion or a reload of its resulting link stays on that prep clock.
+ for(const link of [{search},h.url()]){
+  const again=await screen({initial:h.state(),search:link.search,hash:link.hash,clock:clock+15000});
+  assert.equal(again.active().id,a.id);assert.equal(again.active().phaseDeadline,a.phaseDeadline);assert.equal(again.state().sessions.length,3);
+ }
+});
+
+test('after all speaking prompts have been opened, a next-day repeat is labelled and still gets its prep minute',async()=>{
+ const state=E.fresh(),search='?guided=1&skill=speaking&practice=next';
+ for(const [i,t] of C.speaking.entries()){
+  E.start(state,{kind:'speaking',taskIds:[t.id],mode:'short',part:2},NOW-2*E.DAY+i*1000);
+ }
+ const h=await screen({search,initial:state}),a=h.active();
+ assert.equal(a.phase,'prep');assert.equal(a.phaseDeadline,NOW+60000);assert.match(h.main.innerHTML,/opened this task before/);
+ assert.equal(h.state().sessions.length,C.speaking.length+1);assert.ok(h.state().sessions.every(x=>!x.completedAt));
+ const reload=await screen({search:h.url().search,hash:h.url().hash,initial:h.state(),clock:NOW+5000});
+ assert.equal(reload.active().id,a.id);assert.equal(reload.state().sessions.length,h.state().sessions.length);
+});
+
+test('next production preserves worked drafts and recordings, explicit resumes, old links and selected subtypes',async()=>{
+ for(const kind of ['writing','speaking']){
+  const state=E.fresh(),pool=kind==='writing'?C.writing:C.speaking,search='?guided=1&skill='+kind;
+  const old=E.start(state,{kind,taskIds:[pool[0].id],mode:'short'},NOW-2*E.DAY);
+  E.pause(state,old.startedAt+10000);
+  for(const link of [search,search+'&practice=next&session='+old.id]){
+   const exact=await screen({search:link,initial:state});
+   assert.equal(exact.active().id,old.id);assert.equal(exact.state().sessions.length,1);
+  }
+  const next=await screen({search:search+'&practice=next'+(kind==='writing'?'&taskkind=task2':'&part=3'),initial:state});
+  assert.notEqual(next.active().taskIds[0],old.taskIds[0]);
+  if(kind==='writing')assert.equal(pool.find(t=>t.id===next.active().taskIds[0]).kind,'task2');
+  else assert.equal(next.active().phase,'part3');
+  if(kind==='writing')old.texts[old.taskIds[0]]='A saved paragraph in progress.';
+  else old.recorded=true;
+  const kept=await screen({search:search+'&practice=next',initial:state});
+  assert.equal(kept.active().id,old.id);assert.deepEqual(kept.active().texts,old.texts);assert.equal(kept.active().recorded,old.recorded);
+  assert.equal(kept.state().sessions.length,1);
+ }
 });
 
 test('explicit new production bypasses a worked draft without changing its words or requiring review',async()=>{

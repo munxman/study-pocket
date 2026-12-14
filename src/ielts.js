@@ -166,7 +166,7 @@ function startFrom(b,fromGuide=false){
  const a=E.start(state,{kind,taskIds:chosen.map(x=>x.id),title,minutes,mode,part});save();if(fromGuide){guidedAddress(a);view='session';render();}else{clearGuidedAddress();go('session');}
 }
 function openGuidedEntry(){
- const params=new URLSearchParams(location.search),skill=params.get('skill'),id=params.get('session'),newProduction=params.get('practice')==='new'&&['writing','speaking'].includes(skill);
+ const params=new URLSearchParams(location.search),skill=params.get('skill'),id=params.get('session'),practice=params.get('practice'),production=['writing','speaking'].includes(skill);
  if(params.get('guided')!=='1'||!['','#session','#result','#improve'].includes(location.hash))return false;
  const pools={reading:[...C.reading,...(C.readingFull.passages||[])],listening:[...L.short,...L.full.parts],writing:C.writing,speaking:C.speaking};
  const valid=a=>a&&Object.hasOwn(pools,a.kind)&&Array.isArray(a.taskIds)&&a.taskIds.length&&a.taskIds.every(id=>pools[a.kind].some(t=>t.id===id))&&Number.isFinite(a.startedAt)&&a.startedAt>0&&a.startedAt<=Date.now()&&(!a.participant||['learner','hendrik'].includes(a.participant));
@@ -181,8 +181,15 @@ function openGuidedEntry(){
  }else{
   if(!Object.hasOwn(pools,skill))return false;
   const worked=a=>!!a.recorded||Object.values(a.texts||{}).some(text=>String(text).trim())||Object.values(a.answers||{}).some(answer=>String(answer).trim())||Object.values(a.audioProgress||{}).some(progress=>progress.started);
-  a=newProduction?null:state.sessions.filter(a=>valid(a)&&state.sessions.filter(x=>x.id===a.id).length===1&&a.kind===skill&&!a.timed&&!a.closed&&!a.completedAt&&a.status!=='empty').sort((a,b)=>Number(worked(b))-Number(worked(a))||(b.updatedAt||b.startedAt)-(a.updatedAt||a.startedAt))[0];
-  if(!newProduction&&params.get('practice')!=='next'&&['writing','speaking'].includes(skill)&&(!a||!worked(a))){const local=notebook(),review=local.ok&&R.choose(state,local.state,Date.now(),{skill});if(review&&canImprove(review.source)){openImprovement(review.source);return true;}}
+  // An old empty opening still counts as exposure. Let the usual prompt picker
+  // start today's attempt with its own prep clock, even on a labelled repeat.
+  const day=production&&practice==='next'?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Tallinn'}):null;
+  const today=day?.format(Date.now());
+  a=production&&practice==='new'?null:state.sessions.filter(a=>
+   valid(a)&&state.sessions.filter(x=>x.id===a.id).length===1&&a.kind===skill&&!a.timed&&!a.closed&&!a.completedAt&&a.status!=='empty'&&
+   (!day||worked(a)||day.format(a.startedAt)===today)
+  ).sort((a,b)=>Number(worked(b))-Number(worked(a))||(b.updatedAt||b.startedAt)-(a.updatedAt||a.startedAt))[0];
+  if(production&&practice!=='new'&&practice!=='next'&&(!a||!worked(a))){const local=notebook(),review=local.ok&&R.choose(state,local.state,Date.now(),{skill});if(review&&canImprove(review.source)){openImprovement(review.source);return true;}}
  }
  if(a){const previous=current();if(previous&&previous.id!==a.id&&!previous.completedAt)E.pause(state);E.resume(state,a.id);save();guidedAddress(a);view='session';render();}
  else startFrom({dataset:{kind:skill,mode:'short',...(['task1','task2'].includes(params.get('taskkind'))?{taskkind:params.get('taskkind')}:{}),part:['1','2','3'].includes(params.get('part'))?params.get('part'):'2'}},true);

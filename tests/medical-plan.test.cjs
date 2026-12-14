@@ -364,11 +364,56 @@ test('IELTS priority has an inclusive Tallinn planning window, never a confirmed
     });
   }
   const after = end + 1, modules = focusModules([focusSample('writing', after - 1)]);
-  // A new production on 22 December restores the ordinary science rotation.
-  modules[KEYS.ielts].sessions.push(focusSample('writing', after));
   assert.equal(focusBuild(modules, {}, after).focus, null);
   assert.equal(focusBuild(modules, {}, after).primary.subject, 'chemistry');
   assert.equal(focusBuild({}, {}, NaN).focus, null);
+});
+
+test('the Tallinn boundary works even if the browser prints month/day/year', () => {
+  const {readFileSync}=require('node:fs'),vm=require('node:vm');
+  const scope={Intl:{DateTimeFormat:class extends Intl.DateTimeFormat{
+    constructor(locale,options){super('en-US',options);}
+  }}};
+  vm.runInNewContext(readFileSync(require.resolve('../src/medical-plan.js'),'utf8'),scope);
+  const switchAt=Date.parse('2026-12-21T22:00:00Z');
+  assert.equal(scope.MedicalPlan.build({},switchAt-1).focus?.subject,'ielts');
+  assert.equal(scope.MedicalPlan.build({},switchAt).primary.subject,'chemistry');
+});
+
+test('after the focus, short visits rotate sciences even without daily English or correct answers', () => {
+  const now = Date.parse('2026-12-22T13:00:00Z');
+  const modules = focusModules([]);
+  const saved = ordinary('chemistry', now-12*DAY, {id:'chem-step',concept:'moles_stoichiometry',
+    stage:'lesson',correct:false,checkAnsweredAt:0,checkCorrect:null,completedAt:0});
+  modules[KEYS.chemistry].sessions.push(saved);
+  const before = structuredClone(modules);
+  const first = build(modules, {}, now);
+  assert.equal(first.primary.sessionId,saved.id);
+  assert.match(first.primary.href,/subject=chemistry.*concept=moles_stoichiometry/);
+  assert.deepEqual(modules,before);
+  Object.assign(saved,{stage:'done',checkAnsweredAt:now,checkCorrect:false,completedAt:now});
+  assert.equal(build(modules,{},now+DAY).primary.subject,'biology');
+  modules[KEYS.biology].sessions.push(ordinary('biology',now+DAY));
+  assert.equal(build(modules,{},now+2*DAY).primary.subject,'chemistry');
+  assert.equal(build(modules,{},now+2*DAY).focus,null);
+});
+
+test('after the focus, deferring science can go directly to a saved IELTS draft, with timers intact', () => {
+  const now = Date.parse('2026-12-23T09:00:00Z'), modules=focusModules();
+  const english=modules[KEYS.ielts];
+  const draft=I.start(english,{kind:'writing',taskIds:['sample'],title:'Short draft'},now-DAY);
+  draft.texts.sample='A draft to continue.';
+  I.pause(english,now-DAY+1000);
+  const timed=I.start(english,{kind:'speaking',mode:'full',taskIds:['other'],title:'Timed'},now-1000);
+  timed.texts.other='A separate sample.';
+  const before=structuredClone(modules),prefs={deferred:{chemistry:now+DAY,biology:now+DAY}};
+  const normal=build(modules,{},now);
+  assert.equal(normal.primary.subject,'chemistry');
+  assert.ok(normal.resumes.some(r=>r.sessionId===draft.id));
+  const alternative=build(modules,{prefs},now);
+  assert.equal(alternative.primary.sessionId,draft.id);
+  assert.ok(alternative.resumes.some(r=>r.sessionId===timed.id&&r.timed));
+  assert.deepEqual(modules,before);
 });
 
 test('focus covers all four IELTS skills using submitted-work recency before repeating one', () => {

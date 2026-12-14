@@ -7,7 +7,11 @@
  const IELTS_FOCUS={subject:'ielts',label:'IELTS on praegu esikohal',startsOn:'2026-11-30',endsOn:'2026-12-21',timeZone:'Europe/Tallinn',planningAssumption:true};
  const satParts={maths:['sat-linear-equation','sat-linear-model','sat-area-volume','sat-mean-median'],english:['sat-inferences','sat-quantitative-evidence','sat-transitions','sat-sentence-boundaries']};
  const stamp=t=>Number.isSafeInteger(t)&&t>0;
- const day=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Tallinn',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+ const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:IELTS_FOCUS.timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+ function day(t){
+  const parts=Object.fromEntries(calendar.formatToParts(t).map(p=>[p.type,p.value]));
+  return [parts.year,parts.month,parts.day].join('-');
+ }
  const allowed=a=>a&&(a.participant==null||['learner','hendrik'].includes(a.participant))&&!a.paper&&!String(a.id||'').startsWith('trial-');
  function rows(module,now){
   const raw=Array.isArray(module?.sessions)?module.sessions:[],counts=new Map();
@@ -69,7 +73,8 @@
  }
  function build(modules={},now=Date.now(),{chemistry=null,chemistryAvailable=true,prefs={},fallback=null,bank=null,ieltsReview=null,ieltsReviewAt=0}={}){
   if(!stamp(now))return {primary:null,resumes:[],sat:null,focus:null};
-  const today=day(now),focus=today>=IELTS_FOCUS.startsOn&&today<=IELTS_FOCUS.endsOn?{...IELTS_FOCUS}:null;
+  const today=day(now),afterFocus=today>IELTS_FOCUS.endsOn;
+  const focus=today>=IELTS_FOCUS.startsOn&&!afterFocus?{...IELTS_FOCUS}:null;
   const resumes=resumeChoices(modules,now),english=rows(modules[IELTS],now).filter(a=>completed(a,true)&&(!focus||submittedEnglish(a))),chem=rows(modules[CHEM],now).filter(a=>completed(a)),bio=[...rows(modules[BIO],now),...rows(modules[BASICS],now)].filter(a=>completed(a));
   const production=english.filter(productive),productionToday=production.some(a=>day(a.completedAt)===today);
   // A local revision is only a navigation choice, never a canonical completion,
@@ -98,6 +103,7 @@
    {subject:'biology',kind:'biology-practice',key:'biology',title:'Jätkan bioloogia seoste harjutamist',href:'./imat.html?guided=8',last:last(bio),reason:'Bioloogia jääb Itaalia meditsiiniõppe ettevalmistuses kesksele kohale. Meenuta, proovi uut rakendust ja jätka soovi korral.'}
   ].filter(c=>c.subject!=='chemistry'||chemistryAvailable!==false||chemistry?.eligible||resumes.some(r=>r.subject==='chemistry'));
   const englishCandidate=candidates.find(c=>c.subject==='ielts');
+  if(afterFocus&&['writing','speaking'].includes(englishKind))englishCandidate.href+='&practice=next';
   englishCandidate.last=Math.max(englishCandidate.last,reviewAt);
   if(nextReview&&!englishResume){Object.assign(englishCandidate,{kind:'ielts-revision',key:'ielts-review:'+nextReview.sessionId,sessionId:nextReview.sessionId,title:nextReview.reason==='draft'?'Jätkan oma IELTS-i parandust':nextReview.kind==='writing'?'Tagasiside ja parandus · IELTS Writing':'Tagasiside ja parandus · IELTS Speaking',href:'./ielts.html?guided=1&session='+encodeURIComponent(nextReview.sessionId)+'&review=1#improve',reason:nextReview.reason==='feedback'?'Sinu salvestatud tagasiside on vastuse kõrval. Vali üks soovitus ja paranda oma vastust; originaal jääb alles.':'Küsi siin äpis üht parandussoovitust, täpsusta oma vastust ja kontrolli muutust. Võid alati jätkata uue ülesande või teise ainega.'});}
   for(let i=0;i<candidates.length;i++){
@@ -105,9 +111,16 @@
    if(resume)candidates[i]={...c,...resume,last:c.last};
   }
   const available=candidates.filter(c=>!deferred(prefs,c.key,now)&&!deferred(prefs,c.subject,now));
-  available.sort((a,b)=>Number(b.subject==='ielts'&&(!!focus||urgentEnglish))-Number(a.subject==='ielts'&&(!!focus||urgentEnglish))||Number(a.last&&day(a.last)===today)-Number(b.last&&day(b.last)===today)||a.last-b.last);
+  // After the planned IELTS window, a short visit can start with the less
+  // recently practised science. Once either has been practised today, use
+  // ordinary recency across all three. No exam result is inferred.
+  const doneToday=c=>!!c.last&&day(c.last)===today;
+  const scienceFirst=afterFocus&&!candidates.some(c=>c.subject!=='ielts'&&doneToday(c));
+  const englishFirst=!!focus||(!afterFocus&&urgentEnglish);
+  const priority=c=>c.subject!=='ielts'?0:englishFirst?-1:scienceFirst?1:0;
+  available.sort((a,b)=>priority(a)-priority(b)||Number(doneToday(a))-Number(doneToday(b))||a.last-b.last);
   let primary=available[0]||null;
-  const allCoreToday=candidates.every(c=>c.last&&day(c.last)===today);
+  const allCoreToday=candidates.every(doneToday);
   if(allCoreToday&&!focus){const other=resumes.find(r=>!['ielts','biology','chemistry'].includes(r.subject)&&!deferred(prefs,r.key,now)&&!deferred(prefs,r.subject,now));if(other)primary=other;}
   if(!primary)primary={kind:'choice',key:'choice',subject:'choice',title:'Vali praegu endale sobiv samm',href:'./sat.html',reason:'Varasem töö jääb alles. Võid proovida lühikest SAT-i ülesannet, valida allpool teise aine või tänaseks lõpetada.'};
   // A new-feature invitation is a route to existing work, not a second daily
