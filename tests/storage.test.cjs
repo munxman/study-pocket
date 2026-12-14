@@ -5,3 +5,18 @@ test('Text persistence succeeds with localStorage even when IndexedDB is unavail
 test('Total storage failure retains an exportable memory snapshot and never claims saved',async()=>{const h=await harness({quota:true});h.ctx.StudySync.storage.setItem(E.KEY,JSON.stringify(E.fresh()));await h.ctx.BackupStore.flush();assert.equal(h.ctx.BackupStore.isSaved(),false);assert.match(h.status.textContent,/Saving failed/);assert.ok(h.ctx.BackupStore.snapshot().modules[E.KEY]);});
 test('Corrupt prior state is protected, available for recovery, and cannot be silently overwritten',async()=>{const h=await harness({raw:'{broken'});assert.equal(h.ctx.BackupStore.corrupt(),true);assert.throws(()=>h.ctx.StudySync.storage.setItem(E.KEY,JSON.stringify(E.fresh())));assert.equal(h.map.get(M.STORE),'{broken');assert.equal(h.ctx.BackupStore.raw(),'{broken');});
 test('Import storage failure preserves the prior in-memory work instead of claiming restoration',async()=>{const h=await harness({quota:true});const d=M.fresh();d.modules[E.KEY]=E.fresh();await assert.rejects(h.ctx.BackupStore.importData(d),/Could not save/);assert.deepEqual(Object.keys(h.ctx.BackupStore.snapshot().modules),[]);});
+test('a later device save failure escapes the collapsed routine settings and recovery stays available',async()=>{
+ const h=await harness(),doc=h.ctx.document;
+ const settings={append(node){node.parentNode=this;}},header={insertAdjacentElement(where,node){assert.equal(where,'afterend');node.parentNode=doc.body;}};
+ doc.querySelector=q=>q==='#study-connection-status'?settings:q==='header'?header:null;
+ assert.equal(h.status.dataset.studyUtility,'true');
+ const write=()=>h.ctx.StudySync.storage.setItem(E.KEY,JSON.stringify(E.fresh()));
+ write();await h.ctx.BackupStore.flush();assert.equal(h.status.parentNode,settings);
+ const prior=h.ctx.localStorage.setItem;h.ctx.localStorage.setItem=()=>{throw Error('Quota');};
+ write();assert.equal(h.status.parentNode,doc.body);
+ await h.ctx.BackupStore.flush();assert.match(h.status.textContent,/Saving failed/);
+ assert.equal(h.status.dataset.studyUtility,'false');assert.equal(h.status.parentNode,doc.body);
+ assert.ok(h.ctx.BackupStore.snapshot().modules[E.KEY]);
+ h.ctx.localStorage.setItem=prior;write();await h.ctx.BackupStore.flush();
+ assert.equal(h.status.parentNode,settings);assert.equal(h.status.dataset.error,'false');
+});

@@ -52,12 +52,12 @@ test('checking a change uses current own revision and focus without canonical sc
 test('only an explicit focus click hands off the validated action, never answer text or another request',async()=>{
  const source=original(),before=clone(source.state),revision={text:'My own draft passage.',focus:''},h=mount({source,revision});
  await flush();assert.deepEqual(h.focuses,[]);assert.equal(h.requests.length,0);
- await h.click('original');assert.deepEqual(h.focuses,[]);
+ await h.click('original');await until(()=>h.result().includes('One priority'));assert.deepEqual(h.focuses,[]);
  await h.click('focus','original');
  assert.deepEqual(h.focuses,['Add one example and explain its connection to the point.']);
  assert.deepEqual(revision,{text:'My own draft passage.',focus:''});assert.deepEqual(source.state,before);assert.equal(h.requests.length,1);
  h.api.destroy();
- const cached=mount({source,rows:h.rows,revision});await flush();assert.equal(cached.requests.length,0);assert.deepEqual(cached.focuses,[]);
+ const cached=mount({source,rows:h.rows,revision});await until(()=>cached.result().includes('One priority'));assert.equal(cached.requests.length,0);assert.deepEqual(cached.focuses,[]);
  await cached.click('focus','original');assert.deepEqual(cached.focuses,h.focuses);assert.equal(cached.requests.length,0);cached.api.destroy();
 });
 
@@ -193,9 +193,48 @@ test('single-task comparison result and status stay beside its editor, restore o
 });
 
 
+test('opening a saved answer restores both exact reviews beside the editor without another request',async()=>{
+ const source=original(),rows=new Map(),revision={text:'My revision explains a concrete example.',focus:'Explain the example'};
+ const first=mount({source,revision,rows,besideEditor:true});
+ await first.click('original');await until(()=>first.result().includes('One priority'));
+ await first.click('revision');await until(()=>first.editorQ('[data-review-comparison]').innerHTML.includes('One priority'));
+ assert.equal(first.requests.length,2);first.api.destroy();
+ const h=mount({source,revision,rows,besideEditor:true});
+ await h.api.requestOriginal();
+ assert.equal(h.requests.length,0);assert.equal(h.writes.length,0);
+ assert.match(h.result(),/AI feedback on this answer/);assert.match(h.status(),/Saved feedback on this exact answer/);
+ assert.match(h.editorQ('[data-review-comparison]').innerHTML,/AI feedback on this revision/);
+ assert.match(h.editorQ('[data-review-status]').textContent,/Saved feedback on this exact revision/);
+ revision.text='A different example.';h.changed();
+ assert.equal(h.editorQ('[data-review-comparison]').innerHTML,'');assert.match(h.result(),/One priority/);h.api.destroy();
+});
+
+test('an edit during cache lookup does not hide a matching original or send it again',async()=>{
+ const source=original(),rows=new Map(),revision={text:'First draft.',focus:''};
+ const first=mount({source,revision,rows,besideEditor:true});await first.api.requestOriginal();first.api.destroy();
+ const h=mount({source,revision,rows,besideEditor:true});
+ revision.text='Rewritten during lookup.';h.changed();await h.api.requestOriginal();
+ assert.equal(h.requests.length,0);assert.match(h.result(),/AI feedback on this answer/);
+ assert.equal(h.editorQ('[data-review-comparison]').innerHTML,'');h.api.destroy();
+});
+
 test('an original review does not leave an old editor comparison visible after later revision edits',async()=>{
  const revision={text:'A first own revision.',focus:''},h=mount({revision,besideEditor:true});
  await h.click('revision');await until(()=>h.editorQ('[data-review-comparison]').innerHTML.includes('One priority'));
  await h.click('original');await until(()=>h.result().includes('One priority'));
  revision.text='A later own revision.';h.changed();assert.equal(h.editorQ('[data-review-comparison]').innerHTML,'');assert.match(h.result(),/One priority/);h.api.destroy();
+});
+
+test('explicit result shortcut reuses exact cached feedback, avoids stale and duplicate sends and never selects a full test task',async()=>{
+ const source=original(),h=mount({source});
+ await Promise.all([h.api.requestOriginal(),h.api.requestOriginal()]);
+ assert.equal(h.requests.length,1);assert.match(h.result(),/One priority/);h.api.destroy();
+ const cached=mount({source,rows:h.rows});await cached.api.requestOriginal();
+ assert.equal(cached.requests.length,0);assert.match(cached.result(),/One priority/);cached.api.destroy();
+ const multiple=mount({source:original({multiple:true})});
+ await multiple.api.requestOriginal();assert.equal(multiple.requests.length,0);multiple.api.destroy();
+ const gone=mount({source}),waiting=gone.api.requestOriginal();gone.api.destroy();await waiting;
+ assert.equal(gone.requests.length,0);
+ const offline=mount({source,online:false});await offline.api.requestOriginal();
+ assert.equal(offline.requests.length,0);assert.match(offline.status(),/offline/);offline.api.destroy();
 });

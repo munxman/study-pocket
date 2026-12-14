@@ -1,20 +1,47 @@
 'use strict';
 (async()=>{
  const en=document.documentElement.lang==='en',text=(et,eng)=>en?eng:et;
+ const header=document.querySelector('header')||document.body;
+ const settings=document.createElement('details'),summary=document.createElement('summary');
+ settings.id='study-settings';summary.textContent=text('Ühendus ja uuendused','Connection & updates');
+ settings.append(summary);
+ (document.querySelector('main')||header).insertAdjacentElement('afterend',settings);
+ // Leave the lesson's hash and any running clock alone when opening settings.
+ function reveal(){
+  settings.open=true;
+  summary.focus({preventScroll:true});
+  settings.scrollIntoView({block:'start'});
+ }
+ for(const link of document.querySelectorAll('a[href="#study-settings"]'))link.addEventListener('click',e=>{
+  if(e.ctrlKey||e.altKey||e.shiftKey||e.metaKey||e.button>0)return;
+  e.preventDefault();reveal();
+ });
+ if(location.hash==='#study-settings')reveal();
+ // Keep first-time pairing in place. Move routine storage and sync controls
+ // into settings, even if an earlier script finished before this script ran.
+ const statuses=document.createElement('div');statuses.id='study-connection-status';settings.append(statuses);
+ for(const item of document.querySelectorAll('[data-study-utility="true"]'))statuses.append(item);
+ const warning=document.createElement('div'),warningText=document.createElement('span'),show=document.createElement('button');
+ warning.hidden=true;warning.className='backup-status backup-sync-warning';warningText.setAttribute('role','status');
+ show.textContent=summary.textContent;show.onclick=reveal;warning.append(warningText,show);header.insertAdjacentElement('afterend',warning);
+ window.PocketSettings={syncStatus(node,problem){
+  if(node.parentNode!==statuses)statuses.append(node);
+  warning.hidden=!problem;
+  if(warningText.textContent!==problem)warningText.textContent=problem;
+ }};
  const bar=document.createElement('nav');bar.className='backup-tools';bar.setAttribute('aria-label','Offline backup');
  const home=document.createElement('a');home.href='./index.html';home.textContent=text('Õpitasku','Study Pocket');
  const repair=document.createElement('a');repair.href='./repair.html';repair.textContent=text('Uuendus ja ühendus','Update & connection');bar.append(repair);
  const progress=document.createElement('a');progress.href='./progress.html';progress.textContent=text('Minu töö ja varukoopia','Progress & backup');
  const button=document.createElement('button');button.textContent=text('Laadi võrguühenduseta õpe','Download offline study');
  const update=document.createElement('button');update.textContent=text('Kontrolli uuendust','Check for an update');
- const state=document.createElement('span');state.setAttribute('role','status');const updateAction=document.createElement('div'),updateHint=document.createElement('span');updateAction.className='backup-update-action';updateHint.id='backup-update-help';updateHint.className='backup-control-help';updateHint.textContent=text('Toob uue õppesisu ja parandused. Sinu töö jääb alles.','Gets new study content and fixes. Your saved work is kept.');update.setAttribute('aria-describedby',updateHint.id);updateAction.append(update,updateHint);bar.append(home,progress,button,updateAction,state);(document.querySelector('header')||document.body).insertAdjacentElement('afterend',bar);
+ const state=document.createElement('span');state.setAttribute('role','status');const updateAction=document.createElement('div'),updateHint=document.createElement('span');updateAction.className='backup-update-action';updateHint.id='backup-update-help';updateHint.className='backup-control-help';updateHint.textContent=text('Toob uue õppesisu ja parandused. Sinu töö jääb alles.','Gets new study content and fixes. Your saved work is kept.');update.setAttribute('aria-describedby',updateHint.id);updateAction.append(update,updateHint);bar.append(home,progress,button,updateAction,state);settings.append(bar);
  const notice=document.createElement('section');notice.className='backup-update-notice';notice.hidden=true;notice.setAttribute('aria-label',text('Õppe uuendus','Study update'));
  const heading=document.createElement('h2');heading.textContent=text('Uuendus on valmis','An update is ready');
- const description=document.createElement('p');description.textContent=text('Uuenda, et saada uusim õppesisu ja parandused. Võid ka praegu edasi õppida ning uuendada hiljem.','Update to get the latest study content and fixes. You can also keep studying and update later.');
  const actions=document.createElement('div');actions.className='backup-update-actions';
  const apply=document.createElement('button');apply.type='button';apply.textContent=text('Uuenda','Update');
  const later=document.createElement('button');later.type='button';later.textContent=text('Hiljem','Later');actions.append(apply,later);
- const noticeState=document.createElement('p');noticeState.setAttribute('role','status');notice.append(heading,description,actions,noticeState);bar.insertAdjacentElement('afterend',notice);
+ const noticeState=document.createElement('p');noticeState.setAttribute('role','status');notice.append(heading,actions,noticeState);header.insertAdjacentElement('afterend',notice);
  let reg,checking=false,lastCheck=0,laterUntil=0;
  const laterKey='study-pocket:update-reminder:later',checkEvery=15*60*1000;
  try{laterUntil=Number(sessionStorage.getItem(laterKey))||0;}catch{}
@@ -24,7 +51,7 @@
   update.textContent=waiting?text('Uuenda','Update'):text('Kontrolli uuendust','Check for an update');
   update.setAttribute('data-update-ready',String(waiting));
   const wasHidden=notice.hidden;notice.hidden=!waiting||Date.now()<laterUntil;
-  if(wasHidden&&!notice.hidden)noticeState.textContent=text('Vajuta „Uuenda”, et võtta uus õppesisu kasutusele. Sinu senine töö jääb alles.','Press Update to use the new study content. Your saved work stays safe.');
+  if(wasHidden&&!notice.hidden)noticeState.textContent=text('Uus õppesisu. Võid jätkata ka praegu.','New study content. You can keep practising.');
  }
  function observeRegistration(){
   if(!reg)return;

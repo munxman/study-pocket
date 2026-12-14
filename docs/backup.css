@@ -56,3 +56,30 @@ study-teachback [hidden], study-teachback-library [hidden] { display: none; }
 .video-welcome{border-left:5px solid #126b62;background:#edf6f0}.video-welcome[hidden]{display:none}.video-welcome h2{font-size:21px}.video-welcome p{margin:.6rem 0}.today-video-help{margin-top:12px}.today-video-help p{font-size:15px}.today-video-help button{min-height:44px}
 
 .backup-control-help{display:inline-block;max-width:32rem;font:13px/1.5 system-ui,sans-serif;color:#425f58}.backup-status .backup-control-help{margin:4px 0 4px 10px}.backup-status button[hidden]+.backup-control-help{display:none}.backup-update-action{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+
+/* Routine controls follow the lesson. Save and connection failures stay visible. */
+#study-settings{
+ box-sizing:border-box; width:calc(100% - 32px);max-width:860px;
+ margin:18px auto 28px;border-top:1px solid #c8dcd3;
+ color:#185548;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;scroll-margin-top:80px;
+}
+#study-settings>summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 4px;font-weight:650}
+#study-settings .backup-tools{padding:0 6px;gap:8px 14px}
+#study-settings .backup-tools a{display:inline-flex;align-items:center;min-height:44px}
+#study-settings .backup-tools button,#study-settings .backup-status button,.backup-sync-warning button{
+ min-height:44px;max-width:100%;margin:4px 0;padding:9px 13px;border:1px solid #7e9f93;
+ border-radius:12px;font:600 14px/1.45 system-ui,sans-serif;color:#185548;background:#fff;cursor:pointer;white-space:normal;
+}
+#study-settings .backup-tools button[data-update-ready=true]{background:#fff3d8;border-color:#805510}
+#study-settings :focus-visible,.backup-sync-warning button:focus-visible{outline:3px solid #175947;outline-offset:3px}
+#study-settings .backup-status,.backup-sync-warning,#backup-save-state{font:14px/1.45 system-ui,sans-serif}
+#study-settings .backup-status button{display:block}
+#study-settings .backup-status button[hidden],#study-settings .backup-tools button[hidden],.backup-status[hidden]{display:none}
+#study-settings .backup-status .backup-control-help{margin-left:0}
+.backup-sync-warning{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:#fff3d8;color:#654710}
+.backup-sync-warning span{flex:1 1 270px}
+.backup-update-notice:not([hidden]){display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;padding:9px 13px;border-width:1px;margin-block:8px}
+.backup-update-notice h2{margin:0;font:650 16px/1.3 system-ui,sans-serif}
+.backup-update-notice .backup-update-actions{gap:7px}
+.backup-update-notice .backup-update-actions button{padding:6px 11px;font-size:14px}
+.backup-update-notice [role=status]{margin:0}

@@ -27,12 +27,40 @@ test('A newly confirmed connection reveals sync status and preserves the existin
 });
 test('Existing offline work merges with remote history and uploads once',async()=>{const h=await setup({local:{[K]:state('offline')},remote:{[K]:{revision:2,data:state('old')}}});assert.deepEqual(h.get().modules[K].sessions.map(s=>s.id).sort(),['offline','old']);assert.equal(h.calls.filter(x=>x.method==='PUT').length,1);await h.ctx.PocketSync.sync();assert.equal(h.calls.filter(x=>x.method==='PUT').length,1);});
 test('Offline failure retains work and reconnect resumes automatically',async()=>{const h=await setup({local:{[K]:state('offline')},offline:true});assert.equal(h.get().modules[K].sessions.length,1);assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);h.online();await h.ctx.PocketSync.sync();assert.equal(h.remote[K].data.sessions[0].id,'offline');});
+test('a late tools panel receives the connection warning and clears it only on successful reconnect',async()=>{
+ const h=await setup({offline:true}),messages=[];
+ h.ctx.PocketSettings={syncStatus(node,problem){assert.equal(node,h.nodes[0]);messages.push(problem);}};
+ await h.ctx.PocketSync.sync();assert.match(messages[0],/connection or service problem/);
+ h.online();await h.ctx.PocketSync.sync();assert.deepEqual(messages.slice(1),['']);
+});
 test('An edit arriving during upload survives and remains pending until next sync',async()=>{let once=false;const h=await setup({local:{[K]:state('first')},onPut:async(snapshot)=>{if(!once){once=true;snapshot.modules[K].sessions.push({...state('second').sessions[0],startedAt:4});}}});assert.equal(h.get().modules[K].sessions.length,2);assert.equal(h.remote[K].data.sessions.length,1);assert.ok(h.nodes.some(n=>n.textContent.includes('waiting to upload')));await h.ctx.PocketSync.sync();assert.equal(h.remote[K].data.sessions.length,2);});
 test('Initial local persistence failure never uploads or marks the connection initialized',async()=>{const h=await setup({remote:{[K]:{revision:1,data:state('old')}},saveFail:true});assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);assert.notEqual(h.connection().initialized,true);});
 
 test('Reopening a setup link in a connected browser keeps its key and syncs without pairing again',async()=>{const h=await setup({invitation:'b'.repeat(43),remote:{[K]:{revision:7,data:state('old')}}});assert.equal(h.calls.filter(x=>x.url.endsWith('/pair')).length,0);assert.equal(h.connection().key,'a'.repeat(43));assert.equal(h.connection().confirmed,true);assert.ok(h.nodes.some(n=>n.textContent.includes('Automatic sync is on')));});
 test('Consumed invitation explains another browser rather than implying sync expired',async()=>{const h=await setup({invitation:'b'.repeat(43),confirmed:false,pairStatus:409});assert.equal(h.nodes[0].hidden,false);const button=h.nodes.find(n=>n.textContent==='Connect my study history');await button.onclick();assert.equal(h.nodes[0].hidden,false);assert.ok(h.nodes.some(n=>n.textContent.includes('Automatic sync continues there')));assert.equal(h.calls.filter(x=>x.method==='PUT').length,0);});
 
+for(const failure of ['connection write','invitation removal']){
+ test('pairing controls stay visible after a successful pair and failed '+failure,async()=>{
+  const h=await setup({confirmed:false,invitation:'b'.repeat(43)}),collapsed=[];
+  h.ctx.PocketSettings={syncStatus(node){collapsed.push(node);}};
+  const button=h.nodes.find(n=>n.textContent==='Connect my study history');
+  const {localStorage,sessionStorage}=h.ctx,write=localStorage.setItem,remove=sessionStorage.removeItem;
+  if(failure==='connection write')localStorage.setItem=(k,v)=>{
+   if(k===key&&JSON.parse(v).confirmed)throw Error('Storage unavailable');
+   write(k,v);
+  };
+  else sessionStorage.removeItem=()=>{throw Error('Storage unavailable');};
+  await button.onclick();
+  assert.equal(h.calls.filter(c=>c.url.endsWith('/pair')).length,1);
+  assert.equal(collapsed.length,0);assert.equal(h.nodes[0].hidden,false);assert.equal(button.disabled,false);
+  assert.ok(h.nodes.some(n=>n.textContent.includes('Setup did not finish')));
+  await h.ctx.PocketSync.sync();
+  assert.equal(collapsed.length,0,'a foreground sync must not hide pairing controls');
+  assert.ok(h.nodes.some(n=>n.textContent.includes('Setup did not finish')));
+  localStorage.setItem=write;sessionStorage.removeItem=remove;
+  await button.onclick();assert.equal(collapsed.length,1);assert.equal(collapsed[0],h.nodes[0]);
+ });
+}
 test('Sync diagnostics expose delivery status, never device key, answers or invitation',async()=>{const h=await setup({local:{[K]:state('offline')}});const d=h.ctx.PocketSync.diagnostics();assert.equal(d.connected,true);assert.equal(d.pending,false);assert.equal(d.error,null);assert.ok(d.lastAcknowledged);const text=JSON.stringify(d);assert.ok(!text.includes('a'.repeat(43)));assert.ok(!text.includes('offline'));assert.ok(!text.includes('sessions'));});
 test('Failed sync does not claim the connection is offline or advance acknowledgement',async()=>{const h=await setup({local:{[K]:state('offline')},offline:true});assert.equal(h.nodes[0].hidden,false);assert.equal(h.ctx.PocketSync.diagnostics().lastAcknowledged,null);assert.equal(h.ctx.PocketSync.diagnostics().error,'connection');assert.ok(h.nodes.some(n=>n.textContent.includes('connection or service problem')));h.online();await h.ctx.PocketSync.sync();assert.ok(h.ctx.PocketSync.diagnostics().lastAcknowledged);assert.equal(h.ctx.PocketSync.diagnostics().error,null);});
 test('Maths, physics and chemistry queue offline and reach the extended endpoint on reconnect without losing biology',async()=>{

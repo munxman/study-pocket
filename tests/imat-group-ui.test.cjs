@@ -20,7 +20,8 @@ function screen(initial = freshAt()) {
   class Clock extends Date {static now() {return tick;}}
   const ctx = {
     IMAT_CONTENT: B,
-    ImatEngine: {...E, expose: s => E.expose(s, tick)},
+    ImatEngine: {...E, start: (s,bank,at=tick,...args) => E.start(s,bank,at,...args),
+      expose: s => E.expose(s, tick)},
     MedicalNext: {choose: () => ({href: './ielts.html?skill=writing', label: 'Edasi: lühike IELTS Writing'})},
     Date: Clock, URLSearchParams, location: {search: '', hash: '#learn'},
     document: {activeElement: null, getElementById: () => main,
@@ -124,4 +125,75 @@ test('unrelated paternal-X question keeps its own help and saved route', () => {
   const after = E.active(h.read());
   assert.equal(after.questionIndex, 5); assert.equal(after.retryIndex, original.retryIndex);
   assert.equal(after.assisted, true); assert.equal(after.selected, null);
+});
+
+// Use the same synthetic screen to test counting one daughter nucleus.
+function divisionAt(index, choice, checkIndex=6, checkChoice=null) {
+  const s=E.fresh(), a=E.start(s,B,NOW-2000,'division');
+  a.questionIndex=index; a.selected=choice; a.confidence='unsure';
+  E.submit(s,B,NOW-1800);
+  // This can be an already-saved, different-facet check on an older device.
+  a.retryIndex=checkIndex;
+  if(checkChoice!==null){
+    E.beginRetry(s); a.retrySelected=checkChoice; E.retry(s,B,NOW-1500);
+  }
+  return s;
+}
+
+test('one nucleus vs both follows the actual wrong alternative on each numerical first question',()=>{
+  for(const [index,n,contrasts] of [
+    [3,8,[null,/half/,/both nuclei/,/two nuclei/,/four times/]],
+    [5,6,[/half/,null,/both nuclei/,/Each nucleus receives/,/gametes/]]
+  ]){
+    for(const [choice,contrast] of contrasts.entries()){
+      const h=screen(divisionAt(index,choice)),html=h.main.innerHTML;
+      if(!contrast){assert.doesNotMatch(html,/imat-count-model/);continue;}
+      assert.match(html,/imat-count-model/); assert.match(html,contrast);
+      assert.equal((html.match(/<path class="imat-chromosome"/g)||[]).length,2*n);
+      assert.match(html,new RegExp(n+' in each daughter nucleus'));
+      assert.doesNotMatch(html,/Compare it with the explanation above|Homologous chromosomes separate/);
+      assert.match(html,/data-coach="retry"/); assert.match(html,/data-coach="pause"/);
+    }
+  }
+});
+
+test('optional changed numbers are unscored support, preserve an older route and cannot create a later success',()=>{
+  const h=screen(divisionAt(3,2,7)),before=h.read();
+  assert.match(h.main.innerHTML,/14 chromosomes/);assert.match(h.main.innerHTML,/unscored/i);
+  for(const n of [28,7,14,28]){
+    h.click('count-practice',String(n));
+    assert.match(h.main.innerHTML,n===14?/14 in each/:n===7?/half of 14/:/both nuclei together/);
+    assert.deepEqual(withoutExposure(h.read()),withoutExposure(before));
+  }
+  assert.ok(h.read().cards.division.lastExposure>before.cards.division.lastExposure);
+  assert.doesNotMatch(screen(h.read()).main.innerHTML,/aria-pressed="true"[^>]*>14</);
+  h.click('retry');assert.equal(E.active(h.read()).retryIndex,7);
+  assert.match(h.main.innerHTML,/why is its DNA replicated/);
+  assert.doesNotMatch(h.main.innerHTML,/imat-count-model/);
+  h.click('retry-select','0');h.click('retry-submit');
+  assert.doesNotMatch(h.main.innerHTML,/imat-count-model/);
+});
+
+test('wrong paired counts at completion give a different cell without blocking further study',()=>{
+  for(const [i,reason] of [[0,/half/],[1,/both nuclei/],[2,/empty/],[4,/unequal/]]){
+    const h=screen(divisionAt(4,2,6,i)),before=h.read();
+    assert.match(h.main.innerHTML,reason);
+    assert.match(h.main.innerHTML,/10 in each daughter nucleus/);
+    assert.match(h.main.innerHTML,/22 chromosomes/);
+    assert.match(h.main.innerHTML,/data-coach="stop"/);
+    h.click('count-practice','22');
+    assert.equal(E.active(h.read()).checkCorrect,false);
+    assert.deepEqual(withoutExposure(h.read()),withoutExposure(before));
+    h.click('more');assert.equal(h.read().sessions.length,2);
+  }
+  assert.doesNotMatch(screen(divisionAt(4,2,6,3)).main.innerHTML,/imat-count-model/);
+});
+
+test('count support stays out of unsubmitted, unrelated and unindexed attempts',()=>{
+  const s=E.fresh();E.start(s,B,NOW-500,'division');
+  assert.doesNotMatch(screen(s).main.innerHTML,/imat-count-model/);
+  for(const i of [4,10,undefined]){
+    const a=divisionAt(i,0);
+    assert.doesNotMatch(screen(a).main.innerHTML,/imat-count-model/);
+  }
 });

@@ -6,6 +6,20 @@
 
 .imat-pause{display:block;margin:26px auto 0}.imat-page button:focus-visible,.imat-page a:focus-visible{outline:3px solid #176b61;outline-offset:3px}.imat-page .quiet{white-space:normal}.imat-page #coach{overflow-wrap:anywhere}
 
+.imat-count-model{background:#f4faf7;border:1px solid #a8c7bb;border-radius:16px;padding:clamp(12px,4vw,22px);margin:14px 0}
+.imat-count-model h2,.imat-count-model h3{margin:0;font-size:1.08rem;line-height:1.35}
+.imat-count-model p{margin:9px 0;font-size:.98rem;line-height:1.48}
+.imat-count-model figure{margin:16px 0;text-align:center}
+.imat-count-model svg{display:block;width:100%;max-width:330px;margin:0 auto 8px}
+.imat-count-model ellipse{stroke:#709889;stroke-width:2;fill:#dceee6}
+.imat-chromosome{stroke:#125d4a;stroke-width:6;stroke-linecap:round}
+.imat-count-model figcaption{font-size:.92rem;line-height:1.45;color:#174e40}
+.imat-count-try{padding-top:14px;border-top:1px solid #b8cec7}
+.imat-count-choices{display:flex;flex-wrap:wrap;gap:8px}
+.imat-count-choices button.secondary{flex:1 1 54px;min-height:46px;margin:0;padding:8px 6px}
+.imat-count-choices button[aria-pressed=true]{background:#135c4c;color:#fff;box-shadow:inset 0 0 0 2px #113e33}
+.imat-count-model [role=status]:empty{margin:0}
+
 .imat-import{display:block;font-size:.9rem;margin-top:18px}.imat-import input{display:block;max-width:100%;margin:10px 0;min-height:44px}.imat-header nav{flex-wrap:wrap}.imat-header .brand{flex-shrink:0}.imat-breadcrumb>span{text-align:right}.imat-page fieldset{min-width:0}
 
 /* A group-first worked example. Words and borders carry meaning as well as colour. */

@@ -13,7 +13,7 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
  const localStore={getItem(key){if(localReadsFail)throw Error('storage denied');return localRows.get(key)||null;},setItem(key,value){if(localWritesFail)throw Error('storage full');localWrites.push(key);localRows.set(key,value);}};
  let url=new URL('https://example.test/study-pocket/ielts.html'+search+hash);
  const directMounts=[];let reviewSequence=0;
- const node=id=>({id,innerHTML:'',textContent:'',events:{},focus(){},scrollIntoView(){},insertAdjacentHTML(){},querySelector(selector){if(!directTransport)return null;const key=id+':'+selector;if(!nodes.has(key))nodes.set(key,node(key));return nodes.get(key);},querySelectorAll(){return [];},addEventListener(type,fn){this.events[type]=fn;},removeEventListener(type,fn){if(this.events[type]===fn)delete this.events[type];}});
+ const node=id=>({id,innerHTML:'',textContent:'',events:{},focus(){},scrollIntoView(options){this.scrolls=(this.scrolls||[]).concat(options);},insertAdjacentHTML(){},querySelector(selector){if(!directTransport)return null;const key=id+':'+selector;if(!nodes.has(key))nodes.set(key,node(key));return nodes.get(key);},querySelectorAll(){return [];},addEventListener(type,fn){this.events[type]=fn;},removeEventListener(type,fn){if(this.events[type]===fn)delete this.events[type];}});
  const main=node('english-main');nodes.set('english-main',main);
  const store={getItem:key=>rows.get(key)||null,setItem(key,value){writes.push(key);rows.set(key,value);}};
  const location={get search(){return url.search;},get hash(){return url.hash;},set hash(value){url.hash=value;events.hashchange?.();}};
@@ -622,4 +622,54 @@ test('failed direct feedback leaves a saved revision, next IELTS task and chemis
  await h.click('revision-fresh');assert.equal(h.state().sessions.length,2);assert.deepEqual(h.state().sessions[0],before);
  assert.equal(h.notebook().entries[0].text,'My separate own revision keeps one clearer example.');
  for(const api of h.directMounts)api.destroy();
+});
+
+test('direct Part 2 opens on the cue and phase clock, with a timer-only choice and separate dictation',async()=>{
+ const h=await screen({search:'?guided=1&skill=speaking&practice=next'}),a=h.active(),html=h.main.innerHTML;
+ assert.equal(h.main.scrolls?.[0]?.block,'start');
+ assert.match(html,/Start 2-minute timer/);
+ assert.match(html,/timer does not record/);
+ assert.ok(html.indexOf('en-phase-time')<html.indexOf('Start 2-minute timer'));
+ assert.ok(html.indexOf('<study-dictation')<html.indexOf('id="speaking-text"'));
+ assert.ok(html.indexOf('en-phase-time')<html.indexOf('data-recording-panel'));
+ const reload=await screen({search:h.url().search,hash:h.url().hash,initial:h.state(),clock:NOW+9000});
+ assert.equal(reload.active().phaseDeadline,a.phaseDeadline);assert.equal(reload.main.scrolls?.length,1);
+ await h.click('next-phase');
+ assert.equal(h.active().phase,'talk');assert.equal(h.active().phaseDeadline,NOW+120000);
+ assert.equal(!!h.active().recorded,false);assert.equal(h.main.scrolls.length,1);
+ assert.equal(h.nodes.get('en-phase-time').scrolls.at(-1).block,'nearest');
+});
+test('single saved text has one explicit feedback request, a self-revision path and immediate exits',async()=>{
+ for(const kind of ['writing','speaking']){
+  const {state,a}=submittedProduction(kind),requests=[];
+  const h=await screen({initial:state,search:'?guided=1&session='+a.id,hash:'#result',directTransport:async request=>{requests.push(request);return syntheticDirectReview(request);}});
+  const html=h.main.innerHTML;
+  assert.match(html,/data-action="ask-feedback"/);assert.match(html,/Revise on my own/);
+  assert.ok(html.indexOf('OpenAI')>=0&&html.indexOf('OpenAI')<html.indexOf('data-action="ask-feedback"'));
+  assert.match(html,/Finish for now/);assert.match(html,/My next study step/);
+  assert.equal((html.split('Review your own work')[0].match(/en-button main/g)||[]).length,1);
+  assert.equal(requests.length,0);
+  await h.click('ask-feedback',{id:a.id});
+  assert.equal(requests.length,1);assert.equal(requests[0].revisionText,null);
+  assert.match(h.reviewNode('[data-review-result]').innerHTML,/One priority/);
+  const review=h.main.innerHTML;
+  assert.ok(review.indexOf('en-direct-feedback')<review.indexOf('Choose another IELTS skill'));
+  assert.match(review,/Finish for now/);assert.match(review,/My next study step/);
+  assert.match(review,/details[^>]*><summary>Your original answer/);
+  assert.deepEqual(h.state(),state);
+  const self=await screen({initial:state,search:'?guided=1&session='+a.id,hash:'#result',directTransport:async request=>requests.push(request)});
+  await self.click('improve',{id:a.id});assert.equal(requests.length,1);
+  assert.match(self.main.innerHTML,/en-revision-text/);
+ }
+});
+
+test('reloading the active link after a deliberate Speaking pause keeps both clocks',async()=>{
+ const initial=E.fresh(),a=E.start(initial,{kind:'speaking',taskIds:[C.speaking[0].id],part:2},NOW-60000);
+ E.pause(initial,NOW-30000);
+ const search='?guided=1&session='+a.id;
+ const first=await screen({initial,search});
+ assert.equal(first.active().phaseDeadline,NOW+30000);
+ const reload=await screen({initial:first.state(),search,clock:NOW+9000});
+ assert.equal(reload.active().phaseDeadline,first.active().phaseDeadline);
+ assert.equal(reload.active().deadline,first.active().deadline);
 });

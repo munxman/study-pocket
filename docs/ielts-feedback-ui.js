@@ -51,11 +51,17 @@
   async function loadCached(){
    const ticket=serial,taskId=selected;if(!taskId)return;const loaded=localRead(storage,CACHE_KEY);if(!loaded.ok){cacheWarning='Saved local feedback could not be read; it has been left untouched.';return;}
    for(const mode of currentRevision().text?.trim()?['revision','original']:['original']){
-    const identity=snapshot(mode);let prepared;try{prepared=await prepare(mode);}catch{return;}
-    if(!validView()||ticket!==serial||taskId!==selected||identity!==snapshot(mode)||!originalMatches()||!prepared.ok)return;
+    const identity=snapshot(mode);let prepared;try{prepared=await prepare(mode);}catch{continue;}
+    if(!validView()||ticket!==serial||taskId!==selected||!originalMatches())return;
+    // A changed or unavailable revision does not invalidate the saved original.
+    if(identity!==snapshot(mode)||!prepared.ok)continue;
     const entry=loaded.entries.filter(e=>e.sourceHash===prepared.request.sourceHash&&e.sessionId===source.id&&e.taskId===selected&&Number.isFinite(e.at)&&e.at<=now()).sort((a,b)=>b.at-a.at)[0];if(!entry)continue;
     const validation=contract.validateResponse(entry.review,{...prepared.request,requestId:entry.requestId});
-    if(validation.ok){statusMode=mode;renderResult(validation.feedback,mode);status('Saved feedback on this exact '+(mode==='revision'?'revision':'answer')+' · kept in this browser.');return;}
+    if(validation.ok){
+     statusMode=mode;renderResult(validation.feedback,mode);status('Saved feedback on this exact '+(mode==='revision'?'revision':'answer')+' · kept in this browser.');
+     // Only separate result panels can show both reviews at once.
+     if(!revisionRoot||mode==='original')return;
+    }
    }
   }
   async function request(mode){
@@ -114,10 +120,19 @@
   }
   function change(event){if(event.target.dataset.reviewField==='task'){selected=event.target.value;chooseTask();}}
   function input(event){const field=event.target.dataset.reviewField;if(!multiple||!selected||!['revision','focus'].includes(field))return;if(field==='revision')scopedText=event.target.value.slice(0,15000);else scopedFocus=event.target.value.slice(0,500);scopedDirty=true;unsavedScopes.set(scopedKey(),{text:scopedText,focus:scopedFocus,token:scopedToken});revisionChanged();saveScoped();}
-  container.innerHTML=`<section class="en-card en-section"><h2>Get feedback here</h2><p>Ask for one specific improvement, revise in your own words, then check the change.</p>${multiple?`<label>Choose one submitted task <select class="en-input" data-review-field="task"><option value="">Choose a task…</option>${items.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select></label><p data-selected-task>Choose one task above.</p>`:`<p class="en-note">${esc(items[0]?.title||'This submitted response')}</p>`}<p class="en-note">When you ask, the selected task and your answer are sent to OpenAI; checking a change also sends your revision. Saved feedback is kept in this browser. Your original answer is unchanged.</p><div class="en-row"><button class="en-button main" data-review-action="original">Get feedback on my answer</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-result></div>${multiple?`<h3>Revision for the selected task only</h3><p class="en-note">The combined revision below is separate. Nothing is copied from it automatically.</p><label>One focus · optional<input class="en-input" data-review-field="focus" maxlength="500" disabled></label><label>Your own revised passage<textarea class="en-text" data-review-field="revision" maxlength="15000" disabled></textarea></label>`:''}${revisionRoot?'':'<div class="en-row"><button class="en-button" data-review-action="revision">Check my change</button></div>'}<p class="en-note">You can study something else at any time. A review never creates a score or completed block.</p></section>`;
-  if(revisionRoot){revisionRoot.innerHTML='<div class="en-row"><button class="en-button main" data-review-action="revision">Check my change</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-comparison></div>';revisionRoot.addEventListener('click',click);}
-  container.addEventListener('click',click);container.addEventListener('change',change);container.addEventListener('input',input);buttons();if(selected)loadCached();
-  return {destroy(){disposed=true;cancel('');container.removeEventListener('click',click);container.removeEventListener('change',change);container.removeEventListener('input',input);revisionRoot?.removeEventListener('click',click);},revisionChanged,isPending:()=>!!pending,matchesSource:originalMatches,hasUnsavedWork:()=>scopedDirty};
+  container.innerHTML=`<section class="en-card en-section en-request"><h2>One suggestion</h2>${multiple?`<label>Choose one submitted task <select class="en-input" data-review-field="task"><option value="">Choose a task…</option>${items.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select></label><p data-selected-task>Choose one task above.</p>`:`<p class="en-note">${esc(items[0]?.title||'This submitted response')}</p>`}<p class="en-note">When you ask, the selected task and your answer are sent to OpenAI. Checking a change also sends your revision and focus. Feedback stays in this browser.</p><div class="en-row"><button class="en-button main" data-review-action="original">Get feedback on my answer</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-result></div>${multiple?`<h3>Revision for the selected task only</h3><p class="en-note">The combined revision below is separate. Nothing is copied from it automatically.</p><label>One focus · optional<input class="en-input" data-review-field="focus" maxlength="500" disabled></label><label>Your own revised passage<textarea class="en-text" data-review-field="revision" maxlength="15000" disabled></textarea></label>`:''}${revisionRoot?'':'<div class="en-row"><button class="en-button" data-review-action="revision">Check my change</button></div>'}<p class="en-note">You can study something else at any time. A review never creates a score or completed block.</p></section>`;
+  if(revisionRoot){revisionRoot.innerHTML='<p class="en-note">To compare, send the task, original, focus and your revision to OpenAI.</p><div class="en-row"><button class="en-button main" data-review-action="revision">Check my change</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-comparison></div>';revisionRoot.addEventListener('click',click);}
+  container.addEventListener('click',click);container.addEventListener('change',change);container.addEventListener('input',input);buttons();
+  const cached=selected?loadCached():null;
+  // A deliberate request from the saved-answer screen can reuse an existing
+  // review. Navigation, cancellation or another request invalidates this one.
+  async function requestOriginal(){
+   const ticket=serial;
+   await cached;
+   if(!validView()||ticket!==serial||multiple||pending||displayed?.mode==='original')return;
+   return request('original');
+  }
+  return {requestOriginal,destroy(){disposed=true;cancel('');container.removeEventListener('click',click);container.removeEventListener('change',change);container.removeEventListener('input',input);revisionRoot?.removeEventListener('click',click);},revisionChanged,isPending:()=>!!pending,matchesSource:originalMatches,hasUnsavedWork:()=>scopedDirty};
  }
  return {mount,CACHE_KEY,SCOPED_KEY,hasUnsavedWork:()=>unsavedScopes.size>0};
 });

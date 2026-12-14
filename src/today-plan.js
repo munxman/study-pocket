@@ -32,6 +32,7 @@
 });
 if(typeof window!=='undefined'&&window.document){(()=>{
  const target=document.getElementById('today-plan');if(!target)return;
+ const options=document.getElementById('home-options');
  const welcome=document.getElementById('video-welcome'),prefKey='opitasku-video-guidance-v1';let prefs={};
  const feedbackNotice=document.getElementById('ielts-feedback-notice'),feedbackNoticeKey='opitasku-ielts-feedback-notice-v1';let feedbackNoticeDismissed=false;
  const planKey='opitasku-medical-guidance-v1';let planPrefs={},planError='';
@@ -42,7 +43,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  const readPlan=()=>{const latest=JSON.parse(localStorage.getItem(planKey)||'{}');if(!latest||typeof latest!=='object'||Array.isArray(latest))throw Error('Invalid preferences');return latest;};
  const savePlan=change=>{try{const next=change(readPlan());localStorage.setItem(planKey,JSON.stringify(next));planPrefs=next;planError='';return true;}catch{planError='Valikut ei saanud salvestada. Varasem töö jääb alles; õppimise lingid on avatud.';return false;}};
  function introduction(){if(!welcome)return;welcome.replaceChildren();welcome.hidden=!!prefs.welcomeDismissed;if(welcome.hidden)return;
-  const title=element('h2','Uus: videoselgitused on nüüd olemas');
+  const title=element('h2','Videoselgitused');
   const note=element('p','Kui mõni seos vajab tuge, pakun sinu vastuste põhjal sobivat videot. Pärast saad proovida uut näidet. Video on alati vabatahtlik.');
   const close=element('button','Selge','backup-secondary');close.type='button';close.addEventListener('click',()=>{prefs.welcomeDismissed=true;savePrefs();introduction();target.querySelector('a')?.focus();});
   welcome.append(title,note,close);
@@ -52,13 +53,77 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   let saved;try{saved=localStorage.getItem(feedbackNoticeKey);}catch{}
   feedbackNotice.hidden=feedbackNoticeDismissed||saved==='dismissed';feedbackNotice.replaceChildren();if(feedbackNotice.hidden)return;
   const dismiss=()=>{feedbackNoticeDismissed=true;try{const latest=localStorage.getItem(feedbackNoticeKey);if(latest===null||latest==='dismissed')localStorage.setItem(feedbackNoticeKey,'dismissed');}catch{}};
-  const title=element('h2','Uus: IELTS-i tagasiside siin äpis');
-  const note=element('p','Salvesta oma Writing- või kirja pandud Speaking-vastus. Küsi siin üht konkreetset parandussoovitust, muuda oma teksti ja kontrolli parandust. ChatGPT-sse pole vaja midagi kopeerida.');
-  const open=element('a','Proovin IELTS-i tagasisidet','backup-primary');open.href=href;open.addEventListener('click',dismiss);
+  const title=element('h2','IELTS-i tagasiside siin äpis');
+  const note=element('p','Salvesta Writing- või kirja pandud Speaking-vastus. Küsi üht soovitust ja proovi parandust samas äpis.');
+  const open=element('a','Proovin IELTS-i tagasisidet','backup-secondary');open.href=href;open.addEventListener('click',dismiss);
   const close=element('button','Selge · peida teade','backup-secondary');close.type='button';close.addEventListener('click',()=>{dismiss();feedbackNotice.hidden=true;target.querySelector('a')?.focus();});
   feedbackNotice.append(title,note,open,close,element('p','Tagasiside vajab internetti. Võid alati edasi õppida või valida teise aine.','backup-muted'));
  }
- function draw(){introduction();try{planPrefs=readPlan();}catch{planPrefs={};}const store=window.BackupStore;if(!store||store.corrupt()){target.hidden=true;feedbackIntroduction();return;}
+ // Navigation never writes guidance preferences. Only the labelled 24-hour
+ // control can defer a subject. Read the latest preferences on each click.
+ const names={ielts:'IELTS',biology:'Bioloogia',chemistry:'Keemia',physics:'Füüsika',maths:'Matemaatika'};
+ const sample={
+  speaking:['Räägi oma sõnadega. Tagasiside saamiseks dikteeri või kirjuta vastus.','Alustan rääkimist'],
+  writing:['Kirjuta oma vastus. Soovi korral saad ühe soovituse ja proovid parandust kohe.','Alustan kirjutamist'],
+  reading:['Loe lühikest teksti ja leia vastust toetav koht.','Alustan lugemist'],
+  listening:['Kuula lõiku ja kontrolli vastust.','Alustan kuulamist']
+ };
+ function homeCopy(r){
+  if(r.kind==='ielts-sample'&&Object.hasOwn(sample,r.skill)){
+   const [note,action]=sample[r.skill];
+   return ['IELTS '+r.skill[0].toUpperCase()+r.skill.slice(1),note,action];
+  }
+  if(r.kind==='resume')return [r.title,'Sinu senine töö on alles. Võid jätkata või valida teise aine.',r.timed?'Vaatan ajaproovi':'Jätkan'];
+  if(r.kind==='biology-practice')return ['IMAT · Biology','Proovi üht ülesannet ja vaata selgitust. Võid igal ajal peatuda.','Alustan bioloogiat'];
+  if(r.kind==='chemistry-skill')return ['Keemia','Proovi sama oskust teises ülesandes. Vajadusel ava selgitus või kalkulaator.','Proovin ülesannet'];
+  if(r.kind==='chemistry-practice')return ['Keemia','Alusta ühest küsimusest. Soovi korral saad vaadata näidet.','Alustan keemiat'];
+  return [r.title,r.reason,r.kind==='ielts-revision'?'Parandan üht mõtet':r.kind==='video-help'?'Vaatan selgitust':'Proovin seda sammu'];
+ }
+ function preferences(box,r,now){
+  const change=fn=>{
+   savePlan(latest=>{
+    if(latest.deferred!==undefined&&(!latest.deferred||typeof latest.deferred!=='object'||Array.isArray(latest.deferred)))throw Error('Invalid deferral');
+    const deferred={...latest.deferred};fn(deferred);return {...latest,deferred};
+   });
+   draw();target.querySelector('a')?.focus();
+  };
+  if(Object.hasOwn(names,r.subject)){
+   const delay=element('button',names[r.subject]+' · peidan soovituse 24 tunniks','home-postpone');
+   delay.type='button';
+   delay.addEventListener('click',()=>change(d=>{d[r.subject]=Date.now()+86400000;}));
+   box.append(delay);
+  }
+  for(const [subject,name] of Object.entries(names)){
+   const until=planPrefs.deferred?.[subject];
+   if(!Number.isSafeInteger(until)||until<=now)continue;
+   const show=element('button','Taastan soovituse · '+name,'backup-secondary');
+   show.type='button';
+   show.addEventListener('click',()=>change(d=>{
+    if(d[subject]!==until)return;
+    delete d[subject];
+    // Older home versions also stored a matching per-step timestamp.
+    for(const key of Object.keys(d))if(d[key]===until&&(
+     key.startsWith(subject+':')||key.startsWith('resume:hendrik-'+subject+'-')||
+     (subject==='ielts'&&key.startsWith('ielts-review:'))||
+     (subject==='biology'&&/^resume:hendrik-(?:imat-bio|bio-basics)-/.test(key))
+    ))delete d[key];
+   }));
+   box.append(show);
+  }
+ }
+ function resumeList(box,items){
+  if(!items.length)return;
+  const list=element('section',null,'home-resumes');
+  list.append(element('h2','Pooleli'));
+  const more=element('details',null,'home-older');more.append(element('summary','Veel pooleli töid'));
+  items.forEach((item,i)=>{
+   const a=element('a',item.title,'home-resume '+item.subject);a.href=item.href;
+   (i<2?list:more).append(a);
+  });
+  if(items.length>2)list.append(more);
+  box.append(list);
+ }
+ function draw(){introduction();try{planPrefs=readPlan();}catch{planPrefs={};}const store=window.BackupStore;if(!store||store.corrupt()){options?.replaceChildren();target.hidden=true;feedbackIntroduction();return;}
   const now=Date.now(),modules=store.snapshot().modules,bridge=window.ConceptLinks?.recommend(modules),bank=window.VIDEO_CONTENT;
   const due=bank&&window.VideoLinks?.recommendation(modules,bank,now);
   const help=window.TodayPlan.visibleHelp(bank&&window.VideoLinks?.suggestedHelp(modules,bank,now),prefs,now);
@@ -68,23 +133,35 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null,ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
   const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt}),r=plan?.primary||fallback;target.replaceChildren();
   feedbackIntroduction(plan?.ieltsFeedbackHref);
-  const label=element('p',plan?.focus&&r.subject==='ielts'?'IELTS ON PRAEGU ESIKOHAL':'JÄRGMINE SAMM MEDITSIINIÕPPE POOLE','backup-muted'),title=element('h2',r.title),reason=element('p',r.reason);
-  const start=element('a',r.kind==='resume'?'Jätkan':r.kind==='ielts-revision'?'Parandan üht mõtet':r.kind==='video-help'?'Vaatan selle seose selgitust':'Proovin seda sammu','backup-primary');start.href=r.href;
-  const note=element('p','Valik on sinu. Teised ained ja kahe minuti algus on allpool alati olemas.','backup-muted');
+  const openPanels=Array.from(options?.querySelectorAll?.('details[open]')||[],d=>d.className);
+  options?.replaceChildren();
+  const copy=homeCopy(r),label=element('p',plan?.focus&&r.subject==='ielts'?'IELTS ON PRAEGU ESIKOHAL':'SOOVITUS','home-label');
+  const title=element('h2',copy[0]),reason=element('p',copy[1]),start=element('a',copy[2],'backup-primary');start.href=r.href;
+  const city=document.getElementById('home-milan')?.content;
+  if(city)target.append(city.cloneNode(true));
   target.append(label,title,reason,start);
-  if(plan?.freshProduction){const fresh=element('a',plan.freshProduction.title,'backup-secondary');fresh.href=plan.freshProduction.href;target.append(fresh,element('p','Pooleli vastus ja tagasiside jäävad alles. Uue ülesande võid valida kohe.','backup-muted'));}
-  if(plan?.focus){
-   target.append(element('p','Valmistume esialgu 21. detsembri IELTS-iks. Järgmine soovitus lähtub sinu salvestatud tööst ja hoiab plaanis kõik neli oskust. Täpne broneering ja eksami vorm on veel kinnitamata.','backup-muted'));
-   const practice=element('a','Pikemad IELTS-i proovid ja kõik neli oskust','backup-secondary');practice.href='./ielts.html#practice';target.append(practice);
+  const extra=options||target;
+  if(plan?.freshProduction){
+   const fresh=element('a',plan.freshProduction.title,'backup-secondary');fresh.href=plan.freshProduction.href;
+   extra.append(fresh,element('p','Pooleli vastus ja tagasiside jäävad alles.','backup-muted'));
   }
-  if(planError){const warning=element('p',planError);warning.setAttribute('role','alert');target.append(warning);}
+  if(planError){const warning=element('p',planError);warning.setAttribute('role','alert');extra.append(warning);}
   if(plan){
-   const another=element('button','Valin teise sammu','backup-secondary');another.type='button';another.addEventListener('click',()=>{if(r.key==='choice'){document.getElementById('subject-choices')?.scrollIntoView({block:'start'});return;}savePlan(latest=>({...latest,deferred:{...(latest.deferred||{}),[r.key]:Date.now()+86400000,[r.subject]:Date.now()+86400000}}));draw();target.querySelector('a')?.focus();});target.append(another);
-   if(plan.resumes.length){const details=element('details'),summary=element('summary','Muu pooleli töö jääb alles');details.append(summary);for(const item of plan.resumes){const p=element('p'),a=element('a',item.title);a.href=item.href;p.append(a);details.append(p);}target.append(details);}
+   resumeList(extra,plan.resumes);
+   const more=element('details',null,'home-more');
+   more.append(element('summary','Soovituse valikud'));
+   if(plan.focus){
+    more.append(element('p','Valmistume esialgu 21. detsembri IELTS-iks. Täpne broneering ja eksami vorm on veel kinnitamata.','backup-muted'));
+   }
+   preferences(more,r,now);
+   extra.append(more);
+   if(plan.focus){
+    const practice=element('a','Pikemad IELTS-i proovid ja kõik neli oskust','home-practice');practice.href='./ielts.html#practice';extra.append(practice);
+   }
    const official=window.OfficialPractice?.suggest(modules,now,{model:window.MedicalPlan,bank,prefs:planPrefs,officialModel:window.SatOfficial,focus:plan.focus})||(!window.OfficialPractice&&!plan.focus&&plan.sat?{...plan.sat,id:'sat',action:'Vaata ametlikku SAT-i proovi',note:plan.sat.deviceNote}:null);
-   if(official){const box=element('aside',null,'today-sat-baseline'),title=element('h3',official.title),reason=element('p',official.reason),note=element('p',official.note,'backup-muted'),link=element('a',official.action,'backup-secondary');link.href=official.href;if(!official.local){link.target='_blank';link.rel='noopener noreferrer';}box.append(title,reason,note,link);
+   if(official){const box=element('details',null,'today-sat-baseline'),title=element('summary',official.title),reason=element('p',official.reason),note=element('p',official.note,'backup-muted'),link=element('a',official.action,'backup-secondary');link.href=official.href;if(!official.local){link.target='_blank';link.rel='noopener noreferrer';}box.append(title,reason,note,link);
     if(official.deviceHref){const devices=element('a','Milline seade sobib?');devices.href=official.deviceHref;devices.target='_blank';devices.rel='noopener noreferrer';box.append(devices);}
-    if(official.answersHref){const details=element('details'),summary=element('summary','Pärast lahendamist: vastused'),answers=element('a','Võrdlen TÜ vastustega');answers.href=official.answersHref;answers.target='_blank';answers.rel='noopener noreferrer';details.append(summary,answers);box.append(details);}
+    if(official.answersHref){const details=element('details',null,'home-official-answers'),summary=element('summary','Pärast lahendamist: vastused'),answers=element('a','Võrdlen TÜ vastustega');answers.href=official.answersHref;answers.target='_blank';answers.rel='noopener noreferrer';details.append(summary,answers);box.append(details);}
     const remember=(done)=>{if(official.id==='sat'&&window.SatOfficial){
       try{const latest=JSON.parse(localStorage.getItem(planKey)||'{}');if(!latest||typeof latest!=='object'||Array.isArray(latest))throw Error('Invalid preferences');
        const next=done?window.SatOfficial.markTestDone(latest,Date.now()):window.SatOfficial.snooze(latest,Date.now());localStorage.setItem(planKey,JSON.stringify(next));planPrefs=next;
@@ -93,7 +170,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
      }else{savePlan(latest=>({...latest,official:{...(latest.official||{}),[official.id]:done?{doneAt:Date.now()}:{until:Date.now()+7*86400000}},officialUntil:Date.now()+86400000}));}draw();};
     const later=element('button','Tuleta hiljem meelde','backup-secondary');later.type='button';later.addEventListener('click',()=>remember(false));
     const done=element('button','Olen proovi juba teinud','backup-secondary');done.type='button';done.addEventListener('click',()=>remember(true));
-    box.append(later);if(official.id!=='sat'||official.stage==='test')box.append(done);box.append(element('p',official.id==='sat'?'Proov, tulemuste ülevaade ja harjutuste valik jäävad alati SAT-i lehele. Linki avades ei märgita testi tehtuks.':'Lingid vajavad internetti. Valikud peidavad kutse selles brauseris; linki avades ega siin kinnitades ei salvestata testitulemust. Kõik ametlikud harjutused jäävad eksamiplaani.','backup-muted'));target.append(box);
+    box.append(later);if(official.id!=='sat'||official.stage==='test')box.append(done);box.append(element('p',official.id==='sat'?'Proov, tulemuste ülevaade ja harjutuste valik jäävad alati SAT-i lehele. Linki avades ei märgita testi tehtuks.':'Lingid vajavad internetti. Valikud peidavad kutse selles brauseris; linki avades ega siin kinnitades ei salvestata testitulemust. Kõik ametlikud harjutused jäävad eksamiplaani.','backup-muted'));extra.append(box);
    }
   }
   // Guided quantitative pages provide help for the exact selected skill.
@@ -102,9 +179,10 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   if(r.kind==='video-help'||sameResume){
    const box=element('div',null,'today-video-help');
    if(sameResume){box.append(element('p','Soovi korral aitab selle seose videoselgitus. Praegune samm jääb alles.'));const link=element('a','Vaatan sobivat selgitust','backup-secondary');link.href=help.href;box.append(link);}
-   const later=element('button','Praegu jätkan õppimist','backup-secondary');later.type='button';later.addEventListener('click',()=>{prefs.deferVideo={videoId:help.videoId,evidenceAt:help.evidenceAt,until:Date.now()+86400000};savePrefs();draw();target.querySelector('a')?.focus();});box.append(later);target.append(box);
+   const later=element('button','Praegu jätkan õppimist','backup-secondary');later.type='button';later.addEventListener('click',()=>{prefs.deferVideo={videoId:help.videoId,evidenceAt:help.evidenceAt,until:Date.now()+86400000};savePrefs();draw();target.querySelector('a')?.focus();});box.append(later);extra.append(box);
   }
-  target.append(note);target.hidden=false;
+  for(const panel of options?.querySelectorAll?.('details')||[])if(panel.className&&openPanels.includes(panel.className))panel.open=true;
+  target.hidden=false;
  }
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);

@@ -2,7 +2,13 @@
 (async()=>{
  const M=window.BackupModel,subscribers=new Map(),en=document.documentElement.lang==='en';
  const status=document.createElement('div');status.className='backup-status';status.setAttribute('role','status');status.id='backup-save-state';(document.querySelector('header')||document.body).insertAdjacentElement('afterend',status);
- const say=(et,eng,bad=false)=>{status.textContent=en?eng:et;status.dataset.error=String(bad);};
+ const say=(et,eng,bad=false,quiet=false)=>{
+  status.dataset.error=String(bad);status.dataset.studyUtility=String(quiet);
+  const statuses=document.querySelector('#study-connection-status');
+  if(quiet&&statuses&&status.parentNode!==statuses)statuses.append(status);
+  if(!quiet&&statuses&&status.parentNode===statuses)(document.querySelector('header')||document.body).insertAdjacentElement('afterend',status);
+  status.textContent=en?eng:et;
+ };
  let current=M.fresh(),db=null,blocked=false,pending=Promise.resolve(),persistedAt=0;
  const nativeRead=()=>{try{return localStorage.getItem(M.STORE);}catch{return null;}};
  const localWrite=d=>{try{localStorage.setItem(M.STORE,JSON.stringify(d));return true;}catch{return false;}};
@@ -13,7 +19,7 @@
  try{const saved=await tx('readonly');if(saved)mirror=M.parse(JSON.stringify(saved));}catch{}
  if(local&&mirror)current=M.merge(local,mirror,window.StudySyncModel.merge,Math.max(local.updatedAt,mirror.updatedAt));else if(local||mirror){current=local||mirror;blocked=false;}
  const notify=key=>{for(const fn of subscribers.get(key)||[])fn(M.clone(current.modules[key]));};
- const saved=()=>say('Salvestatud selles brauseris','Saved in this browser');
+ const saved=()=>say('Salvestatud selles brauseris','Saved in this browser',false,true);
  function persist(){
   const snapshot=M.clone(current),localOK=localWrite(snapshot);
   if(localOK){persistedAt=snapshot.updatedAt;saved();}else say('Salvestan seadmesse… hoia leht avatuna.','Saving to this device… keep this page open.');

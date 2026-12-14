@@ -34,8 +34,8 @@ class Element {
 }
 function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writeFailure = false, improvement = false, now = NOW} = {}) {
   const original = structuredClone(modules), local = new Map(Object.entries(prefs)), writes = [], subscriptions = {}, events = {};
-  const target = new Element('section'), welcome = new Element('section'), choices = new Element('div'), feedbackNotice = new Element('section');
-  const ids = {'today-plan': target, 'video-welcome': welcome, 'subject-choices': choices, 'ielts-feedback-notice':feedbackNotice};
+  const target = new Element('section'), options = new Element('div'), welcome = new Element('section'), choices = new Element('div'), feedbackNotice = new Element('section');
+  const ids = {'today-plan': target, 'home-options': options, 'video-welcome': welcome, 'subject-choices': choices, 'ielts-feedback-notice':feedbackNotice};
   let broken = corrupt;
   class Clock extends Date { static now() { return now; } }
   const context = {Date: Clock, Intl,
@@ -51,8 +51,8 @@ function screen({modules = {}, prefs = {}, corrupt = false, medical = true, writ
   if (improvement) context.IELTSImprovementModel = R;
   context.window = context; context.globalThis = context;
   vm.runInNewContext(script, context, {filename: 'today-plan.js'});
-  return {target, welcome, choices, feedbackNotice, modules, original, local, writes, location: context.location, pageshow:()=>events.pageshow(),storage:key=>events.storage({key}),
-    find: label => target.all().find(x => x.textContent === label),
+  return {target, options, welcome, choices, feedbackNotice, modules, original, local, writes, location: context.location, pageshow:()=>events.pageshow(),storage:key=>events.storage({key}),
+    find: label => [...target.all(),...options.all()].find(x => x.textContent === label),
     primary: () => target.children.find(x => x.tagName === 'a' && x.className === 'backup-primary'),
     refresh: key => subscriptions[key](),
     corrupt() { broken = true; events['backup-changed'](); }
@@ -66,13 +66,13 @@ function productive(kind, at) {
 test('IELTS focus is visible with a provisional date and longer options without starting any task', () => {
  const now=Date.parse('2026-11-30T10:00:00Z'),h=screen({now});
  assert.match(h.target.text(),/IELTS ON PRAEGU ESIKOHAL/);
- assert.match(h.target.text(),/esialgu 21\. detsembri/);
- assert.match(h.target.text(),/broneering ja eksami vorm on veel kinnitamata/);
+ assert.match(h.options.text(),/esialgu 21\. detsembri/);
+ assert.match(h.options.text(),/broneering ja eksami vorm on veel kinnitamata/);
  assert.match(h.primary().href,/ielts\.html\?guided=1&skill=/);
  assert.equal(h.find('Pikemad IELTS-i proovid ja kõik neli oskust').href,'./ielts.html#practice');
  assert.ok(h.find('Ava ametlik IELTS-i harjutus'));
  assert.deepEqual(h.modules,h.original);assert.equal(h.writes.length,0);
- h.find('Valin teise sammu').click();
+ h.find('IELTS · peidan soovituse 24 tunniks').click();
  assert.doesNotMatch(h.primary().href,/ielts/);
  assert.deepEqual(h.modules,h.original);
 });
@@ -103,15 +103,15 @@ test('home puts the medical next step before SAT and gives one primary recommend
   assert.equal(h.target.hidden, false);
   assert.equal(h.target.children.filter(x => x.tagName === 'a' && x.className === 'backup-primary').length, 1);
   assert.match(h.primary().href, /ielts\.html\?guided=1&skill=writing/);
-  assert.match(h.target.text(), /MEDITSIINIÕPPE/);
-  const pressure = h.target.all().find(x => x.tagName === 'a' && x.href?.includes('subject=physics'));
+  assert.match(html,/Meditsiiniõppe poole/);
+  const pressure = h.options.all().find(x => x.tagName === 'a' && x.href?.includes('subject=physics'));
   assert.match(pressure.href, /concept=pressure/);
   assert.deepEqual(h.modules, h.original); assert.equal(h.writes.length, 0);
 });
 
-test('choosing another step changes browser preference only and leaves all drafts and learner history intact', () => {
+test('explicit 24-hour postponement changes browser preference only and leaves all drafts and learner history intact', () => {
   const h = screen({modules: modules()}), original = structuredClone(h.modules);
-  h.find('Valin teise sammu').click();
+  h.find('IELTS · peidan soovituse 24 tunniks').click();
   assert.match(h.primary().href, /subject=chemistry/);
   assert.match(h.primary().href, /skill=dilution_amount_conservation/);
   assert.deepEqual(h.modules, original);
@@ -152,7 +152,7 @@ test('SAT invitation stays secondary and Later/done never manufacture a score, s
     const link = h.find('Vaata SAT-i proovi ja järgmist sammu');
     assert.equal(link.href, './sat-official.html');
     assert.equal(link.target, undefined, 'local guidance uses the same tab');
-    assert.match(h.target.text(), /iPhone’is saad jätkata/);
+    assert.match(h.options.text(), /iPhone’is saad jätkata/);
     h.find(action).click();
     if(action==='Tuleta hiljem meelde')assert.equal(h.find('Vaata SAT-i proovi ja järgmist sammu'), undefined);
     else assert.equal(h.location.href,'./sat-official.html');
@@ -194,16 +194,16 @@ test('Home SAT preferences preserve unreadable bytes and do not claim a failed s
   const state=modules();state[V.MODULE_ID]=satState();const before=structuredClone(state),h=screen({modules:state,...config});
   const original=h.local.get(PLAN_PREFS);h.find('Olen proovi juba teinud').click();
   assert.equal(h.local.get(PLAN_PREFS),original);assert.equal(h.location.href,undefined);
-  assert.match(h.target.text(),/Valikut ei saanud salvestada/);assert.ok(h.primary());
+  assert.match(h.options.text(),/Valikut ei saanud salvestada/);assert.ok(h.primary());
   assert.ok(h.find('Vaata SAT-i proovi ja järgmist sammu'));assert.deepEqual(state,before);
  }
 });
 
-test('Home back-cache and another-step preserve SAT choices saved after the page first loaded',()=>{
+test('Home back-cache and explicit postponement preserve SAT choices saved after the page first loaded',()=>{
  const state=modules(),h=screen({modules:state});
  const newer=S.saveReview({deferred:{physics:NOW+DAY}},['sat-linear-equation'],NOW-10);
  h.local.set(PLAN_PREFS,JSON.stringify(newer));
- h.find('Valin teise sammu').click();
+ h.find('IELTS · peidan soovituse 24 tunniks').click();
  const saved=JSON.parse(h.local.get(PLAN_PREFS));assert.deepEqual(saved.satReview,newer.satReview);
  assert.equal(saved.deferred.physics,NOW+DAY);assert.equal(saved.deferred.ielts,NOW+DAY);
  h.pageshow();assert.ok(h.find('Ava minu SAT-i järgmine samm'));assert.deepEqual(state,h.original);
@@ -226,12 +226,12 @@ test('corrupt local review storage retains study choices and falls back without 
  const h=screen({modules:modules(),improvement:true,prefs:{[R.KEY]:'{broken'}});
  assert.ok(h.primary());assert.match(h.primary().href,/ielts\.html/);
  assert.doesNotMatch(h.primary().href,/review=1/);assert.equal(h.local.get(R.KEY),'{broken');
- h.find('Valin teise sammu').click();assert.match(h.primary().href,/subject=chemistry/);
+ h.find('IELTS · peidan soovituse 24 tunniks').click();assert.match(h.primary().href,/subject=chemistry/);
 });
 
-test('new feedback invitation is discoverable above the next step without changing its priority or learning records',()=>{
+test('feedback invitation stays discoverable below the primary study action without changing its priority or learning records',()=>{
  const html=fs.readFileSync(require.resolve('../src/index.html'),'utf8');
- assert.ok(html.indexOf('id="ielts-feedback-notice"')<html.indexOf('id="today-plan"'));
+ assert.ok(html.indexOf('id="ielts-feedback-notice"')>html.indexOf('id="today-plan"'));
  const h=screen({modules:modules(),improvement:true});
  assert.equal(h.feedbackNotice.hidden,false);assert.match(h.feedbackNotice.text(),/IELTS-i tagasiside siin äpis/);
  assert.match(h.feedbackNotice.text(),/kirja pandud Speaking/);assert.match(h.feedbackNotice.text(),/internetti/);
@@ -298,12 +298,46 @@ test('home offers direct new production beside a saved productive draft without 
  draft.texts={'saved-writing':'My own draft must remain saved.'};
  const before=structuredClone(state),h=screen({modules:state,now});
  assert.ok(h.primary().href.includes('session='+encodeURIComponent(draft.id)));
- const fresh=h.target.all().find(n=>n.tagName==='a'&&n.href?.includes('practice=new'));
+ const fresh=h.options.all().find(n=>n.tagName==='a'&&n.href?.includes('practice=new'));
  assert.ok(fresh);assert.equal(fresh.className,'backup-secondary');
  assert.match(fresh.href,/skill=writing|skill=speaking/);
- assert.match(h.target.text(),/Pooleli vastus ja tagasiside jäävad alles/);
+ assert.match(h.options.text(),/Pooleli vastus ja tagasiside jäävad alles/);
  assert.deepEqual(state,before);assert.equal(h.writes.length,0);
- h.find('Valin teise sammu').click();assert.match(h.primary().href,/subject=chemistry/);
- assert.equal(h.target.all().some(n=>n.href?.includes('practice=new')),false);
+ h.find('IELTS · peidan soovituse 24 tunniks').click();assert.match(h.primary().href,/subject=chemistry/);
+ assert.equal(h.options.all().some(n=>n.href?.includes('practice=new')),false);
  assert.deepEqual(state,before);
+});
+
+test('the native subject picker and SAT stay available independently of the adaptive recommendation', () => {
+  const html = fs.readFileSync(require.resolve('../src/index.html'), 'utf8');
+  const picker = html.match(/<details id="subject-choices">([\s\S]*?)<\/details>/)[1];
+  assert.match(picker, /Valin aine<\/summary>/);
+  assert.equal((picker.match(/<a href=/g) || []).length, 8);
+  assert.doesNotMatch(picker, /<button|onclick|defer/);
+  assert.match(html, /id="sat-home-title" href="\.\/sat\.html"/);
+  assert.match(fs.readFileSync(require.resolve('../src/pocket-home.css'), 'utf8'), /\.pocket-home \[hidden\]\s*\{display:none!important/);
+  const h = screen({modules: modules()});
+  h.pageshow();
+  assert.equal(h.writes.length, 0);
+  h.corrupt();
+  assert.equal(h.target.hidden, true);
+  assert.equal(h.options.children.length, 0);
+});
+
+test('one click restores the hidden subject without touching saved work or unrelated preferences', () => {
+  const h = screen({modules: modules()});
+  const first = h.primary().href;
+  h.find('IELTS · peidan soovituse 24 tunniks').click();
+  assert.notEqual(h.primary().href, first);
+  assert.deepEqual(JSON.parse(h.local.get(PLAN_PREFS)).deferred, {ielts: NOW+DAY});
+  h.find('Taastan soovituse · IELTS').click();
+  assert.equal(h.primary().href, first);
+  assert.deepEqual(JSON.parse(h.local.get(PLAN_PREFS)).deferred, {});
+  assert.deepEqual(h.modules, h.original);
+  const keep = {physics: NOW+DAY, 'ielts:other': NOW+2*DAY};
+  const prefs = {satReview: {enabled:true}, deferred: {...keep, ielts: NOW+DAY, 'ielts:writing': NOW+DAY, 'ielts-review:old': NOW+DAY}};
+  const old = screen({modules: modules(), prefs:{[PLAN_PREFS]: JSON.stringify(prefs)}});
+  old.find('Taastan soovituse · IELTS').click();
+  assert.deepEqual(JSON.parse(old.local.get(PLAN_PREFS)), {satReview: prefs.satReview, deferred: keep});
+  assert.deepEqual(old.modules,old.original);
 });

@@ -16,7 +16,8 @@ class Element extends Emitter{
  removeAttribute(key){delete this.attributes[key];}
  append(...items){for(const item of items){if(item&&typeof item!=='string')item.parentNode=this;this.children.push(item);}}
  appendChild(item){this.append(item);return item;}
- focus(){}
+ focus(){this.focused=true;}
+ scrollIntoView(options){this.scrollOptions=options;}
  async click(){if(this.disabled)return;await this.onclick?.({target:this});this.emit('click');}
  prepend(...items){for(const item of items)if(item&&typeof item!=='string')item.parentNode=this;this.children.unshift(...items);}
  insertAdjacentElement(where,node){if(where==='afterend'&&this.parentNode){const siblings=this.parentNode.children;node.parentNode=this.parentNode;siblings.splice(siblings.indexOf(this)+1,0,node);}else this.append(node);}
@@ -38,6 +39,8 @@ async function harness({waiting=false,initial=false,installing=false,offline=fal
  if(initial){reg.active=null;reg.installing=new Worker('installing');}if(installing)reg.installing=new Worker('installing');if(waiting)reg.waiting=new Worker('installed');reg.failUpdate=offline;
  sw.controller=initial?null:reg.active;sw.register=async()=>reg;sw.ready=Promise.resolve(reg);
  const body=new Element('body'),header=new Element('header');body.append(header);doc.body=body;doc.hidden=false;Object.defineProperty(doc,'visibilityState',{get:()=>doc.hidden?'hidden':'visible'});doc.documentElement={lang:'et'};doc.createElement=tag=>new Element(tag);doc.querySelector=selector=>selector==='header'?header:body.querySelector(selector);doc.querySelectorAll=selector=>body.querySelectorAll(selector);
+ const jump=new Element('a');jump.href='#study-settings';header.append(jump);body.append(new Element('main'));
+ doc.querySelectorAll=selector=>selector==='a[href="#study-settings"]'?[jump]:body.querySelectorAll(selector);
  const intervals=new Map(),timeouts=new Map(),session=new Map();let timer=0;
  class Clock extends Date{static now(){return now;}}
  class Channel{constructor(){this.port1={onmessage:null,close(){}};this.port2={postMessage:data=>this.port1.onmessage?.({data}),close(){}};}}
@@ -59,10 +62,35 @@ async function harness({waiting=false,initial=false,installing=false,offline=fal
 }
 test('a ready waiting update has a visible nonblocking reminder without auto-activation',async()=>{
  const h=await harness({waiting:true});assert.ok(h.notice);assert.equal(h.notice.hidden,false);assert.match(h.notice.textContent,/Uuendus on valmis/);assert.ok(h.findButton('Uuenda'));assert.ok(h.findButton('Hiljem'));assert.equal(h.notice.getAttribute('aria-modal'),null);
- assert.equal(h.installCalls,0);assert.equal(h.activateCalls,0);assert.equal(h.reloads,0);assert.equal(h.findButton('Uuenda').dataset.updateReady,'true');
+ assert.equal(h.installCalls,0);assert.equal(h.activateCalls,0);assert.equal(h.reloads,0);assert.equal(h.findButton('Uuenda',h.body.querySelector('.backup-tools')).dataset.updateReady,'true');
+});
+test('settings follow practice and the header shortcut opens them without changing routes',async()=>{
+ const h=await harness({waiting:true}),settings=h.body.querySelector('#study-settings'),main=h.body.querySelector('main');
+ assert.ok(h.body.children.indexOf(settings)>h.body.children.indexOf(main));
+ assert.equal(settings.tagName,'DETAILS');assert.ok(!settings.open);
+ assert.ok(settings.querySelector('.backup-tools'));
+ assert.equal(h.notice.parentNode,h.body);assert.equal(h.notice.hidden,false);
+ const jump=h.body.querySelector('header').querySelector('a');
+ let handled=false;jump.emit('click',{preventDefault(){handled=true;}});
+ assert.equal(handled,true);assert.equal(settings.open,true);
+ assert.equal(settings.querySelector('summary').focused,true);assert.equal(settings.scrollOptions.block,'start');
+ assert.equal(h.activateCalls,0);assert.equal(h.reloads,0);
+});
+test('sync controls stay in the panel while pending and failed uploads surface outside it',async()=>{
+ const h=await harness(),settings=h.body.querySelector('#study-settings'),sync=new Element('section');
+ const warning=h.body.querySelector('.backup-sync-warning');
+ h.win.PocketSettings.syncStatus(sync,'');
+ assert.equal(sync.parentNode,settings.querySelector('#study-connection-status'));assert.ok(warning.hidden);
+ for(const issue of ['Pending upload','Could not save']){
+  h.win.PocketSettings.syncStatus(sync,issue);
+  assert.equal(warning.hidden,false);assert.equal(warning.parentNode,h.body);assert.ok(warning.textContent.includes(issue));
+ }
+ assert.ok(!settings.open);await warning.querySelector('button').click();assert.ok(settings.open);
+ h.win.PocketSettings.syncStatus(sync,'');assert.ok(warning.hidden);assert.ok(!warning.textContent.includes('Could not save'));
+ assert.equal(settings.querySelectorAll('section').length,1);assert.equal(h.activateCalls,0);
 });
 test('Later hides the reminder but preserves the manual toolbar action and study state',async()=>{
- const h=await harness({waiting:true});await h.click('Hiljem');assert.equal(h.notice.hidden,true);assert.ok(h.findButton('Uuenda'));assert.equal(h.reloads,0);assert.equal(h.flushCalls,0);
+ const h=await harness({waiting:true});await h.click('Hiljem');assert.equal(h.notice.hidden,true);assert.ok(h.findButton('Uuenda',h.body.querySelector('.backup-tools')));assert.equal(h.reloads,0);assert.equal(h.flushCalls,0);
  await h.event(h.win,'online');await h.event(h.doc,'visibilitychange');assert.equal(h.notice.hidden,true,'foreground does not immediately nag after Later');assert.equal(h.activateCalls,0);
  await h.advance(31*60000);assert.equal(h.notice.hidden,false,'a still-ready update can be offered after the dismissal interval');
 });
@@ -96,7 +124,7 @@ test('unsaved or unreadable study data prevents reminder-triggered activation',a
 test('Later works on the current page when session storage is unavailable',async()=>{
  const h=await harness({waiting:true,storageUnavailable:true});await h.click('Hiljem');assert.equal(h.notice.hidden,true);
  await h.event(h.win,'online');await h.advance(60000);assert.equal(h.notice.hidden,true);assert.ok(h.findButton('Uuenda'));assert.equal(h.activateCalls,0);
- await h.click('Uuenda');assert.equal(h.activateCalls,1);assert.equal(h.reloads,1);
+ await h.click('Uuenda',h.body.querySelector('.backup-tools'));assert.equal(h.activateCalls,1);assert.equal(h.reloads,1);
 });
 test('background checks skip network updates while hidden or offline, then resume on reconnect',async()=>{
  const h=await harness();h.doc.hidden=true;await h.advance(16*60000);await h.event(h.win,'online');assert.equal(h.reg.updateCalls,0);
