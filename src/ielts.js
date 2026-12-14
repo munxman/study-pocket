@@ -256,13 +256,15 @@ function visualHTML(v){
 }
 function renderWriting(a,ts){return `<div class="en-grid">${ts.map(t=>`<section class="en-card"><span class="en-pill">${guidedSessionId===a.id&&a.mode!=='full'?'Short Writing · part of your own answer':t.kind==='task1'?'Task 1 · at least 150 words · about 20 minutes':'Task 2 · at least 250 words · about 40 minutes'}</span><h2>${esc(t.title)}</h2><p>${esc(t.prompt)}</p>${visualHTML(t.visual)}${productionRepeatNote(a,t)}${a.mode!=='full'&&t.shortPractice?`<p class="en-alert"><strong>This short block:</strong> ${esc(t.shortPractice)}</p>`:''}${a.mode!=='full'?'<p class="en-alert">This short block is for planning and part of your answer. It will not establish a Writing band.</p>':''}<label for="text-${esc(t.id)}"><strong>Your own response</strong></label><textarea class="en-text" id="text-${esc(t.id)}" data-text="${esc(t.id)}" spellcheck="${a.timed?'false':'true'}" autocomplete="off" autocorrect="off" autocapitalize="off" maxlength="15000" placeholder="Write your own response here…">${esc(a.texts[t.id]||'')}</textarea><p class="en-note en-draft-count" data-wordcount="${esc(t.id)}">${E.words(a.texts[t.id])} words · draft saved as you type</p></section>`).join('')}</div><section class="en-card en-section"><p>The app does not write your answer or assign an automatic band. After saving, choose feedback or revise on your own. Use invented names rather than personal identifiers.</p><div class="en-actions">${button('Save my response & review','submit','','main')}</div></section>`;}
 function speakingPrompt(t,phase){if(phase==='part1')return `<h2>Part 1 · familiar topics</h2><ul>${t.part1.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;if(phase==='part3')return `<h2>Part 3 · develop your ideas</h2><ul>${t.part3.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;return `<h2>Part 2 · ${phase==='prep'?'prepare for one minute':'speak for up to two minutes'}</h2><p>${esc(t.part2.prompt)}</p><ul>${t.part2.bullets.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`;}
-function renderSpeaking(a,t){
+function speakingCue(a,t){
  const prep=a.phase==='prep';
  const phaseControl=prep?button('Start 2-minute timer','next-phase','','main'):a.mode==='full'&&a.phase!=='part3'?button('Next part','next-phase'):'';
+ return speakingPrompt(t,a.phase)+phaseControl;
+}
+function renderSpeaking(a,t){
  return `<div class="en-grid en-speaking"><section class="en-card en-cue">
  <p class="en-clock" id="en-phase-time"></p>
- ${speakingPrompt(t,a.phase)}
- ${phaseControl}
+ <div id="en-speaking-cue" data-session="${esc(a.id)}" data-task="${esc(t.id)}">${speakingCue(a,t)}</div>
  <p class="en-note">The timer does not record you.${a.mode==='full'?'':' You can keep speaking when it ends.'} Note a few keywords, then speak aloud. Give a reason and a specific example.</p>
  ${productionRepeatNote(a,t)}
  </section><section class="en-card en-voice"><h2>Want feedback on your words?</h2>
@@ -446,7 +448,20 @@ async function play(){const a=current(),t=tasks(a)[a.index];if(!a||a.audioProgre
  p.addEventListener('ended',()=>{progress.ended=true;a.audioProgress[t.id]=progress;a.updatedAt=Date.now();save();const el=document.getElementById('en-audio-status');if(el)el.textContent='Recording finished. Check your answers and submit when ready.';if(a.mode==='full'&&a.index<tasks(a).length-1&&view==='session'){a.index++;save();renderSession();play();}});
  p.addEventListener('error',()=>{const b=document.querySelector('[data-action="play"]');if(b)b.disabled=false;message('Audio could not load. Your answers are saved. Check the connection and try again.');});
  try{await p.play();progress.started=true;a.audioProgress[t.id]=progress;save();document.querySelector('[data-action="play"]').disabled=true;}catch{message('Playback did not start. Tap Play again; your attempt is still open.');}}
-function nextPhase(){const a=current();if(!a||a.kind!=='speaking')return;const map={part1:['prep',60],prep:['talk',120],talk:['part3',240]};if(a.mode!=='full'&&a.phase!=='prep'){message('Your speaking turn is complete. Save your response when ready.');return;}const next=map[a.phase];if(!next)return;a.phase=next[0];a.phaseDeadline=Date.now()+next[1]*1000;a.updatedAt=Date.now();save();renderSession();}
+function nextPhase(){
+ const a=current();
+ if(view!=='session'||a?.kind!=='speaking'||a.status!=='active'||a.completedAt)return;
+ const cue=document.getElementById('en-speaking-cue'),t=tasks(a)[0];
+ if(!cue||!t||cue.dataset.session!==a.id||cue.dataset.task!==t.id)return;
+ const map={part1:['prep',60],prep:['talk',120],talk:['part3',240]};
+ if(a.mode!=='full'&&a.phase!=='prep'){message('Your speaking turn is complete. Save your response when ready.');return;}
+ const next=map[a.phase];if(!next)return;
+ a.phase=next[0];a.phaseDeadline=Date.now()+next[1]*1000;a.updatedAt=Date.now();save();
+ // Keep the transcript, selection, dictation and recording controls mounted.
+ cue.innerHTML=speakingCue(a,t);
+ tick();
+ return true;
+}
 function tick(){if(view!=='session')return;const a=current();if(!a||a.status!=='active'||a.completedAt)return;const left=Math.max(0,a.deadline-Date.now()),el=document.getElementById('en-timer');if(el)el.textContent=`${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,'0')}`;
  if(!left&&a.timed){submit(true);return;}if(!left){const n=document.getElementById('en-timer-note');if(n)n.textContent='Your short block time is up. Finish when ready, or keep going.';}
  if(a.kind==='speaking'){const p=document.getElementById('en-phase-time'),seconds=Math.max(0,Math.ceil((a.phaseDeadline-Date.now())/1000));if(p)p.textContent=`${a.phase==='prep'?'Preparation':'This part'}: ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} remaining.${!seconds?' You can move on or save your response.':''}`;if(!seconds&&(a.phase==='prep'||a.mode==='full'&&a.phase!=='part3'))nextPhase();}
@@ -483,7 +498,7 @@ main.addEventListener('click',async e=>{const b=e.target.closest('button[data-ac
  if(action==='part'){disposePlayer();E.edit(state,'index',Number(b.dataset.index));save();renderSession();return;}
  if(action==='submit'){if(recorder?.state==='recording'){stopRecording();message('Recording is saving. Press Save my response again in a moment.');return;}submit();return;}
  if(action==='play'){await play();return;}if(action==='record'){await record();return;}if(action==='stop-record'){stopRecording();return;}if(action==='next-phase'){
-  nextPhase();
+  if(!nextPhase())return;
   // A tap can scroll the start button into view under a short viewport.
   // Show the new clock without interrupting typing on automatic phase changes.
   document.getElementById('en-phase-time')?.scrollIntoView({block:'nearest'});

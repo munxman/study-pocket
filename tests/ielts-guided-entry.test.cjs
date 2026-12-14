@@ -25,10 +25,23 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
   IELTSAudioStorage:{createRecordingStore(){return {purgeExpired:async()=>{},record:async()=>null,keys:async()=>[]};}},
   document:{hidden:false,activeElement:null,getElementById(id){if(!nodes.has(id))nodes.set(id,node(id));return nodes.get(id);},querySelectorAll(){return [];},querySelector(){return null;},addEventListener(){},dispatchEvent(){return true;}},
   location,history:{replaceState(_s,_t,path){url=new URL(path,url);}},navigator:{clipboard:{async writeText(text){copied.push(text);}}},Date:Clock,Intl,URL,URLSearchParams,Blob,
-  setInterval(){},clearTimeout(){},setTimeout(){return 1;},addEventListener(type,fn){events[type]=fn;},removeEventListener(){}};
+  setInterval(fn,ms){if(ms===1000)events.tick=fn;},clearTimeout(){},setTimeout(){return 1;},addEventListener(type,fn){events[type]=fn;},removeEventListener(){}};
+ // Model the browser replacing child nodes and losing textarea focus on a
+ // whole-session redraw. Editing just the cue leaves its siblings intact.
+ let markup='';
+ Object.defineProperty(main,'innerHTML',{get:()=>markup,set(html){
+  markup=html;
+  if(nodes.get('speaking-text')===context.document.activeElement)context.document.activeElement=null;
+  for(const id of ['speaking-text','en-speaking-cue'])nodes.delete(id);
+  const field=html.match(/<textarea id="speaking-text"[^>]*data-text="([^"]+)"[^>]*>([^<]*)<\/textarea>/);
+  if(field)nodes.set('speaking-text',{...node('speaking-text'),dataset:{text:field[1]},value:field[2],matches:s=>s.includes('textarea')});
+  const cue=html.match(/id="en-speaking-cue" data-session="([^"]+)" data-task="([^"]+)"/);
+  if(cue)nodes.set('en-speaking-cue',{...node('en-speaking-cue'),dataset:{session:cue[1],task:cue[2]}});
+ }});
  context.window=context;
  await vm.runInNewContext(SCRIPT,context,{filename:'ielts.js'});
  return {main,rows,writes,nodes,directMounts,
+  tickAt(now){clock=now;events.tick();},focusTranscript(){return context.document.activeElement=nodes.get('speaking-text');},focused:()=>context.document.activeElement,
   async reviewClick(action,editor=false,focusMode){const holder=nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback');holder.events.click?.({target:{closest:()=>({dataset:{reviewAction:action,reviewFocusMode:focusMode}})}});for(let i=0;i<8;i++)await new Promise(setImmediate);},
   reviewNode(selector,editor=false){return nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback').querySelector(selector);},localRows,localWrites,copied,localStore,failLocalWrites(value=true){localWritesFail=value;},notebook:()=>JSON.parse(localRows.get(R.KEY)||'null'),state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
   async click(action,data={}){await main.events.click({target:{closest:selector=>selector==='button[data-action]'?{dataset:{action,...data}}:null}});},
@@ -638,6 +651,57 @@ test('direct Part 2 opens on the cue and phase clock, with a timer-only choice a
  assert.equal(h.active().phase,'talk');assert.equal(h.active().phaseDeadline,NOW+120000);
  assert.equal(!!h.active().recorded,false);assert.equal(h.main.scrolls.length,1);
  assert.equal(h.nodes.get('en-phase-time').scrolls.at(-1).block,'nearest');
+});
+test('automatic Speaking phases retain the focused transcript and selection in short and full practice',async()=>{
+ for(const full of [false,true]){
+  const h=await screen(full?{}:{search:'?guided=1&skill=speaking&practice=next'});
+  if(full)await h.click('start',{kind:'speaking',mode:'full'});
+  const first=h.active(),field=h.focusTranscript(),scrolls=h.main.scrolls?.length;
+  field.value='One synthetic idea';field.selectionStart=4;field.selectionEnd=13;
+  h.main.events.input({target:field});
+  const phases=full?[['prep',60,/prepare for one minute/],['talk',120,/speak for up to two minutes/],['part3',240,/develop your ideas/]]:[['talk',120,/speak for up to two minutes/]];
+  for(const [phase,duration,prompt] of phases){
+   const boundary=h.active().phaseDeadline;
+   h.tickAt(boundary);
+   assert.equal(h.active().phase,phase);
+   assert.equal(h.focused(),field,'the timer must not remove focus from the transcript');
+   assert.equal(h.nodes.get('speaking-text'),field);
+   assert.deepEqual([field.selectionStart,field.selectionEnd],[4,13]);
+   assert.equal(h.active().texts[first.taskIds[0]],field.value);
+   assert.equal(h.active().phaseDeadline,boundary+duration*1000);
+   assert.equal(h.active().deadline,first.deadline);
+   const cue=h.nodes.get('en-speaking-cue').innerHTML;
+   assert.match(cue,prompt);
+   assert.equal(cue.includes('Start 2-minute timer'),phase==='prep');
+   assert.equal(cue.includes('Next part'),full&&phase==='talk');
+   assert.ok(h.nodes.get('en-phase-time').textContent.includes(duration/60+':00 remaining.'));
+   assert.equal(h.nodes.get('en-phase-time').scrolls,undefined);
+   assert.equal(h.main.scrolls?.length,scrolls);
+  }
+  field.value+=' after the phase change';h.main.events.input({target:field});
+  assert.equal(h.active().texts[first.taskIds[0]],field.value);
+  if(full){
+   h.tickAt(first.deadline);
+   const saved=h.state().sessions.find(a=>a.id===first.id);
+   assert.equal(saved.timedOut,true);assert.equal(saved.completedAt,first.deadline);
+   assert.equal(saved.texts[first.taskIds[0]],field.value);
+  }else{
+   h.tickAt(first.deadline+1000);
+   assert.equal(h.active().status,'active');assert.equal(h.focused(),field);
+   await h.click('pause');h.tickAt(first.deadline+2000);
+   assert.equal(h.active().status,'paused');assert.equal(h.active().texts[first.taskIds[0]],field.value);
+  }
+ }
+});
+test('a stale Speaking cue cannot advance another session or task',async()=>{
+ for(const key of ['session','task']){
+  const h=await screen({search:'?guided=1&skill=speaking&practice=next'}),first=h.active(),writes=h.writes.length;
+  h.nodes.get('en-speaking-cue').dataset[key]='unrelated';
+  await h.click('next-phase');
+  h.tickAt(first.phaseDeadline);
+  assert.deepEqual(h.active(),first);assert.equal(h.writes.length,writes);
+  assert.equal(h.nodes.get('en-phase-time').scrolls,undefined);
+ }
 });
 test('single saved text has one explicit feedback request, a self-revision path and immediate exits',async()=>{
  for(const kind of ['writing','speaking']){
