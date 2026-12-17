@@ -2,6 +2,9 @@
 .study-encouragement-feedback { border-inline-start: 4px solid #167c72; padding: .75rem 1rem; background: #edf6ee; border-radius: 0 .5rem .5rem 0; }
 .study-hug { box-sizing: border-box; max-width: 100%; padding: 1.25rem; margin-block: 1rem; border: 1px solid #dbbcb6; border-radius: 1rem; background: #fff3ef; text-align: center; }
 .study-hug[hidden] { display: none; }
+.study-hug-small { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:.45rem .8rem; background:#f0f7f1; border-color:#d6e5db; text-align:left; }
+.study-hug-small .study-hug-message { flex:1 1 13rem; font-size:.96rem; font-weight:550; margin:.25rem 0; line-height:1.45; }
+.study-hug-small button[data-encouragement-action] { font-size:.88rem; background:transparent; color:#215d51; border:none; padding:4px; text-decoration:underline; text-underline-offset:3px; }
 .study-hug-emoji { font-size: clamp(2.75rem, 12vw, 4.75rem); line-height: 1.35; overflow-wrap: anywhere; }
 .study-hug-message { margin-block: .75rem; font-size: 1.15rem; font-weight: 650; }
 .study-hug-note, .study-encouragement-settings p { font-size: .9rem; line-height: 1.5; }

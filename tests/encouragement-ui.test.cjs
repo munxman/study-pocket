@@ -321,3 +321,43 @@ test('winter humour can follow either scored outcome without a failure or destin
   assert.equal(f.calls(),1);assert.equal(f.saved().photoDay,'2026-11-27');
  }
 });
+
+test('seasonal congratulations use the existing optional slot once per paired browser without a mark',()=>{
+  const f=fixture({time:at('2026-12-17'),paired:()=>true,roll:.9});
+  assert.doesNotMatch(f.api.render(f.args('old')),/proovieksami/);
+  const html=f.complete('fresh');
+  assert.match(html,/matemaatika proovieksami/);
+  assert.match(html,/study-hug-small/);
+  assert.doesNotMatch(html,/\d+\s*\/\s*100|🤗|<img/);
+  assert.deepEqual(f.writes,[KEY]);assert.equal(f.calls(),0);
+  assert.doesNotMatch(f.complete('extra'),/proovieksami/);
+  f.time('2026-12-18');
+  const reload=create(f.options);
+  reload.completed('later');
+  assert.doesNotMatch(reload.render(f.args('later')),/proovieksami/);
+  assert.equal(f.saved().winterGreeting,true);
+});
+
+test('no seasonal personal message for guests, unpaired, unavailable or disabled browsers or outside its window',()=>{
+  const opts={time:at('2026-12-18'),paired:()=>true,roll:.9};
+  for (const x of [{paired:()=>false},{paired(){throw Error('unavailable');}},{time:at('2027-01-01')},{storage:{getItem:()=>null,setItem(){throw Error('full');}}}]) {
+    assert.doesNotMatch(fixture({...opts,...x}).complete('example'),/proovieksami/);
+  }
+  const f=fixture(opts);
+  for (const extra of [{participant:'guest'},{id:'trial-unknown'},{paper:true},{stage:'question'}]) {
+    assert.doesNotMatch(f.complete('x'+JSON.stringify(extra),{session:{stage:'done',completedAt:opts.time,...extra}}),/proovieksami/);
+  }
+  assert.equal(f.writes.length,0);
+  for(const settings of [{enabled:false},{pauseUntil:'2026-12-19'}]){
+    const g=fixture(opts);
+    g.values.set(KEY,JSON.stringify({version:1,enabled:true,decidedDay:null,shownDay:null,pauseUntil:null,consecutive:0,...settings}));
+    assert.doesNotMatch(g.complete('new'),/proovieksami/);
+  }
+});
+
+test('a Milan line occasionally replaces a greeting and respects the same daily limit',()=>{
+  const f=fixture({roll:.45});
+  assert.match(f.complete('one'),/Milano poole/);
+  assert.doesNotMatch(f.complete('two'),/Milano poole/);
+  assert.equal(f.calls(),1);
+});

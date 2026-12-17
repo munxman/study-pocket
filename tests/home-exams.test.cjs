@@ -1,0 +1,91 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const plan = require('../src/medical-plan.js');
+const {dates} = require('../src/exam-plan-content.js');
+const {calendar,install} = require('../src/home-exams.js');
+const focus = plan.ieltsFocus;
+const show = (day, confirmed, hidden=false) => calendar(day,dates,focus,confirmed,hidden);
+
+test('tentative planning, official sittings, deadlines and unknown dates are never personal countdowns', () => {
+  const view=show('2026-12-17');
+  assert.equal(view.items[0].status,'planning');
+  assert.equal(view.line,'');
+  assert.equal(show('2026-12-17','2026-12-20').line,'');
+  assert.equal(show('2026-12-17',focus.endsOn,true).line,'');
+  assert.deepEqual(view.items.map(x=>x.id),['ielts','estonian-exam','maths-exam']);
+  const other=[{id:'sat',status:'confirmed',date:'2027-01-03',kind:'exam'}, {...dates.find(d=>d.id==='maths-exam'),date:'2027-02-29'}];
+  assert.deepEqual(calendar('2027-01-01',other,focus).items,[]);
+  assert.equal(show('2027-01-15',focus.endsOn).line,'');
+});
+
+test('one nearest exam, final two days with no numbers, no overdue or catch-up state',()=>{
+  const tomorrow=show('2026-12-20',focus.endsOn);
+  assert.match(tomorrow.line,/homme/);
+  assert.match(show('2026-12-17',focus.endsOn).line,/21\. detsember · 4 päeva/);
+  for (const [i,word] of ['ülehomme','homme','täna'].entries()) {
+    const {line}=show('2026-12-'+(19+i),focus.endsOn);
+    assert.ok(line.includes(word)); assert.match(line,/Võta rahulikult/);
+    assert.doesNotMatch(line,/[0-9!]/);
+  }
+  assert.equal(show('2026-12-22',focus.endsOn).line,'');
+  assert.equal(show('2027-02-28').line,'');
+  assert.match(show('2027-03-01').line,/42 päeva/);
+  const two=show('2027-04-10');
+  assert.equal(two.items.length,2);
+  assert.match(two.line,/Eesti keele riigieksam ülehomme/);
+  assert.doesNotMatch(two.line,/Matemaatika/);
+  assert.match(show('2027-04-13').line,/Matemaatika riigieksam/);
+  assert.deepEqual(show('2027-05-20'),{items:[],line:''});
+});
+
+test('Tallinn dates at midnight and the spring DST transition use calendar days',()=>{
+  const at=t=>show(plan.day(Date.parse(t)),focus.endsOn);
+  assert.match(at('2026-12-18T21:59:59Z').line,/3 päeva/);
+  assert.match(at('2026-12-18T22:00:00Z').line,/ülehomme/);
+  assert.match(at('2027-03-28T20:59:59Z').line,/15 päeva/);
+  assert.match(at('2027-03-28T21:00:00Z').line,/14 päeva/);
+});
+
+function fixture(fail=false){
+  const events={}, data=new Map(), listeners={}, nodes={}, writes=[];
+  function element(id){return {id,textContent:'',children:[],addEventListener(key,fn){listeners[id]=fn;},
+    replaceChildren(){this.children=[];}, append(...children){this.children.push(...children);},
+    remove(){delete nodes.hint;},after(node){nodes.hint=node;}};}
+  const doc={hidden:false,getElementById:id=>nodes[id]??=element(id),createElement:element,
+    addEventListener:(e,fn)=>events[e]=fn};
+  doc.getElementById('today-plan').querySelector=q=>q==='h2'?doc.getElementById('heading'):nodes.hint;
+  const root={document:doc,MedicalPlan:{day:()=>root.today,ieltsFocus:focus},today:'2026-12-17',
+    ExamPlanContent:{dates},localStorage:{getItem:k=>data.get(k)??null,setItem(k,v){
+      if(fail)throw Error('quota');writes.push(k);data.set(k,v);
+    }},setInterval:fn=>events.tick=fn,addEventListener:(e,fn)=>events[e]=fn};
+  install(root);
+  return {nodes,events,data,root,writes,choose(id,value){nodes[id].checked=value;listeners[id]();}};
+}
+
+test('no automatic storage write, reversible confirmation and quiet setting persist across refreshes',()=>{
+ const f=fixture();
+ assert.deepEqual(f.writes,[]);
+ assert.equal(f.nodes.hint,undefined);
+ f.choose('exam-confirm',true);
+ assert.match(f.nodes.hint.textContent,/4 päeva/);
+ f.choose('exam-visible',false);assert.equal(f.nodes.hint,undefined);
+ install(f.root);assert.equal(f.nodes.hint,undefined);
+ f.choose('exam-visible',true);assert.ok(f.nodes.hint);
+ f.choose('exam-confirm',false);assert.equal(f.nodes.hint,undefined);
+ assert.ok(f.writes.every(k=>k.startsWith('opitasku-calendar-')));
+ f.data.set(f.writes[0],focus.endsOn);
+ f.events.storage({key:f.writes[0]});assert.ok(f.nodes.hint);
+ f.root.today='2026-12-20';f.events.tick();assert.match(f.nodes.hint.textContent,/homme/);
+ f.root.today='2026-12-22';f.events.visibilitychange();assert.equal(f.nodes.hint,undefined);
+ assert.equal(f.nodes['exam-confirm-row'].hidden,true);
+});
+
+test('unavailable storage keeps hide effective in memory and needs no intervention',()=>{
+ const f=fixture(true);
+ f.choose('exam-confirm',true);assert.ok(f.nodes.hint);
+ f.choose('exam-visible',false);f.events.pageshow();assert.equal(f.nodes.hint,undefined);
+ assert.match(f.nodes['exam-note'].textContent,/ainult sellel lehel/);
+ assert.equal(f.data.size,0);
+ assert.equal(install({document:{getElementById:()=>null}}),undefined);
+});

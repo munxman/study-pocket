@@ -12,6 +12,13 @@
 #today-plan .milan {position:absolute; z-index:-1; width:min(42%,154px); top:6px; right:8px; pointer-events:none}
 #today-plan .home-label {color:#c3e8d4; width:54%; min-height:44px; margin:0 0 14px; letter-spacing:.085em}
 #today-plan h2 {font-size:clamp(1.55rem,7.2vw,2rem); line-height:1.16; letter-spacing:-.03em; margin:0; text-wrap:pretty}
+#today-plan .home-exam {display:block; margin-top:7px; color:#c3e8d4; font-size:.875rem; line-height:1.4; text-wrap:pretty}
+#home-exams ul {list-style:none; padding:0; margin:0 0 8px}
+#home-exams li {display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; padding:6px 0; font-size:.94rem}
+#home-exams time {color:#34695a}
+#home-exams label {display:flex; align-items:center; gap:10px; min-height:46px; cursor:pointer; font-size:.94rem}
+#home-exams input {flex:none; margin:0; width:20px; height:20px; accent-color:#166353}
+#home-exams input:focus-visible {outline:3px solid #a34a10; outline-offset:3px}
 #today-plan p:not(.home-label) {color:#effaf2; margin:9px 0 18px; font-size:1rem}
 #today-plan .backup-primary {display:flex; align-items:center; justify-content:center; text-align:center; gap:12px; box-sizing:border-box; min-height:50px; background:#ffe0a2; color:#103d32!important; font-size:1rem; font-weight:700; line-height:1.35; padding:12px}
 #today-plan .backup-primary:after,.home-resume:after,.home-links a:after {content:""; width:7px; height:7px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); flex-shrink:0; margin-right:4px}

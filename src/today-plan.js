@@ -151,7 +151,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
    const more=element('details',null,'home-more');
    more.append(element('summary','Soovituse valikud'));
    if(plan.focus){
-    more.append(element('p','Valmistume esialgu 21. detsembri IELTS-iks. Täpne broneering ja eksami vorm on veel kinnitamata.','backup-muted'));
+    if(!window.HomeExams)more.append(element('p','Valmistume esialgu 21. detsembri IELTS-iks. Täpne broneering ja eksami vorm on veel kinnitamata.','backup-muted'));
    }
    preferences(more,r,now);
    extra.append(more);
@@ -183,6 +183,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   }
   for(const panel of options?.querySelectorAll?.('details')||[])if(panel.className&&openPanels.includes(panel.className))panel.open=true;
   target.hidden=false;
+  window.HomeExams?.refresh();
  }
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);

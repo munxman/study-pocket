@@ -7,6 +7,11 @@
       storage: () => root.localStorage,
       model: () => root.EncouragementModel,
       familyPhotos: () => root.FamilyPhotos,
+      paired: () => {
+        const status = root.PocketSync?.diagnostics?.();
+        return status?.connected === true && !!status.lastAcknowledged && !status.error &&
+          !root.BackupStore?.corrupt?.() && !new URL(root.document.URL).searchParams.has('demo');
+      },
       document: root.document,
       now: () => Date.now(),
       random: () => Math.random()
@@ -103,11 +108,25 @@
     // Clock rollback, reload and another completion on the same date never reroll.
     if (saved.decidedDay && day <= saved.decidedDay) return false;
     const next = {...saved, decidedDay: day};
-    let show = false, photo = null;
+    let show = false, photo = null, note = '';
     if ((preferenceOverride ?? saved.enabled) && (!saved.pauseUntil || day > saved.pauseUntil)) {
-      const roll = random();
-      show = Number.isFinite(roll) && roll >= 0 && roll < 0.5;
-      if (show) photo = photoFor(args, roll, saved, day);
+      // One family greeting in the existing slot, unrelated to the current
+      // answer. Only a local seen marker, never an assessment or a score.
+      if (day >= '2026-12-17' && day <= '2026-12-31' && !saved.winterGreeting) {
+        try {
+          if (options.paired?.() === true) {
+            note = 'Rõõmustan koos sinuga matemaatika proovieksami üle! ❤️ Isa';
+            next.winterGreeting = true;
+          }
+        } catch { /* Optional connection status can be unavailable offline. */ }
+      }
+      if (note) show = true;
+      else {
+        const roll = random();
+        show = Number.isFinite(roll) && roll >= 0 && roll < 0.5;
+        if (show && roll >= 0.40) note = 'Üks väike samm korraga, Milano poole. 🇮🇹';
+        else if (show) photo = photoFor(args, roll, saved, day);
+      }
     }
     if (show) {
       next.consecutive = saved.shownDay === shiftDay(day, -1) ? saved.consecutive + 1 : 1;
@@ -116,7 +135,7 @@
       if (photo) next.photoDay = day;
     }
     // Persist before displaying. A storage failure must not create repeated hugs.
-    return write(next) && show ? {photo} : null;
+    return write(next) && show ? {photo, note} : null;
   }
   function completed(key) {
     pending = null;
@@ -147,8 +166,9 @@
     const hug = fresh && decide(time, args);
     return '<aside class="study-encouragement" aria-label="Julgustus">' +
       (message ? '<p class="study-encouragement-feedback">' + esc(message) + '</p>' : '') +
-      (hug ? '<section class="study-hug" lang="et" data-encouragement-hug>' +
-        (hug.photo ? '<img class="family-photo-reaction" data-family-photo-reaction src="' + esc(hug.photo.url) + '" alt="' + (hug.photo.slot.startsWith('italy') ? 'Isalt saadetud Itaalia pilt' : 'Isalt saadetud naljapilt') + '">' +
+      (hug ? '<section class="study-hug' + (hug.note ? ' study-hug-small' : '') + '" lang="et" data-encouragement-hug>' +
+        (hug.note ? '<p class="study-hug-message">' + esc(hug.note) + '</p>' :
+         hug.photo ? '<img class="family-photo-reaction" data-family-photo-reaction src="' + esc(hug.photo.url) + '" alt="' + (hug.photo.slot.startsWith('italy') ? 'Isalt saadetud Itaalia pilt' : 'Isalt saadetud naljapilt') + '">' +
           '<p class="study-hug-message">' + (hug.photo.slot.startsWith('italy') ? 'Üks samm korraga. 🇮🇹' : hug.photo.slot === 'winter' ? 'Väike talvetervitus isalt. Üks samm korraga. ❄️' : 'Väike nali isalt. Olen sinu poolt.') + '</p>' +
           '<p class="study-hug-note">Isa palus sul seda aeg-ajalt näha.</p>' :
           '<div class="study-hug-emoji" aria-hidden="true">🤗😘❤️</div>' +

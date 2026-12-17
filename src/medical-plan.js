@@ -130,5 +130,5 @@
   const freshProduction=primary.subject==='ielts'&&['resume','ielts-revision'].includes(primary.kind)?{skill:productionKind,title:'Proovin uut '+(productionKind==='writing'?'Writing':'Speaking')+'-ülesannet',href:'./ielts.html?guided=1&skill='+productionKind+'&practice=new'}:null;
   return {primary,resumes:resumes.filter(r=>r.key!==primary.key),sat:satPrompt(modules,bank,now,prefs),ieltsFeedbackHref,focus,freshProduction};
  }
- return {DAY,day,rows,completed,build,satPrompt};
+ return {DAY,day,rows,completed,build,satPrompt,ieltsFocus:Object.freeze({...IELTS_FOCUS})};
 });
