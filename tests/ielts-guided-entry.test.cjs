@@ -737,3 +737,29 @@ test('reloading the active link after a deliberate Speaking pause keeps both clo
  assert.equal(reload.active().phaseDeadline,first.active().phaseDeadline);
  assert.equal(reload.active().deadline,first.active().deadline);
 });
+
+test('a folded optional cue on Practice is independent of every IELTS clock and has no input or storage',async()=>{
+ for(const [kind,minutes] of [['reading',60],['listening',30],['writing',40],['speaking',11]]){
+  const h=await screen({hash:'#practice'});
+  const tip=h.main.innerHTML.match(/<details class="en-before" data-before-practice>([\s\S]*?)<\/details>/);
+  assert.ok(tip);
+  assert.match(tip[1],/first instruction/);
+  assert.doesNotMatch(tip[1],/<(?:img|audio|input|textarea|button|a |form|script)|autofocus|data-action/);
+  assert.equal(h.writes.length,0); assert.equal(h.localWrites.length,0);
+  await h.click('start',{kind,mode:'full',taskkind:'task2'});
+  const a=h.active();
+  assert.equal(a.timed,true);assert.equal(a.startedAt,NOW);
+  assert.equal(a.deadline,NOW+minutes*60000);
+  assert.doesNotMatch(h.main.innerHTML,/data-before-practice/);
+  const resumed=await screen({hash:'#practice',initial:h.state()});
+  assert.doesNotMatch(resumed.main.innerHTML,/data-before-practice/);
+  assert.equal(resumed.active().deadline,a.deadline);
+ }
+});
+test('direct guided IELTS remains one step without a cue or new acknowledgement',async()=>{
+ for(const kind of ['writing','speaking']){
+  const h=await screen({search:'?guided=1&skill='+kind});
+  assert.equal(h.active().kind,kind);
+  assert.doesNotMatch(h.main.innerHTML,/data-before-practice|Picture a moment/);
+ }
+});

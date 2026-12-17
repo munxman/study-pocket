@@ -47,3 +47,26 @@ test('an unavailable historical paper stays unchanged instead of being scored ag
  const s=E.fresh(),a=E.start(s,OLD,NOW-3600000);a.paper='unavailable-paper';const before=structuredClone(s),h=screen(s);
  assert.match(h.html,/Neid ei hinnata teise komplekti järgi/);h.tick(NOW+3600000);assert.deepEqual(h.read(),before);
 });
+
+test('only the learner sees the optional pre-start cue, with no delay, saved field or in-test prompt',()=>{
+ for(const paper of [NEW,OLD]){
+  const h=screen(E.fresh(),'?paper='+encodeURIComponent(paper.id));
+  assert.doesNotMatch(h.html,/data-before-practice/);
+  h.click({participant:'guest'});assert.doesNotMatch(h.html,/data-before-practice/);
+  h.click({participant:'learner'});
+  const cue=h.html.match(/<details class="trial-before" data-before-practice>([\s\S]*?)<\/details>/);
+  assert.ok(cue);assert.match(cue[1],/Meenuta/);
+  assert.doesNotMatch(cue[1],/<(?:button|img|input|textarea|audio|script|form|a )|autofocus/);
+  assert.ok(h.html.indexOf('data-do="start"')<h.html.indexOf('data-before-practice'));
+  assert.equal(h.read().sessions.length,0);
+  h.click({do:'start'});
+  const a=E.active(h.read());assert.equal(a.paper,paper.id);
+  assert.equal(a.startedAt,NOW);assert.equal(a.deadline,NOW+paper.minutes*60000);
+  assert.doesNotMatch(h.html,/data-before-practice/);
+  h.click({answer:'1'});
+  const reload=screen(h.read());
+  assert.equal(E.active(reload.read()).deadline,a.deadline);
+  assert.deepEqual(E.active(reload.read()).answers,E.active(h.read()).answers);
+  assert.doesNotMatch(reload.html,/data-before-practice/);
+ }
+});

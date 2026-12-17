@@ -5,3 +5,8 @@ body{margin:0;background:#f2f7f7;color:#17383d;font:18px/1.55 system-ui,sans-ser
 .trial-participant{padding:16px;background:#e8f2ee;border-radius:14px;margin:20px 0}.trial-participant legend{font-weight:650}.trial-participant p{font-size:.95rem;margin-bottom:0}
 
 .trial-participant label{display:block;font-weight:600;margin:12px 0 6px}.trial-participant input{display:block;width:100%;max-width:420px;min-height:48px;border:1px solid #9cb9b5;border-radius:10px;font:inherit;padding:10px}.trial-participant small{display:block;margin-top:8px}
+
+.trial-before { background:transparent; border:0; margin:4px 0; padding:0; font-size:1rem; }
+.trial-before summary { color:#215d51; padding:11px 0; }
+.trial-before summary:focus-visible { outline:3px solid #126b62; outline-offset:2px; }
+.trial-before p { margin:0 0 .65rem; }
