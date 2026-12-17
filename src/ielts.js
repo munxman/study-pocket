@@ -146,6 +146,7 @@ window.addEventListener('pageshow',()=>{if(view==='improve'||view==='home'){
 
 function heading(k,title,desc=''){return `<div class="en-top"><div><span class="small-label">${esc(k)}</span><h1>${esc(title)}</h1>${desc?`<p class="en-note">${esc(desc)}</p>`:''}</div></div>`;}
 function render(){
+ if(!['session','result','practice'].includes(view))window.PracticeCue?.reset();
  directFeedback?.destroy();directFeedback=null;
  clearAudioPreview();
  for(const a of document.querySelectorAll('.english-tabs a'))a.setAttribute('aria-current',a.hash==='#'+view?'page':'false');
@@ -169,9 +170,8 @@ function renderPractice(){
  // The optional cue belongs only on the practice picker, never on a running clock.
  const before=state.sessions.some(a=>a.timed&&!a.completedAt&&a.status!=='empty')?'':`
  <details class="en-before" data-before-practice>
-  <summary>A moment before you start · optional</summary>
-  <p>Picture a moment that made you smile. Maybe a place you loved or the moment a tricky problem clicked. Notice one detail, then let it go.</p>
-  <p>It’s fine to start with a few nerves. Focus on the first instruction. What is it asking you to do?</p>
+  <summary>A moment for yourself · optional</summary>
+  <p>Think of a good moment of your choice. If nothing comes to mind, just go straight to the first instruction.</p>
  </details>`;
  main.innerHTML=heading('PRACTICE','Choose today’s small step.','Short blocks are practice. Full sections use longer, fixed timers.')+before+`<div class="en-grid">
  <section class="en-card"><span class="small-label">READING</span><h2>Find the evidence.</h2><p>True / False / Not Given, writer’s views, headings, completion and multiple choice. Answers stay hidden until you submit.</p><div class="en-row">${button('8-minute passage','start','data-kind="reading"','main')}${button('60-minute section · 40 questions','start','data-kind="reading" data-mode="full"')}</div><details><summary>Choose a passage</summary>${C.reading.map(t=>button(esc(t.title),'start',`data-kind="reading" data-id="${t.id}"`,'small')).join(' ')}</details></section>
@@ -180,6 +180,8 @@ function renderPractice(){
  <section class="en-card"><span class="small-label">SPEAKING</span><h2>Explain, then extend.</h2><p>Dictate an editable transcript, type your response, or keep an optional recording to listen back or share with an outside reviewer. Part 2 has one minute to prepare and up to two minutes to speak. In-app feedback uses text only; it cannot assess pronunciation or spoken fluency.</p><div class="en-row">${[1,2,3].map(p=>button(`Part ${p} · short practice`,'start',`data-kind="speaking" data-part="${p}"`,p===2?'main':'')).join('')}${button('Parts 1–3 · timed rehearsal','start','data-kind="speaking" data-mode="full"')}</div><p class="en-note">The full rehearsal uses fixed prompts. The real test is an interactive interview with an examiner.</p></section>
  <section class="en-card en-warm"><span class="small-label">2 MINUTES</span><h2>A useful word. A precise sentence.</h2><p>Academic vocabulary, grammar and paraphrase. Due questions return first; mistakes and uncertainty return sooner.</p>${button('Start two minutes','start','data-kind="drill"','main')}</section>
  <section class="en-card"><h2>Try the real format too.</h2><p>Our exercises follow IELTS formats but are original and uncalibrated. Official samples help you experience authentic wording and human voices.</p><a class="en-button" href="https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test" target="_blank" rel="noopener">Official IELTS sample tasks ↗</a></section></div>`;
+ if(before)window.PracticeCue?.mount(main.querySelector('[data-before-practice]'));
+ else window.PracticeCue?.reset();
 }
 function startFrom(b,fromGuide=false){
  if(syncProblem){message(syncProblem);return;}
@@ -191,7 +193,10 @@ function startFrom(b,fromGuide=false){
  else chosen=[b.dataset.id?task(b.dataset.id):productionChoice('speaking',C.speaking)?.task];
  if(!chosen?.length||chosen.some(x=>!x)){message('This practice could not be opened. Please choose another.');return;}
  const title=mode==='full'?`${kind[0].toUpperCase()+kind.slice(1)} · timed ${kind==='speaking'?'rehearsal':'practice'}`:chosen[0].title||'Academic vocabulary & grammar';
- const a=E.start(state,{kind,taskIds:chosen.map(x=>x.id),title,minutes,mode,part});save();if(fromGuide){guidedAddress(a);view='session';render();main.scrollIntoView({block:'start'});}else{clearGuidedAddress();go('session');}
+ const a=E.start(state,{kind,taskIds:chosen.map(x=>x.id),title,minutes,mode,part});
+ const saved=save();
+ window.PracticeCue?.start(saved&&!fromGuide&&view==='practice'?a.id:null);
+ if(fromGuide){guidedAddress(a);view='session';render();main.scrollIntoView({block:'start'});}else{clearGuidedAddress();go('session');}
 }
 function openGuidedEntry(){
  const params=new URLSearchParams(location.search),skill=params.get('skill'),id=params.get('session'),practice=params.get('practice'),production=['writing','speaking'].includes(skill);
@@ -287,7 +292,12 @@ function renderSpeaking(a,t){
 function submit(timedOut=false){if(syncProblem){message(syncProblem);return;}if(!timedOut&&main.querySelector('study-dictation')?.active){message('Stop dictation, check your words, then save your response.');return;}if(recordRequest){stopRecording();if(!timedOut){message('Microphone request cancelled. You can save the transcript.');return;}}if(recordBusy){if(timedOut)pendingTimedSubmission=current()?.id;stopRecording();message('Recording is saving. Keep this page open.');return;}stopMedia();const a=current();if(!a)return;
  if(!timedOut&&!questions(a).length&&!Object.values(a.texts).some(t=>t.trim())&&!a.recorded){message('Write a response or save a recording first. You can also pause and return.');return;}
  if(!timedOut&&questions(a).length&&!Object.values(a.answers).some(t=>t.trim())){message('Try at least one answer before submitting. Blank answers elsewhere are fine.');return;}
- E.submit(state,questions(a),Date.now(),timedOut);if(save()&&a.completedAt)window.StudyEncouragement?.completed('ielts:'+a.id);selectedResult=a.id;go('result');}
+ E.submit(state,questions(a),Date.now(),timedOut);
+ if(save()&&a.completedAt){
+  window.StudyEncouragement?.completed('ielts:'+a.id);
+  if(view==='session')window.PracticeCue?.complete(a.id);
+ }
+ selectedResult=a.id;go('result');}
 function feedbackChoice(a,ts){
  if(!canImprove(a))return '';
  const attrs=`data-id="${esc(a.id)}"`;
@@ -307,6 +317,8 @@ function renderResult(){const a=state.sessions.find(x=>x.id===(selectedResult||s
  ${a.kind==='listening'?`<section class="en-card en-section"><details><summary>Study the transcript and replay after answering</summary>${ts.map(t=>`<h3>${esc(t.title)}</h3><audio controls crossorigin="anonymous" preload="none" src="./${esc(t.audio)}"></audio><p style="white-space:pre-wrap">${esc(t.transcript)}</p>`).join('')}</details><p class="en-note">Replay is for learning after submission. It does not change your first score.</p></section>`:''}
  ${['writing','speaking'].includes(a.kind)&&a.completedAt?feedbackHTML(a,ts):''}`;
  if(a.kind==='speaking'&&a.recorded)showRecording(a.id,'en-saved-recording');
+ if(a.completedAt&&!state.sessions.some(x=>x.timed&&!x.completedAt&&x.status!=='empty'))
+  window.PracticeCue?.check(main.querySelector('.en-card.en-warm'),a.id);
 }
 function selfReviewHTML(a,ts){
  const steps=a.kind==='speaking'?'<p>Check the cue: did you answer what it asks?</p><p><strong>Choose one point from your response.</strong> Say it again with a reason and one specific example, in your own words.</p><p class="en-note">This checks how you develop an idea. Typed text cannot show pronunciation or spoken fluency.</p>':ts.map(t=>`<h3>${esc(t.kind==='task1'?'Task 1 · make one comparison precise':'Task 2 · support one claim')}</h3><p>${t.kind==='task1'?'Check the task and visual: does your main comparison or sequence match what they show?':'Check the question: does your paragraph answer it and make your position clear?'}</p><p><strong>${t.kind==='task1'?'Choose one comparison or step.':'Choose one claim.'}</strong> ${t.kind==='task1'?'Make it clearer with accurate figures, units, stages or locations where relevant. Do not invent a cause.':'Add a reason and a concrete example. Make clear how the example supports your claim.'}</p>`).join('');
@@ -437,7 +449,11 @@ async function record(){
      pendingTimedSubmission=null;
      const activeId=state.activeId;
      state.activeId=recordingId;E.submit(state,[],Date.now(),true);if(activeId!==recordingId)state.activeId=activeId;const saved=save();
-     if(activeId===recordingId){if(saved)window.StudyEncouragement?.completed('ielts:'+recordingId);selectedResult=recordingId;go('result');}
+     if(activeId===recordingId){
+      if(saved)window.StudyEncouragement?.completed('ielts:'+recordingId);
+      if(saved&&view==='session'&&current()?.completedAt)window.PracticeCue?.complete(recordingId);
+      selectedResult=recordingId;go('result');
+     }
     }
    }
   };
@@ -481,6 +497,7 @@ main.addEventListener('toggle',e=>{if(e.target.matches?.('[data-recording-panel]
 main.addEventListener('change',e=>{if(e.target.id==='en-confidence'){E.edit(state,'confidence',e.target.value);save();}});
 main.addEventListener('submit',e=>{if(e.target.id!=='en-feedback-form')return;e.preventDefault();if(syncProblem){message(syncProblem);return;}const form=e.target,data=new FormData(form);try{E.addEvaluation(state,{sessionId:form.dataset.session,source:data.get('source'),band:data.get('band')||'',feedback:data.get('feedback')});save();renderResult();message('External feedback saved. It is labelled separately from marked answers.');}catch(error){document.getElementById('en-feedback-status').textContent=error.message;}});
 main.addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;const action=b.dataset.action;
+ if(['resume','result','pause','navigate'].includes(action))window.PracticeCue?.reset();
  if(syncProblem&&['start','resume','part','submit','next-phase','record','play'].includes(action)){message(syncProblem);return;}
  // The only shortcut that requests feedback is the explicitly disclosed button
  // on a single text result. Opening any link or saving never sends a review.

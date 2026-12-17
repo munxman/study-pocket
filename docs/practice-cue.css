@@ -1,0 +1,79 @@
+[data-before-practice] .cue-hint {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+[data-before-practice] .cue-hint summary {
+  padding: .6rem 0;
+  box-sizing: border-box;
+  min-height: 44px;
+  font-size: .96em;
+}
+.practice-cue {
+  color: #173d38;
+  background: #f0f7f3;
+  border: 1px solid #cfe0d8;
+  border-radius: 16px;
+  padding: .8rem 1rem;
+  margin: .6rem 0 1rem;
+  max-width: 56ch;
+  font: 1rem/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.practice-cue p { margin: 0 0 .65rem; }
+.practice-cue p:last-child { margin: 0; }
+.practice-cue .cue-note { color: #42635d; font-size: .88em; }
+.practice-cue .cue-row, .practice-cue .cue-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin: 0 0 .45rem;
+}
+.practice-cue .cue-tools:empty { display: none; }
+.practice-cue button[data-cue] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 46px;
+  min-width: 46px;
+  max-width: 100%;
+  margin: 0;
+  padding: .5em .6em;
+  border-radius: 12px;
+  border: 1px solid #a6c8ba;
+  background: white;
+  color: #0e5148;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: normal;
+}
+.practice-cue svg { flex: none; }
+.practice-cue .cue-selected {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-weight: 650;
+  margin-right: .25rem;
+}
+.practice-cue button[data-cue="undo"] {
+  border: 0;
+  color: #42635d;
+  font-size: .92em;
+  background: transparent;
+  text-decoration: underline;
+}
+.practice-cue button[data-cue="use"] { background: #115b50; color: white; }
+.practice-cue .cue-tools button[data-cue] {
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  background: transparent;
+  font-size: .93em;
+  padding: .25em;
+}
+.practice-cue button[data-cue]:focus-visible { outline: 3px solid #126b62; outline-offset: 2px; }
+.practice-cue button[data-cue]:active { background: #d3ebe0; color: #0c4038; }

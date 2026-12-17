@@ -18,11 +18,10 @@ function save(){try{store.setItem(E.KEY,JSON.stringify(state));saveFailed=false;
 function clock(){const a=active();if(a?.status!=='timed')return;const b=bankFor(a);if(!b)return;const ms=Math.max(0,a.deadline-Date.now()),el=document.getElementById('trial-clock');if(el)el.textContent=`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;if(!ms&&E.freeze(a,b,Date.now())){save();render();}}
 function history(){if(!state.sessions.length)return '';return `<section class="trial-history"><h2>Varasemad salvestatud katsed</h2><p>Erinevad küsimusekomplektid ei ole raskuselt kalibreeritud. Nende punktivahe ei mõõda üksi õppimise kasvu.</p><ul>${[...state.sessions].sort((a,b)=>b.startedAt-a.startedAt).map(a=>{const b=bankFor(a);return `<li><strong>${esc(b?title(b):a.paperTitle||a.paper)}</strong><br><time>${esc(new Date(a.startedAt).toLocaleString('et-EE',{timeZone:'Europe/Tallinn',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}</time> · ${a.status==='review'&&a.timedResult?esc(result(a.timedResult)):a.status==='timed'?'pooleli':'vastused esitatud, selgitused veel avamata'}${a.repeated?' · korduskatse':''}<br>${esc(participant(a))}<br><button data-history="${esc(a.id)}">${a.status==='review'?'Vaatan seda katset':'Jätkan seda katset'}</button></li>`;}).join('')}</ul></section>`;}
 function beforePractice(){
- // Keep the start button in place. No photo, timer, interaction or saved state.
+ // The learner can always start directly. The optional controls never appear for guests.
  return participantChoice==='learner'?`<details class="trial-before" data-before-practice>
   <summary>Hetk enne proovi · soovi korral</summary>
-  <p>Meenuta midagi, mis tõi sulle naeratuse näole. Näiteks mõnd toredat reisi või hetke, kui raske ülesanne sai järsku selgeks. Märka üht detaili ja lase siis mõttel minna.</p>
-  <p>Võid alustada ka siis, kui oled veidi närvis. Vaata kõigepealt, mida esimeses küsimuses täpselt küsitakse.</p>
+  <p>Meenuta üht head hetke. Sina valid, millist. Kui midagi kohe ei meenu, võid rahulikult alustada.</p>
  </details>`:'';
 }
 function landing(){
@@ -49,6 +48,8 @@ function render(){
  else html=review(a,b);
  if(a&&b&&selectedPaper&&a.paper!==selectedPaper.id&&a.status!=='review')html='<aside class="trial-notice"><p>Varasem proov on veel pooleli. Jätkame selle algsete küsimuste ja tähtajaga. Uue komplekti saad valida pärast selle katse lõpetamist.</p></aside>'+html;
  main.innerHTML=html+'<p id="trial-save" role="status">'+(saveFailed?'Salvestamine ei õnnestunud. Hoia see leht avatuna; ära praegu uuenda ega sulge.':'')+'</p>';clock();
+ if(!a&&participantChoice==='learner')window.PracticeCue?.mount(main.querySelector('[data-before-practice]'));
+ if(a?.status==='review'&&a.participant==='learner'&&b)window.PracticeCue?.check(main,a.id);
 }
 main.addEventListener('input',event=>{
  if(event.target.id!=='trial-guest-name'||active()||participantChoice!=='guest')return;
@@ -56,6 +57,9 @@ main.addEventListener('input',event=>{
 });
 main.addEventListener('click',event=>{
  const btn=event.target.closest('button');if(!btn||btn.disabled)return;
+ if(btn.dataset.cue)return;
+ if(btn.dataset.paper||btn.dataset.participant||btn.dataset.history||btn.dataset.do==='leave')window.PracticeCue?.reset();
+ let fresh=null,reviewed=false;
  const a=active(),b=bankFor(a);
  if(a?.status==='timed'&&Date.now()>=a.deadline){clock();return;}
  if(btn.dataset.paper){const selected=E.resolvePaper(papers,btn.dataset.paper);if(selected&&!a){selectedPaper=selected;participantChoice=null;guestName='';}render();return;}
@@ -65,19 +69,31 @@ main.addEventListener('click',event=>{
  if(btn.dataset.confidence){if(!b||a.status!=='timed'||!['sure','unsure'].includes(btn.dataset.confidence))return;a.confidence[b.questions[indexFor(a,b)].id]=btn.dataset.confidence;a.updatedAt=Date.now();save();render();return;}
  if(btn.dataset.index!==undefined){const index=Number(btn.dataset.index);if(!b||!['timed','untimed'].includes(a.status)||!Number.isInteger(index)||index<0||index>=b.questions.length)return;a.index=index;save();render();return;}
  switch(btn.dataset.do){
-  case 'start':{if(!selectedPaper||!participantReady())return;let cards={};try{cards=JSON.parse(store.getItem('hendrik-imat-bio-v1')||'{}').cards||{};}catch{}E.start(state,selectedPaper,Date.now(),Object.fromEntries(selectedPaper.questions.map(q=>[q.id,!!cards[q.concept]])),{participant:participantChoice,participantName:participantChoice==='guest'?E.normalizeParticipantName(guestName):undefined});participantChoice=null;guestName='';break;}
+  case 'start':{
+   if(!selectedPaper||!participantReady())return;
+   let cards={};try{cards=JSON.parse(store.getItem('hendrik-imat-bio-v1')||'{}').cards||{};}catch{}
+   const count=state.sessions.length;
+   const started=E.start(state,selectedPaper,Date.now(),Object.fromEntries(selectedPaper.questions.map(q=>[q.id,!!cards[q.concept]])),{participant:participantChoice,participantName:participantChoice==='guest'?E.normalizeParticipantName(guestName):undefined});
+   if(state.sessions.length>count&&started.participant==='learner')fresh=started.id;
+   participantChoice=null;guestName='';break;
+  }
   case 'clear':if(b)E.answer(a,b.questions[indexFor(a,b)].id,null,Date.now());break;
   case 'prev':if(b)a.index=Math.max(0,indexFor(a,b)-1);break;
   case 'next':if(b)a.index=Math.min(b.questions.length-1,indexFor(a,b)+1);break;
   case 'submit':if(!b||!['timed','untimed'].includes(a.status))return;document.getElementById('confirm-submit').innerHTML='<p>Kas lõpetame selle katse? Vastamata küsimused jäävad tühjaks.</p><button data-do="confirm">Jah, lõpetan</button><button data-do="cancel">Jätkan vastamist</button>';return;
   case 'cancel':render();return;
-  case 'confirm':if(!b)return;a.status==='timed'?E.freeze(a,b,Date.now()):E.review(a,b,Date.now());break;
+  case 'confirm':if(!b)return;if(a.status==='timed')E.freeze(a,b,Date.now());else reviewed=E.review(a,b,Date.now());break;
   case 'second':E.second(a,Date.now());break;
-  case 'review':if(b)E.review(a,b,Date.now());break;
+  case 'review':if(b)reviewed=E.review(a,b,Date.now());break;
   case 'leave':if(a?.status==='review'){state.activeId=null;participantChoice=null;guestName='';}break;
   default:return;
  }
- if(a)a.updatedAt=Date.now();save();render();
+ if(a)a.updatedAt=Date.now();
+ const saved=save();
+ if(btn.dataset.do==='start')window.PracticeCue?.start(saved?fresh:null);
+ if(reviewed&&saved&&a.participant==='learner'&&(a.completedAt||a.secondResult?.blank<a.secondResult?.total))
+  window.PracticeCue?.complete(a.id);
+ render();
 });
 window.StudySync.subscribe(E.KEY,remote=>{try{state=E.restore(remote);render();}catch{}});
 setInterval(clock,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock();});

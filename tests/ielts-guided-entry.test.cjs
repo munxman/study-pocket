@@ -7,7 +7,7 @@ const SCRIPT=fs.readFileSync(require.resolve('../src/ielts.js'),'utf8');
 
 // Executes the actual IELTS UI handlers and engine with simulated DOM nodes.
 // It does not claim physical-device rendering, speech, microphone or browser QA.
-async function screen({search='',hash='',initial=null,medicalNext,encouragement,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false,directTransport=null,clock=NOW}={}){
+async function screen({search='',hash='',initial=null,medicalNext,encouragement,practiceCue,notebook=null,revisionModel=true,localWritesFail=false,localReadsFail=false,directTransport=null,clock=NOW}={}){
  const rows=new Map(initial===null?[]:[[E.KEY,typeof initial==='string'?initial:JSON.stringify(initial)]]),writes=[],events={},subscribers={},nodes=new Map();
  const localRows=new Map(notebook===null?[]:[[R.KEY,typeof notebook==='string'?notebook:JSON.stringify(notebook)]]),localWrites=[],copied=[];
  const localStore={getItem(key){if(localReadsFail)throw Error('storage denied');return localRows.get(key)||null;},setItem(key,value){if(localWritesFail)throw Error('storage full');localWrites.push(key);localRows.set(key,value);}};
@@ -39,6 +39,7 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
   if(cue)nodes.set('en-speaking-cue',{...node('en-speaking-cue'),dataset:{session:cue[1],task:cue[2]}});
  }});
  context.window=context;
+ context.PracticeCue=practiceCue;
  await vm.runInNewContext(SCRIPT,context,{filename:'ielts.js'});
  return {main,rows,writes,nodes,directMounts,
   tickAt(now){clock=now;events.tick();},focusTranscript(){return context.document.activeElement=nodes.get('speaking-text');},focused:()=>context.document.activeElement,
@@ -738,7 +739,27 @@ test('reloading the active link after a deliberate Speaking pause keeps both clo
  assert.equal(reload.active().deadline,first.active().deadline);
 });
 
-test('a folded optional cue on Practice is independent of every IELTS clock and has no input or storage',async()=>{
+test('only fresh picker practice binds a check-in and only a local completed submission can offer it',async()=>{
+ let active=null,completed=[];
+ const practiceCue={mount(){},reset(){active=null;},start(id){active=id;},complete(id){completed.push(id);},check(){}};
+ const guided=await screen({practiceCue,search:'?guided=1&skill=writing'});
+ assert.ok(guided.active());assert.equal(active,null);
+ const h=await screen({practiceCue,hash:'#practice'});
+ await h.click('start',{kind:'writing',mode:'short'});
+ const a=h.active();
+ assert.equal(active,a.id);
+ await h.click('submit');assert.deepEqual(completed,[]);
+ h.input(a.taskIds[0],'Synthetic response.');
+ await h.click('submit');
+ assert.deepEqual(completed,[a.id]);
+ assert.match(h.main.innerHTML,/Keep going/);
+ await h.click('navigate',{page:'practice'});
+ assert.equal(active,null);
+ await h.click('start',{kind:'reading',mode:'full'});
+ h.tickAt(h.active().deadline+10);
+ assert.deepEqual(completed,[a.id]);
+});
+test('the fallback IELTS note is independent of every clock and has no input or storage',async()=>{
  for(const [kind,minutes] of [['reading',60],['listening',30],['writing',40],['speaking',11]]){
   const h=await screen({hash:'#practice'});
   const tip=h.main.innerHTML.match(/<details class="en-before" data-before-practice>([\s\S]*?)<\/details>/);

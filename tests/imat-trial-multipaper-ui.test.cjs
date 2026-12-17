@@ -1,13 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const E=require('../src/imat-trial-engine.js'),OLD=require('../src/imat-trial-content.js'),NEW=require('../src/imat-trial-transfer-content.js');
 const NOW=Date.parse('2026-11-06T15:00:00Z');
-function screen(initial=E.fresh(),search=''){
+function screen(initial=E.fresh(),search='',practiceCue){
  let time=NOW,saved=JSON.stringify(initial),click,input,interval;
  const nodes={trial:{innerHTML:'',querySelector:()=>nodes.start,addEventListener:(name,fn)=>name==='input'?input=fn:click=fn},start:{disabled:true},'trial-save':{textContent:''},'confirm-submit':{innerHTML:''},'trial-clock':{textContent:''}};
  class Clock extends Date{static now(){return time;}}
  const context={ImatTrialEngine:E,IMAT_TRIAL:OLD,IMAT_TRIAL_TRANSFER:NEW,Date:Clock,URLSearchParams,location:{search},
    StudySyncModel:{keys:[E.KEY]},StudySync:{storage:{getItem:key=>key===E.KEY?saved:null,setItem:(_key,v)=>saved=v},subscribe(){}},
    document:{hidden:false,getElementById:id=>nodes[id],addEventListener(){}},setInterval:fn=>interval=fn};context.window=context;
+ context.PracticeCue=practiceCue;
  vm.createContext(context);vm.runInContext(fs.readFileSync('src/imat-trial.js','utf8'),context);
  return {get html(){return nodes.trial.innerHTML;},read:()=>JSON.parse(saved),click(dataset){click({target:{closest:()=>({dataset,disabled:false})}});},input(value){input({target:{id:'trial-guest-name',value}});},get canStart(){return !nodes.start.disabled;},tick(value){time=value;interval();}};
 }
@@ -18,6 +19,29 @@ test('default is the new original simulation and starting requires explicit part
  h.click({participant:'learner'});h.click({do:'start'});const a=E.active(h.read());assert.equal(a.paper,NEW.id);assert.equal(a.participant,'learner');assert.ok(h.html.includes(NEW.questions[0].prompt));assert.ok(!h.html.includes(NEW.questions[0].explanation));
  h.click({answer:String(NEW.questions[0].answer)});h.click({do:'confirm'});assert.match(h.html,/Õigeid vastuseid pole veel näidatud/);assert.ok(!h.html.includes(NEW.questions[0].explanation));
  h.click({do:'second'});assert.ok(!h.html.includes(NEW.questions[0].explanation));h.click({do:'confirm'});assert.ok(h.html.includes(NEW.questions[0].explanation));assert.equal(E.active(h.read()).timedResult.correct,1);
+});
+test('only a new learner attempt reaching final review with answers can trigger the optional check-in',()=>{
+ for(const who of ['guest','blank','learner','second']){
+  let started=null,complete=null;
+  const c={mount(){},reset(){started=null;},start(id){started=id;},complete(id){complete=id;},check(){}};
+  const h=screen(E.fresh(),'',c);
+  h.click({participant:who==='guest'?'guest':'learner'});
+  if(who==='guest')h.input('QA');
+  h.click({do:'start'});
+  const id=E.active(h.read()).id;
+  assert.equal(started,who==='guest'?null:id);
+  if(who!=='blank'&&who!=='second')h.click({answer:'0'});
+  h.click({do:'confirm'});
+  assert.equal(complete,null);
+  if(who==='second'){
+   h.click({do:'second'});h.click({answer:'1'});
+   assert.equal(complete,null);h.click({do:'confirm'});
+  }else h.click({do:'review'});
+  assert.equal(complete,['learner','second'].includes(who)?id:null);
+  complete=null;
+  h.click({do:'leave'});h.click({history:id});
+  assert.equal(complete,null);
+ }
 });
 test('new guest trials require a nickname and show it safely in their result and history',()=>{
  const h=screen();h.click({participant:'guest'});assert.match(h.html,/Sinu nimi või hüüdnimi/);
