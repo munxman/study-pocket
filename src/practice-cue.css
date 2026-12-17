@@ -66,7 +66,45 @@
   background: transparent;
   text-decoration: underline;
 }
-.practice-cue button[data-cue="use"] { background: #115b50; color: white; }
+.practice-cue button[data-cue="use"], .practice-cue button[data-cue="keep"] { background: #115b50; color: white; }
+.practice-cue button[data-cue="use"] .cue-badge {
+  background: white;
+  padding: 2px;
+  border-radius: 10px;
+}
+.practice-cue.cue-maker .cue-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,7.3rem),1fr));
+  align-items: stretch;
+}
+.practice-cue .cue-preview, .practice-cue .cue-edits { grid-column: 1 / -1; }
+.practice-cue .cue-preview {
+  display: grid;
+  gap: .3rem;
+  justify-items: center;
+  text-align: center;
+  padding: .25rem 0 .4rem;
+  color: #355852;
+  font-size: .92em;
+}
+.practice-cue .cue-preview svg {
+  display: block;
+  width: 76px;
+  height: 76px;
+}
+.practice-cue .cue-edits {
+  display: grid;
+  gap: .35rem;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,4.5em),1fr));
+  padding-bottom: .2rem;
+}
+.practice-cue .cue-edits button[data-cue] {
+  padding: .3rem;
+  font-size: .95em;
+  font-weight: 500;
+}
+.practice-cue.cue-maker .cue-tools { margin-bottom: 0; }
+.practice-cue.cue-maker .cue-tools button[data-cue] { margin-inline: auto; }
 .practice-cue .cue-tools button[data-cue] {
   border: 0;
   text-decoration: underline;

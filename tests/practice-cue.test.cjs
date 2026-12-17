@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {KEY,create}=require('../src/practice-cue.js');
+const {KEY,create,decode,suggest}=require('../src/practice-cue.js');
 const day=86400000;
 function setup(){
  let now=day*20000,raw=null;
@@ -29,6 +29,47 @@ test('only an allowed shape and minimal check-in settings are stored, never text
  const reply=cue.offer('temporary');reply('helped');
  assert.deepEqual(JSON.parse(raw()),{symbol:'triangle',quiet:0,afterDay:20005});
  assert.equal(open().armed(),undefined);
+ assert.ok(cue.forget());assert.equal(raw(),null);
+});
+test('all generated combinations can be recalled, edited one detail at a time and shuffled locally',()=>{
+ const {cue,open}=setup();
+ assert.equal(suggest(null,-1,()=>0),'own-000');
+ assert.equal(suggest(null,-1,()=>.999999),'own-543');
+ for(let m=0;m<6;m++)for(let c=0;c<5;c++)for(let f=0;f<4;f++){
+  const code='own-'+m+c+f;
+  assert.ok(cue.choose(code));
+  assert.deepEqual(decode(open().read().symbol),[m,c,f]);
+  const next=decode(suggest(code,-1,()=>.999999));
+  assert.ok(next.every((n,i)=>n!==[m,c,f][i]));
+  for(let i=0;i<3;i++){
+   const edited=decode(suggest(code,i));
+   const expected=[m,c,f];
+   expected[i]=(expected[i]+1)%[6,5,4][i];
+   assert.deepEqual(edited,expected);
+  }
+ }
+});
+test('only allowlisted indexes are accepted, and previewing cannot overwrite settings or arm practice',()=>{
+ const {use,cue,storage,raw}=setup();
+ use()('off');
+ const before=raw();
+ for(const code of [null,42,['own-000'],'own-004','own-050','own-600','own-0000','own-000\n','own-00<svg>']){
+  assert.equal(decode(code),null);assert.equal(cue.choose(code),false);
+  assert.equal(raw(),before);
+ }
+ const preview=suggest(suggest());
+ assert.equal(cue.armed(),undefined);assert.equal(raw(),before);
+ assert.ok(cue.choose(preview));assert.deepEqual(cue.read(),{...JSON.parse(before),symbol:preview});
+ storage.setItem(KEY,JSON.stringify({...cue.read(),symbol:'own-999'}));
+ assert.equal(cue.read(),null);
+});
+test('generated cues support check-ins, preserve cooldown and can be forgotten',()=>{
+ const {cue,use,tick,raw,open}=setup();
+ assert.equal(use('fresh','own-501')('distracted'),1);
+ assert.equal(use('next','own-400'),null);
+ tick(5*day);
+ assert.equal(use('later','own-100')('distracted'),2);
+ assert.equal(open().read().quiet,2);
  assert.ok(cue.forget());assert.equal(raw(),null);
 });
 test('only a newly started matching attempt can invite one reply, with no transfer across screens',()=>{
