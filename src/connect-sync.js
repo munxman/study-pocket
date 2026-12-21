@@ -110,6 +110,10 @@
    return result;
   }finally{clearTimeout(timeout);signal?.removeEventListener('abort',cancel);}
  }
+ // Let the progress view refresh even if no module changed. No credentials or data in the event.
+ function syncStateChanged(){
+  if(document.getElementById?.('progress-scope'))window.dispatchEvent(new Event('pocket-sync-state'));
+ }
  function sync(){
   if(syncWork)return syncWork;
   syncWork=runSync().finally(()=>{syncWork=null;});return syncWork;
@@ -117,6 +121,7 @@
  async function runSync(){
   if(busy||!initialized)return;reread();if(!connection?.key||!connection.confirmed){lastError='not_connected';return;}bar.hidden=false;retry.hidden=false;
   busy=true;retry.disabled=true;changed=false;lastAttempt=Date.now();lastError=null;
+  syncStateChanged();
   const syncKey=connection.key,checkConnection=()=>{
    let saved;try{saved=JSON.parse(read(localStorage,KEY)||'null');}catch{}
    if(!saved?.confirmed||saved.key!==syncKey){const error=Error('Connection changed');error.auth=true;throw error;}
@@ -150,7 +155,7 @@
     txt('Kontole saatmine ei õnnestunud; põhjus võib olla ühenduses või teenuses. Töö jääb seadmesse. Vajuta „Sünkrooni nüüd“ või ava „Uuendus ja ühendus“.','Account sync failed: connection or service problem. Work remains here. Tap Sync now or open Update & connection.'));
    if(e.conflict)schedule(2000);
   }
-  finally{busy=false;retry.disabled=false;if(changed)schedule(1500);}
+  finally{busy=false;retry.disabled=false;if(changed)schedule(1500);syncStateChanged();}
  }
  function schedule(ms=1200){clearTimeout(timer);timer=setTimeout(sync,ms);}
  retry.onclick=()=>sync();
@@ -177,4 +182,5 @@
  window.addEventListener('backup-changed',()=>{changed=true;schedule();});window.addEventListener('online',()=>schedule(0));document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(0);});setInterval(()=>{if(!document.hidden)schedule(0);},45000);
  window.addEventListener('storage',e=>{if(e.key===KEY)schedule(0);});
  window.PocketSync={sync,reviewIELTS,diagnostics:()=>({connected:Boolean(connection?.confirmed&&connection?.key),busy,lastAttempt,lastAcknowledged:connection?.lastSync||null,pending:pendingWork,error:lastError})};
+ syncStateChanged();
 })();

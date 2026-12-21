@@ -11,8 +11,14 @@
   const c=localConnection(),d=window.PocketSync?.diagnostics(),connected=d?.connected??Boolean(c?.confirmed&&c?.key);
   $('repair-sync').textContent=connected?'See brauser on ühendatud. Kontole jõudmist kinnitab õnnestunud sünkroonimine.':'See brauser pole veel ühendatud: töö salvestub ainult siia. Ava selle brauseri privaatne seadistuslink, et ühendada oma õpiajalugu ja saata töö kontole. Ühendatud brauseris on sünkroonimine automaatne, kui äpp on internetiga avatud. Õppida saad ka ühendamata. Ära kustuta brauseri andmeid.';
   const lines=['Õpitasku · '+location.origin+location.pathname,'Kontroll: '+date(Date.now()),'Avatud: '+(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone?'avakuva äpp':'brauser'),'Aktiivne õppepakett: '+(active?.release||'teadmata'),'Viimane avaldatud: '+(latest?.release||'internetist kontrollimata'),'Ühendatud: '+(connected?'jah':'ei'),'Viimane kinnitatud sünkroonimine: '+date(d?.lastAcknowledged||c?.lastSync),'Saatmist ootab: '+(d?.pending===true?'jah':d?.pending===false&&!d?.error?'ei':'kontrollimata'),'Ühenduse tulemus: '+(d?.busy?'sünkroonin':d?.error|| (d?.lastAttempt?'õnnestus':'kontrollimata'))];
-  if(window.BackupStore){const labels=['Bioloogia alused','Biology / IMAT','IELTS','IMAT proov'];window.BackupModel.summary(window.BackupStore.snapshot()).forEach((s,i)=>lines.push(labels[i]+': '+s.completed+' lõpetatud, '+s.unfinished+' pooleli, '+s.opened+' ainult avatud'));}
-  const imat=window.BackupStore?.snapshot().modules['hendrik-imat-bio-v1']?.sessions||[];lines.push('IMAT: '+new Set(imat.filter(a=>a.completedAt).map(a=>a.concept)).size+' erinevat teemat lõpetatud selles brauseris');
+  if(window.BackupStore?.corrupt?.())lines.push('Selle brauseri salvestust ei saanud lugeda.');
+  else if(window.BackupStore){
+   const snapshot=window.BackupStore.snapshot(),rows=window.BackupModel.progressRows(snapshot);
+   lines.push('Selles brauseris',...(rows.length?rows:['Õpitööd pole siin veel näha.']));
+   const imat=snapshot.modules['hendrik-imat-bio-v1']?.sessions||[];
+   const topics=new Set(imat.filter(a=>a.completedAt).map(a=>a.concept));
+   if(topics.size)lines.push('IMAT: '+topics.size+' erinevat teemat lõpetatud selles brauseris');
+  }
   lines.push(inventoryText);report.textContent=lines.join('\n');
  }
  function workerStatus(){return new Promise((resolve,reject)=>{const w=navigator.serviceWorker.controller||reg?.active;if(!w)return resolve(null);const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('status_timeout'));},10000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data);};w.postMessage({type:'status'},[channel.port2]);});}

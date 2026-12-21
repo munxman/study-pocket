@@ -83,3 +83,15 @@ study-teachback [hidden], study-teachback-library [hidden] { display: none; }
 .backup-update-notice .backup-update-actions{gap:7px}
 .backup-update-notice .backup-update-actions button{padding:6px 11px;font-size:14px}
 .backup-update-notice [role=status]{margin:0}
+.progress-source{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:18px 22px;background:#dfeee7;border-radius:20px}
+.progress-source>div:first-child{flex:1 1 320px}
+.progress-source h2{margin:0;font-size:19px}
+.progress-source p{margin:5px 0 0;font-size:15px;line-height:1.55}
+.progress-source-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.progress-source-actions>*{margin:0;min-height:44px;box-sizing:border-box;font-size:15px}
+.progress-source-actions [hidden]{display:none}
+.progress-source-actions a{background:#fff;text-decoration:none}
+.progress-source[data-warning="true"]{background:#fff0d9;color:#663e08}
+#backup-progress .last-writing{font-weight:600;line-height:1.45;color:#125b4d}
+#progress-backup{scroll-margin-top:12px}
+@media(max-width:520px){.progress-source{padding:16px}.progress-source-actions>*{padding:10px 12px}}
