@@ -7,10 +7,10 @@ const R=require('../src/sat-result-model.js');
 const NOW=Date.UTC(2026,10,29,10);
 const SCRIPT=fs.readFileSync(require.resolve('../src/sat-official.js'),'utf8');
 const HTML=fs.readFileSync(require.resolve('../src/sat-official.html'),'utf8');
-function screen({prefs,raw,failRead=false,failWrite=false,online=true,reader}={}){
+function screen({prefs,raw,failRead=false,failWrite=false,online=true,reader,now=NOW}={}){
  const rows=new Map([[M.PREF_KEY,raw??(prefs===undefined?null:JSON.stringify(prefs))],['hendrik-chemistry-v1','untouched study work']]);
  const writes=[],events={},main={innerHTML:'',events:{},addEventListener(k,v){this.events[k]=v;},focus(){}};
- class Clock extends Date{static now(){return NOW;}}
+ class Clock extends Date{static now(){return now;}}
  const context={SatOfficial:M,SatResultModel:R,SatScreenshotReader:reader,AbortController,document:{getElementById:id=>id==='sat-official'?main:null},navigator:{onLine:online},Date:Clock,
  localStorage:{getItem(k){if(failRead)throw Error('No storage');return rows.get(k)??null;},setItem(k,v){if(failWrite)throw Error('Full');rows.set(k,v);writes.push(k);}},
  addEventListener(k,v){events[k]=v;}};
@@ -151,4 +151,12 @@ test('another tab changing preferences cancels pending screenshot rather than ov
  const job=h.upload([{}]);const newer=M.saveReview({},['sat-mean-median'],NOW-1);h.rows.set(M.PREF_KEY,JSON.stringify(newer));
  h.events.storage({key:M.PREF_KEY});assert.equal(signal.aborted,true);resolve(reportPage());await job;
  assert.deepEqual(h.prefs(),newer);assert.match(h.main.innerHTML,/sat.html\?topic=sat-mean-median/);exits(h);
+});
+test('after review the local science preference is optional, reversible and stores no score',()=>{
+ const now=Date.parse('2027-01-09T12:00:00Z'),prefs=M.saveReview({},['sat-inferences'],now-10000);
+ const h=screen({prefs,now});exits(h);assert.deepEqual(h.writes,[]);
+ h.click('science-plan');assert.deepEqual(h.prefs(),{...prefs,scienceChoiceAt:now});
+ h.click('usual-plan');assert.deepEqual(h.prefs(),prefs);exits(h);
+ const fail=screen({prefs,now,failWrite:true});
+ fail.click('science-plan');assert.deepEqual(fail.prefs(),prefs);exits(fail);
 });

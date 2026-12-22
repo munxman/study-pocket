@@ -361,3 +361,93 @@ test('a Milan line occasionally replaces a greeting and respects the same daily 
   assert.doesNotMatch(f.complete('two'),/Milano poole/);
   assert.equal(f.calls(),1);
 });
+
+test('one existing winter greeting celebrates both milestones, preserving the old seen marker', () => {
+  const f = fixture({time:at('2026-12-22'), paired:()=>true});
+  const html = f.complete('fresh');
+  assert.match(html, /Matemaatika proovieksam.*IELTS-is ületasid oma eesmärgi/);
+  assert.match(html, /study-hug-small/);
+  assert.doesNotMatch(html, /\d+\s*\/\s*100|\d[.,]\d|<img|🤗/);
+  assert.equal(f.saved().winterGreeting, true);
+  assert.equal(f.saved().winCount, 1);
+  assert.equal(f.calls(), 0);
+  assert.doesNotMatch(f.complete('extra'), /data-encouragement-hug/);
+  f.time('2027-01-04');
+  assert.match(f.complete('too-soon'), /🤗/);
+  f.time('2027-01-05');
+  assert.match(f.complete('two-weeks'), /Matemaatika proovieksam läks sul/);
+
+  const g = fixture({time:at('2026-12-17'), paired:()=>true});
+  assert.match(g.complete('original'), /matemaatika proovieksami/);
+  g.time('2026-12-28');
+  const reload = create(g.options);
+  reload.completed('later');
+  const recent = reload.render(g.args('later'));
+  assert.match(recent, /Ületasid IELTS-is/);
+  assert.doesNotMatch(recent, /proovieksami/);
+  assert.equal(g.calls(), 1);
+  assert.equal(g.saved().winterGreeting, true);
+});
+
+test('fresh completions can show four distinct, spaced family notes without extra rolls or study changes', () => {
+  const f = fixture({paired:()=>true});
+  const notes = new Set();
+  for (const [i, day] of ['2027-01-01','2027-01-15','2027-02-01','2027-02-18'].entries()) {
+    f.time(day);
+    const args = f.args('answer-' + i);
+    const before = JSON.stringify(args);
+    const reload = create(f.options);
+    reload.completed(args.key);
+    const html = reload.render(args);
+    assert.equal(JSON.stringify(args), before);
+    assert.match(html, /Selles ülesandes valisid sobiva seose/);
+    const note = html.match(/<p class="study-hug-message">([^<]+)<\/p>/)[1];
+    assert.match(note, i % 2 ? /matemaatika proovieksam/i : /IELTS/);
+    assert.doesNotMatch(note, /\d/);
+    notes.add(note);
+    assert.equal(f.saved().winCount, i+1);
+    assert.equal(f.saved().winDay, day);
+    assert.doesNotMatch(f.complete('more-' + i), /data-encouragement-hug/);
+    assert.equal(f.calls(), i+1);
+  }
+  assert.equal(notes.size, 4);
+  f.time('2027-03-19');
+  assert.match(f.complete('finished'), /🤗/);
+  assert.deepEqual([...new Set(f.writes)], [KEY]);
+  assert.doesNotMatch(f.values.get(KEY), /answer-|matemaatika|IELTS/);
+});
+
+test('the win slot cannot override quiet days, private photos, Milan or an expired window', () => {
+  const f = fixture({time:at('2027-03-27'), paired:()=>true, roll:.8, familyPhotos:photos});
+  assert.doesNotMatch(f.complete('quiet'), /data-encouragement-hug/);
+  f.roll(.2);
+  assert.doesNotMatch(f.complete('extra'), /data-encouragement-hug/);
+  f.time('2027-03-28'); f.roll(.025);
+  assert.match(f.complete('photo'), /blob:private-/);
+  f.time('2027-03-29'); f.roll(.45);
+  assert.match(f.complete('milan'), /Milano poole/);
+  f.time('2027-04-01'); f.roll(.2);
+  assert.match(f.complete('expired'), /🤗/);
+  assert.equal(f.saved().winCount, undefined);
+  assert.equal(f.calls(), 4);
+});
+
+test('win reminders require pairing, saved preferences, attribution, and permission on each occasion', () => {
+  const opts = {time:at('2027-01-11'), paired:()=>true};
+  for (const override of [{paired:()=>false},{paired(){throw Error('offline');}},
+    {storage:{getItem:()=>null,setItem(){throw Error('full');}}}]) {
+    assert.doesNotMatch(fixture({...opts,...override}).complete('new'), /IELTS|proovieksam/);
+  }
+  const f = fixture(opts);
+  for (const extra of [{kind:'trial'}, {participant:'guest'}, {participant:'unknown'}, {id:'trial-demo'}]) {
+    assert.equal(f.complete('excluded-' + JSON.stringify(extra), {session:{stage:'done', completedAt:opts.time, ...extra}}), '');
+  }
+  assert.equal(f.writes.length,0);
+  for(const settings of [{enabled:false},{pauseUntil:'2027-01-11'},{winCount:2},{winDay:'2027-01-07',winCount:-1}]){
+    const g=fixture(opts);
+    const raw = JSON.stringify({version:1,enabled:true,decidedDay:null,shownDay:null,pauseUntil:null,consecutive:0,...settings});
+    g.values.set(KEY,raw);
+    assert.doesNotMatch(g.complete('new'),/data-encouragement-hug/);
+    if (settings.winCount) assert.equal(g.values.get(KEY),raw);
+  }
+});

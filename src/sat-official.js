@@ -4,7 +4,7 @@
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const TEST='https://satsuite.collegeboard.org/practice/practice-tests/bluebook',RESULTS='https://mypractice.collegeboard.org/dashboard',DEVICES='https://bluebook.collegeboard.org/students/prepare-your-device/approved-devices';
  const link=(href,label,primary=false)=>'<a class="'+(primary?'backup-primary':'backup-secondary')+'" href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
- const exits='<nav class="sat-official-links" aria-label="Jätka lühiharjutustega"><a href="./sat.html">Lühike SAT-i ülesanne</a><a href="./ielts.html?guided=1">IELTS · üks oma vastus</a><a href="./quant.html?subject=chemistry&from=plan">Keemia</a><a href="./imat.html?guided=8">Bioloogia</a><a href="./index.html">Peatun praegu</a></nav>';
+ const exits='<nav class="sat-official-links" aria-label="Jätka lühiharjutustega"><a href="./sat.html">Lühike SAT-i ülesanne</a><a href="./ielts.html?guided=1">IELTS</a><a href="./quant.html?subject=chemistry&from=plan">Keemia</a><a href="./imat.html?guided=8">Bioloogia</a><a href="./index.html">Peatun praegu</a></nav>';
  const privacy='<p class="backup-muted">Valikud jäävad sellesse brauserisse; tulemust ei loeta College Boardist automaatselt. Pildilt loetud ülevaade või sinu teemavalik ei ole kontrollitud testitulemus. Skoori ega vastuseid siia sisestama ei pea.</p>';
  let prefs={},error='',message='',editing=false,selection=['',''];
  let reading=false,progress='',importError='',generation=0,controller=null;
@@ -23,13 +23,26 @@
   if(screenshot)html+='<details><summary>Mida pildilt loeti?</summary><p>Need on pildilt loetud üldised teematasemed, mitte kinnitatud vead või täpsed puudujäägid.</p><ul>'+review.domains.map(d=>'<li>'+esc(d.label||d.id)+': '+esc(d.measure==='difficulty'?({easy:'Easy',medium:'Medium',hard:'Hard'}[d.level]):d.low+'–'+d.high)+'</li>').join('')+'</ul></details>';
   return html+'<p><button class="backup-secondary" data-action="edit">Muudan teemavalikut</button><button class="backup-secondary" data-action="clear">Eemaldan need valikud</button></p></section>';
  }
+ function balance(stage,now){
+  if(stage==='test'||now<Date.parse('2026-12-21T22:00:00Z')||now>=Date.parse('2027-03-06T22:00:00Z'))return '';
+  const active=Number.isSafeInteger(prefs.scienceChoiceAt)&&prefs.scienceChoiceAt>0&&prefs.scienceChoiceAt<=now&&now-Math.max(prefs.scienceChoiceAt,Date.parse('2027-01-03T22:00:00Z'))<28*86400000;
+  return '<details class="backup-card"><summary>'+(active?'Rohkem loodusaineid · muudan valikut':'Kas SAT-i täisproov läks juba hästi?')+
+   '</summary><p>Kui said ajaga tehtud täisproovis vähemalt 1400 punkti, võid valida rohkem keemiat, bioloogiat ja füüsikat. SAT jääb alati avatuks.</p>'+
+   '<p>Valik mõjutab soovitusi selles brauseris 4 nädalat SAT-i harjutusperioodil. Punktisummat ei salvestata.</p>'+
+   '<button type="button" class="backup-secondary" data-action="'+(active?'usual-plan':'science-plan')+'">'+
+    (active?'Taastan tavapärase soovituse':'Soovin sagedamini loodusaineid')+'</button></details>';
+ }
  function draw(){
   const stage=M.stage(prefs,Date.now()),review=M.getReview(prefs,Date.now());
-  let body='<h1>SAT-i proov ja järgmine harjutus</h1><p>Pikem proov aitab näha, mida edasi harjutada. Lühiharjutustega võid alati jätkata.</p>'+exits;
-  if(stage==='test')body+='<section class="backup-card"><h2>1. Vali rahulik hetk täisprooviks</h2><p><strong>Bluebook on College Boardi ametlik äpp SAT-i täispikkade proovitestide tegemiseks.</strong> Ava allolev link, paigalda Bluebook sobivasse seadmesse ja logi sisse oma College Boardi kontoga. Vali SAT-i täispikk proovitest, mida sa pole veel lahendanud ega läbi vaadanud. Hoia teine selline test hilisemaks võrdluseks.</p><p>Bluebook vajab toetatud Windowsi või Maci arvutit, iPadi või kooli hallatavat Chromebooki; iPhone selle täisproovi jaoks ei sobi. Õpitasku lühiharjutusi saad telefonis edasi teha. Välislingid ja tulemuste vaatamine vajavad internetti.</p>'+link(TEST,'Ava ametlik Bluebooki proov',true)+'<p>'+link(DEVICES,'Kontrollin toetatud seadmeid')+'</p><p>Kui oled proovi juba teinud, saad kohe liikuda tulemuste juurde või lisada allpool tulemuse ekraanipildi.</p><button class="backup-secondary" data-action="done">Olen proovi teinud</button></section>';
+  let body='<h1>SAT · Bluebook</h1>'+
+    (stage==='test'?'<a class="sat-jump" href="#sat-upload-title">Tulemus juba olemas? Lisa ekraanipilt ↓</a>':'');
+  if(stage==='test')body+='<section class="backup-card"><h2>1. Vali täispikk proov</h2><p><strong>Bluebook on College Boardi ametlik äpp SAT-i täisprooviks.</strong> Vaja on toetatud Windowsi või Maci arvutit, iPadi või kooli hallatavat Chromebooki. iPhone selle täisproovi jaoks ei sobi. <a href="./sat.html">Telefonis proovin üht ülesannet</a>.</p><p>Paigalda Bluebook ja logi sisse College Boardi kontoga. Vali test, mida sa pole veel lahendanud ega läbi vaadanud. Hoia teine selline test hilisemaks võrdluseks.</p>'+link(TEST,'Ava ametlik Bluebooki proov',true)+'<p>'+link(DEVICES,'Kontrollin toetatud seadmeid')+'</p><p>Kui oled proovi juba teinud, saad kohe liikuda tulemuste juurde või lisada allpool tulemuse ekraanipildi.</p><button class="backup-secondary" data-action="done">Olen proovi teinud</button></section>';
   if(stage==='targets'&&review&&!editing)body+=targets(review);
   if(stage==='review'||editing)body+='<section class="backup-card"><h2>2. Tulemusest järgmise harjutuseni</h2><p>Ava My Practice’is oma Bluebooki tulemus ja lisa allpool teemade ülevaate ekraanipilt. Äpp valib lühikese kontrolli sinu eest. „Get Tailored Practice” pakub sinu tegeliku proovitulemusega seotud ametlikke harjutusi. Õpitasku sinu College Boardi kontot ega vastuseid ei loe.</p>'+link(RESULTS,'Ava My Practice · tulemused',true)+'</section>';
-  body+=upload();
+  if(review&&!editing&&Date.now()-review.reviewedAt>=21*86400000){
+   body+='<p>Kui sul on aega, proovi teist seni lahendamata Bluebooki testi. Võrdle samu oskusi ja lisa soovi korral uus ülevaade.</p>';
+  }
+  body+=upload()+balance(stage,Date.now());
   if(stage!=='targets'||editing)body+=form();
   body+=privacy+'<section aria-label="Ametlikud SAT-i lingid"><h2>Ametlik proov ja tulemused</h2>'+link(TEST,'Bluebook · täispikk proov')+link(RESULTS,'My Practice · tulemused ja harjutused')+link(DEVICES,'Sobivad seadmed')+'</section><p><a href="./exam-plan.html">Minu eksamiplaan · Itaalia ja Tartu</a></p>'+exits;
   main.innerHTML='<p role="alert">'+esc(error)+'</p><p role="status">'+esc(message)+'</p>'+(!navigator.onLine?'<p role="status">Oled võrguühenduseta. Salvestatud valikud ja lühiharjutused töötavad edasi; esimest korda pildi lugemiseks ning College Boardi lehtedeks vajad internetti.</p>':'')+body;
@@ -65,6 +78,14 @@
  main.addEventListener('click',e=>{const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;cancelReading();
   if(action==='done'){if(save(old=>M.markTestDone(old,Date.now()),'Sinu märge on salvestatud selles brauseris.')){editing=false;selected();}}
   else if(action==='edit'){editing=true;message='';selected();}
+  else if(action==='science-plan'||action==='usual-plan'){
+   const science=action==='science-plan';
+   save(old=>{
+    const next={...old};
+    if(science)next.scienceChoiceAt=Date.now();else delete next.scienceChoiceAt;
+    return next;
+   },science?'Pakun SAT-i harjutusperioodil sagedamini loodusaineid.':'Tavapärane soovitus on taastatud.');
+  }
   else if(action==='clear'){if(save(old=>M.clearReview(old),'Teemavalik eemaldatud. Muu salvestatud töö jäi alles.')){editing=true;selection=['',''];}}
   else if(action==='cancel-image')message='Pildi lugemine katkestatud. Võid kohe edasi õppida.';
   draw();main.focus();

@@ -78,11 +78,24 @@
             : line;
         } else hint?.remove();
         list.replaceChildren();
-        for (const d of items) {
-          const row = doc.createElement('li'), date = doc.createElement('time');
-          date.dateTime = d.date;
-          date.textContent = d.short + ' ' + d.date.slice(0, 4);
-          row.append(d.title + (d.status === 'planning' ? ' (esialgne)' : ''), date);
+        // Optional registration windows belong in the folded list only.
+        // Never feed them to the learner's confirmed-exam countdown.
+        const options = dates.filter(d => d?.kind === 'option' && d.status === 'confirmed' &&
+          d.homeLabel && serial(d.date) >= serial(today));
+        const rows = [...items, ...options].sort((a,b) => a.date.localeCompare(b.date));
+        for (const d of rows) {
+          const row = doc.createElement('li');
+          if (d.kind === 'option') {
+            const link = doc.createElement('a');
+            link.href = './exam-plan.html#date-' + encodeURIComponent(d.id);
+            link.textContent = d.homeLabel + ' · ' + d.label;
+            row.append(link);
+          } else {
+            const date = doc.createElement('time');
+            date.dateTime = d.date;
+            date.textContent = d.short + ' ' + d.date.slice(0, 4);
+            row.append(d.title + (d.status === 'planning' ? ' (esialgne)' : ''), date);
+          }
           list.append(row);
         }
         const test = items.find(d => d.id === 'ielts');
@@ -93,7 +106,7 @@
         }
         visible.checked = !hidden;
         note.textContent = memory.size ? 'Valik kehtib praegu ainult sellel lehel.' : original;
-        panel.hidden = !items.length;
+        panel.hidden = !rows.length;
         previousDay = today;
       } catch { /* Study links and the recommendation always work independently. */ }
     }

@@ -21,6 +21,14 @@
   }
 })(typeof window === 'object' ? window : globalThis, function createEncouragement(options = {}) {
   const KEY = 'opitasku-encouragement-local-v1';
+  // Family notes are separate from feedback on this particular answer.
+  // Only a date and a position in this short list stay in local preferences.
+  const wins = [
+    'Ületasid IELTS-is oma eesmärgi. Olen su üle uhke! ❤️ Isa',
+    'Matemaatika proovieksam läks sul varasemast paremini. Rõõmustan koos sinuga! ❤️ Isa',
+    'Mul on siiani nii hea meel, et sul IELTS nii hästi läks. Kalli! ❤️ Isa',
+    'Mul on siiani meeles su rõõm matemaatika proovieksami tulemuse üle. Kalli! ❤️ Isa'
+  ];
   const now = options.now || (() => Date.now());
   const random = options.random || (() => Math.random());
   const document = options.document;
@@ -56,6 +64,10 @@
           !validDay(value.decidedDay) || !validDay(value.shownDay) || !validDay(value.pauseUntil) || !validDay(value.photoDay ?? null) ||
           !Number.isInteger(value.consecutive) || value.consecutive < 0 || value.consecutive > 3 ||
           (value.shownDay && (!value.decidedDay || value.shownDay > value.decidedDay))) return null;
+      if (value.winDay != null || value.winCount != null) {
+        if (!value.winDay || !validDay(value.winDay) || !value.shownDay || value.winDay > value.shownDay ||
+            !Number.isInteger(value.winCount) || value.winCount < 1 || value.winCount > wins.length) return null;
+      }
       return value;
     } catch { return null; }
   }
@@ -67,7 +79,7 @@
   function safeResult(args) {
     const session = args?.session;
     if (!session || !['biology', 'maths', 'physics', 'chemistry', 'ielts', 'video'].includes(args.module)) return false;
-    if (String(session.id || '').startsWith('trial-') || session.paperId || session.paper ||
+    if (String(session.id || '').startsWith('trial-') || String(session.kind || '').includes('trial') || session.paperId || session.paper ||
         (session.participant != null && !['hendrik', 'learner'].includes(session.participant))) return false;
     if (session.stage !== undefined && session.stage !== 'done') return false;
     return typeof session.completedAt === 'number' && Number.isFinite(session.completedAt) && session.completedAt > 0;
@@ -101,6 +113,10 @@
       return typeof url === 'string' && /^blob:/.test(url) ? {url, slot} : null;
     } catch { return null; }
   }
+  function paired() {
+    try { return options.paired?.() === true; }
+    catch { return false; }
+  }
   function decide(time, args) {
     const saved = read();
     if (!saved) { storageError = true; return false; }
@@ -110,22 +126,30 @@
     const next = {...saved, decidedDay: day};
     let show = false, photo = null, note = '';
     if ((preferenceOverride ?? saved.enabled) && (!saved.pauseUntil || day > saved.pauseUntil)) {
-      // One family greeting in the existing slot, unrelated to the current
-      // answer. Only a local seen marker, never an assessment or a score.
-      if (day >= '2026-12-17' && day <= '2026-12-31' && !saved.winterGreeting) {
-        try {
-          if (options.paired?.() === true) {
-            note = 'Rõõmustan koos sinuga matemaatika proovieksami üle! ❤️ Isa';
-            next.winterGreeting = true;
-          }
-        } catch { /* Optional connection status can be unavailable offline. */ }
+      // Reuse the original one-time winter slot, including its seen marker.
+      if (day >= '2026-12-17' && day <= '2026-12-31' && !saved.winterGreeting && paired()) {
+        note = 'Rõõmustan koos sinuga matemaatika proovieksami üle! ❤️ Isa';
+        next.winterGreeting = true;
+        if (day >= '2026-12-22') {
+          note = 'Matemaatika proovieksam läks paremini ja IELTS-is ületasid oma eesmärgi. Olen su üle uhke! ❤️ Isa';
+          next.winDay = day;
+          next.winCount = 1;
+        }
       }
       if (note) show = true;
       else {
         const roll = random();
         show = Number.isFinite(roll) && roll >= 0 && roll < 0.5;
         if (show && roll >= 0.40) note = 'Üks väike samm korraga, Milano poole. 🇮🇹';
-        else if (show) photo = photoFor(args, roll, saved, day);
+        else if (show && roll >= 0.1 && day >= '2026-12-22' && day <= '2027-03-31' &&
+                 (saved.winCount ?? 0) < wins.length &&
+                 (!saved.winDay || day >= shiftDay(saved.winDay, 14)) && paired()) {
+          // Use an ordinary hug's roll. Keep the slots for photographs, Milan
+          // and quiet days intact, with no second chance on extra practice.
+          note = wins[saved.winCount ?? 0];
+          next.winDay = day;
+          next.winCount = (saved.winCount ?? 0) + 1;
+        } else if (show) photo = photoFor(args, roll, saved, day);
       }
     }
     if (show) {

@@ -8,28 +8,30 @@
   // A source-backed planning snapshot, not a learner assessment or admission promise.
   // Coverage describes the pack containing this page; it is not completed study.
   return {
-    version: 2,
-    checkedAt: '2026-11-09',
+    version: 3,
+    checkedAt: '2026-12-22',
     intakeYear: 2027,
     sources: {
-      italy: {title: 'Padova: 2026 vastuvõtutingimused ja ainekava', year: '2026/2027', checkedAt: '2026-11-09', url: 'https://wwwassets.unipd.it/sites/default/files/2026-09/2026_Bando_L_MedicineAndSurgery_ENG_V2.pdf'},
-      tartu: {title: 'TÜ: eestikeelne arstiteadus', year: '2026; 2027 info ootel', checkedAt: '2026-11-09', url: 'https://ut.ee/et/oppekavad/arstiteadus'},
-      academic: {title: 'TÜ: akadeemiline test ja SAT', year: '2026; 2027 info ootel', checkedAt: '2026-11-09', url: 'https://ut.ee/et/akadeemiline-test'},
-      school: {title: 'Riigi Teataja: 2026/2027 riigieksamid', year: '2026/2027', checkedAt: '2026-11-09', url: 'https://www.riigiteataja.ee/public-api/api/v1/akt/122052026003/blob-html'},
-      english: {title: 'Harno: inglise keele riigieksami asendamine', year: '2026/2027 · kehtiv üldkord', checkedAt: '2026-11-18', url: 'https://harno.ee/rahvusvahelised-keeleeksamid'},
-      bluebook: {title: 'College Board: ametlik Bluebooki proovitest', year: 'praegune digitaalse SAT-i harjutus', checkedAt: '2026-11-09', url: 'https://satsuite.collegeboard.org/practice/practice-tests/bluebook'},
-      satFormat: {title: 'College Board: digitaalse SAT-i ülesehitus', year: 'kehtiv formaat', checkedAt: '2026-11-09', url: 'https://satsuite.collegeboard.org/sat/whats-on-the-test/structure'},
-      satDates: {title: 'College Board: SAT-i kuupäevad ja tähtajad', year: '2026/2027', checkedAt: '2026-11-09', url: 'https://satsuite.collegeboard.org/sat/dates-deadlines'},
-      academicSample: {title: 'TÜ: akadeemilise testi näidisülesanded', year: 'TÜ praegusel lehel viidatud näidis', checkedAt: '2026-11-09', url: 'https://ut.ee/sites/default/files/2023-02/Akadeemilise%20testi%20n%C3%A4idis%C3%BClesanded.pdf'}
+      italy: {title: 'Milano ülikool · International Medical School', year: '2026/2027', checkedAt: '2026-12-22', url: 'https://apps.unimi.it/files/bandi/call-2027-1-medicine-and-surgery---international-medical-school-%28classe-lm-41-r%29.pdf?31-AUG-26='},
+      tartu: {title: 'TÜ: eestikeelne arstiteadus', year: '2026 · uued eksamikirjeldused ootel', checkedAt: '2026-12-22', url: 'https://ut.ee/et/oppekavad/arstiteadus'},
+      academic: {title: 'TÜ: akadeemiline test ja SAT', year: '2027', checkedAt: '2026-12-22', url: 'https://ut.ee/et/akadeemiline-test'},
+      school: {title: 'Riigi Teataja: 2026/2027 riigieksamid', year: '2026/2027', checkedAt: '2026-12-22', url: 'https://www.riigiteataja.ee/public-api/api/v1/akt/122052026003/blob-html'},
+      english: {title: 'Harno: inglise keele riigieksami asendamine', year: '2026/2027 · kehtiv üldkord', checkedAt: '2026-12-22', url: 'https://harno.ee/rahvusvahelised-keeleeksamid'},
+      bluebook: {title: 'College Board: ametlik Bluebooki proovitest', year: 'praegune digitaalse SAT-i harjutus', checkedAt: '2026-12-22', url: 'https://satsuite.collegeboard.org/practice/practice-tests/bluebook'},
+      satFormat: {title: 'College Board: digitaalse SAT-i ülesehitus', year: 'kehtiv formaat', checkedAt: '2026-12-22', url: 'https://satsuite.collegeboard.org/sat/whats-on-the-test/structure'},
+      satDates: {title: 'College Board: SAT-i kuupäevad ja tähtajad', year: '2026/2027', checkedAt: '2026-12-22', url: 'https://satsuite.collegeboard.org/sat/dates-deadlines'},
+      satScores: {title: 'College Board · SAT-i tulemuste avaldamine', year: '2027', checkedAt: '2026-12-22', url: 'https://satsuite.collegeboard.org/sat/scores/sat-score-release-dates'},
+      sanRaffaele: {title: 'San Raffaele · International MD, EL-i vastuvõtt', year: '2027/2028', checkedAt: '2026-12-22', url: 'https://www.unisr.it/attachments/Call-for-Admission-International-MD-Program-AY-2027-2028-EU---ENG/26a5d91c-8469-4e24-b484-59ecd028e4e4/2e55ddd6-1aa8-45d4-b3c9-eda12712fda3.pdf'},
+      academicSample: {title: 'TÜ: akadeemilise testi näidisülesanded', year: 'TÜ näidis', checkedAt: '2026-11-09', url: 'https://ut.ee/sites/default/files/2023-02/Akadeemilise%20testi%20n%C3%A4idis%C3%BClesanded.pdf'}
     },
     focus: [
-      'Hoia bioloogia töös. Harjuta ka keemia, füüsika ja matemaatika põhiseoseid: need toetavad nii IMAT-it kui ka Tartu ettevalmistust.',
-      'English / IELTS: kogu kogemust kõigist neljast oskusest. Jaanuari keskpaik on tulemuse saamise planeerimiseesmärk, eksamiaeg vajab eraldi kokkulepet.',
-      'Alusta jõukohasest sammust, vaata vajadusel selgitust ja proovi hiljem uut ülesannet ilma abita. Võid alati peatuda või teise teema valida.'
+      'Alusta ühest SAT-i ülesandest või vali pikemaks prooviks Bluebook. Kui sul on tulemus juba olemas, saad selle põhjal järgmise harjutuse valida.',
+      'Hoia bioloogiat igal nädalal töös. Keemias ja füüsikas proovi pärast näidet teistsugust ülesannet ilma abita.',
+      'Lugedes küsi endalt, mida täpselt otsid ja milline sõna, arv või ühik seda muudab. Võid alati jätkata, peatuda või ainet vahetada.'
     ],
     italy: {
       title: 'Esimene siht: meditsiin Itaalias',
-      intro: 'Ingliskeelse õppe ettevalmistus ühendab bioloogia, keemia, füüsika, matemaatika, loogika ja ingliskeelse lugemise.',
+      intro: 'Milano 2026. aasta IMAT-is oli 60 küsimusest 38 bioloogia ja keemia kohta. SAT-i lugemisharjutuse järel proovi sama võtet ingliskeelses teadusküsimuses.',
       applicableYear: 2026,
       status: 'previous-year',
       questions: 60,
@@ -55,17 +57,21 @@
         {id: 'interview', title: 'Eestikeelne intervjuu', weight: 20, minimum: 51}
       ],
       eligibilityMinimum: 66,
-      note: '2026. aasta reeglid: akadeemiline test, füüsika-keemia koondtulemus ja intervjuu peavad igaüks jõudma vähemalt 51 punktini. Keemia ja füüsika annavad kumbki kuni 50 punkti; 51 nõue käib nende summa kohta. Vähemalt 66 konkursipunkti lubab konkureerida, kuid sissepääsu määrab paremusjärjestus. 2027. aasta tingimused on veel ootel.',
+      note: '2026. aastal oli vaja vähemalt 51 punkti nii akadeemilisel testil, füüsika ja keemia ühisel eksamil kui ka intervjuul. Keemia ja füüsika annavad kumbki kuni 50 punkti. 51 punkti nõue käib nende summa kohta. Vähemalt 66 konkursipunkti lubab konkureerida, kuid sissepääsu määrab paremusjärjestus. 2027. aasta osakaalud ja eksamikirjeldused vajavad veel kontrolli.',
       sourceId: 'tartu'
     },
     dates: [
-      {id: 'ielts-goal', title: 'IELTS-i tulemus käes', label: 'Jaanuari keskpaik 2027', date: null, year: '2027', status: 'planning', kind: 'goal', sourceId: 'english', note: 'Meie planeerimiseesmärk: jätta aega kooli tähtaegadeks. Siht on 7.0+, kuid vajalik ettevalmistus selgub kõigi nelja oskuse tegelikust hindamisest. Eksamit pole selle plaaniga broneeritud.'},
       {id: 'school-certificate', title: 'Anna koolile teada oma keeleeksami valik', label: '20. jaanuar 2027', date: '2027-01-20', year: '2026/2027', status: 'confirmed', kind: 'deadline', sourceId: 'english', note: 'Teavita kooli valikust ja/või esita olemasolev tunnistus. Varem tehtud eksami tunnistusega asendamisel peab see kehtima vähemalt 31. augustini 2027.'},
       {id: 'harno-certificate', title: 'Kool saadab tunnistuse Harnole', label: '1. veebruar 2027', date: '2027-02-01', year: '2026/2027', status: 'confirmed', kind: 'school-deadline', sourceId: 'english', note: 'See on kooli tähtaeg olemasoleva rahvusvahelise tunnistusega asendamise korral. Teistel keeleeksami asendamise võimalustel on oma korraldus.'},
+      {id: 'sat-spring', title: '6. märtsi SAT-i tavaregistreerimise lõpp', label: '19. veebruar 2027', date: '2027-02-19', year: '2027', status: 'confirmed', kind: 'option', sourceId: 'satDates', homeLabel: '6. märtsi SAT · tavaregistreerimise lõpp', note: 'Kui kaalud ka San Raffaele vastuvõtutesti, sobita ajad enne registreerimist. Selle 20. veebruari ja 6. märtsi vooru registreerimine lõpeb 12. veebruaril kell 12 Itaalia aja järgi. Teine voor kattub SAT-i päevaga.', extraSourceId: 'sanRaffaele'},
+      {id: 'academic-register', title: 'TÜ kevadisele akadeemilisele testile registreerimine SAIS-is', label: '1.–10. märts 2027', date: '2027-03-10', startsOn: '2027-03-01', year: '2027', status: 'confirmed', kind: 'option', sourceId: 'academic', extraSourceId: 'satScores', homeLabel: 'TÜ test 3. või 17. aprillil · registreerimine SAIS-is', note: 'Kui soovid teha mõlemad testid, vali SAIS-is 3. või 17. aprill juba sellel ajal. Märtsi SAT-i tulemus avaldatakse hiljem, 19. märtsil.'},
+      {id: 'academic-april-a', title: 'TÜ akadeemiline test', label: '3. aprill 2027', date: '2027-04-03', year: '2027', status: 'confirmed', kind: 'option', sourceId: 'academic', note: 'Esimene võimalik kevadine testipäev. Aastas saab testi teha ühe korra.'},
       {id: 'estonian-exam', title: 'Eesti keele riigieksam', label: '12. aprill 2027', date: '2027-04-12', year: '2027', status: 'confirmed', kind: 'exam', sourceId: 'school', note: 'Eestikeelne kirjalik riigieksam. Koolis tehtav töö jääb ettevalmistuse oluliseks osaks.'},
+      {id: 'academic-april-b', title: 'TÜ akadeemiline test', label: '17. aprill 2027', date: '2027-04-17', year: '2027', status: 'confirmed', kind: 'option', sourceId: 'academic', note: 'Teine võimalik kevadine testipäev. Kui tegid testi 3. aprillil, läheb arvesse see tulemus.'},
       {id: 'maths-exam', title: 'Matemaatika riigieksam', label: '19. mai 2027', date: '2027-05-19', year: '2027', status: 'confirmed', kind: 'exam', sourceId: 'school', note: 'Matemaatika toetab ka IMAT-i ning füüsika ja keemia arvutusi.'},
-      {id: 'academic-info', title: 'TÜ akadeemilise testi uus info', label: 'Hiljemalt 1. detsember 2026', date: null, year: '2027 vastuvõtt', status: 'awaiting', kind: 'information', sourceId: 'academic', note: 'TÜ avaldab selleks ajaks 2027. aasta info. See pole testi kuupäev; ka SAT-i arvestamise ajavahemik vajab kontrolli.'},
-      {id: 'tartu-info', title: 'Tartu 2027 tingimused ja eksamiajad', label: 'Hiljemalt detsembri lõpp 2026', date: null, year: '2027 vastuvõtt', status: 'awaiting', kind: 'information', sourceId: 'tartu', note: 'TÜ lubab avaldada uue info detsembri lõpuks. Praegu ei pane me 2026. aasta eksamipäevi 2027. aasta kalendrisse.'},
+      {id: 'academic-june', title: 'TÜ avaldus ja SAT-i tulemuse laekumine', label: '14.–28. juuni 2027', date: '2027-06-28', startsOn: '2027-06-14', year: '2027', status: 'confirmed', kind: 'option', sourceId: 'academic', note: 'Kui kasutad SAT-i, peab ametlik tulemus olema TÜ-s 28. juuniks. Kui jätsid kevadise akadeemilise testi vahele, saad arstiteadusse kandideerides registreeruda juuli testile.'},
+      {id: 'academic-july', title: 'TÜ akadeemiline test arstiteadusse kandideerijatele', label: '2. juuli 2027', date: '2027-07-02', year: '2027', status: 'confirmed', kind: 'option', sourceId: 'academic', note: 'See võimalus on neile, kes pole sel aastal kevadist testi teinud.'},
+      {id: 'tartu-info', title: 'Tartu arstiteaduse 2027. aasta eksamikirjeldused', label: 'Avaldamisel üle kontrollida', date: null, year: '2027 vastuvõtt', status: 'awaiting', kind: 'information', sourceId: 'tartu', note: 'Füüsika ja keemia eksami ning intervjuu ajad vajavad kinnitamist.'},
       {id: 'imat-exam', title: 'IMAT 2027', label: 'Kuupäev veel teadmata', date: null, year: '2027', status: 'awaiting', kind: 'exam', sourceId: 'italy', note: 'Praegu kasutame 2026. aasta ainekava. Ametlik 2027. aasta kuupäev, registreerimisaeg ja tingimused tuleb avaldamisel uuesti kontrollida.'}
     ],
     coverage: [
@@ -77,47 +83,43 @@
     later: 'Loogika ja lugemine, eesti keele riigieksam ning Tartu intervjuu vajavad oma ettevalmistust. Nende täielikke kursusi see äpp praegu ei paku.',
     sat: {
       title: 'SAT kui Tartu lisavõimalus',
-      intro: 'SAT-i matemaatika ja ingliskeelne arutlemine toetavad ka teisi eksameid. Alusta ühest oskusest; suurema SAT-i plaani otsustame tegeliku proovitulemuse järgi.',
+      intro: 'Telefonis saad teha lühiharjutusi. Ametliku proovi saad teha Bluebookis toetatud arvutis või iPadis. Proovi järel lisa soovi korral My Practice’i oskuste ülevaate pilt.',
       href: './sat.html',
       action: 'Alustan SAT-i lühiharjutust',
       steps: [
-        'Proovi üht matemaatika või Reading and Writing oskust. Video on soovi korral abiks; pärast seda rakenda mõtet uues ülesandes.',
+        'Proovi üht matemaatika või Reading and Writing oskust. Soovi korral vaata selgitust ja proovi sama võtet uues ülesandes.',
         'Vaata ka TÜ akadeemilise testi näidisülesandeid. Need aitavad võrrelda teistsugust arutlustesti, kuid ei anna ametlikku tulemust.',
         'Kui sul on rahulik aeg pikemaks prooviks, tee väljaspool seda äppi üks seni tegemata ametlik Bluebooki täistest. Hoia teine seni nägemata test hilisemaks võrdluseks.'
       ],
       practiceNote: 'Siinsed algupärased lühiharjutused ei anna SAT-i skaalapunkte ega ennusta sissepääsu. Video vaatamine ja kohe pärast selgitust õnnestumine ei tõenda hilisemat iseseisvat oskust.',
       format: {readingQuestions: 54, readingMinutes: 64, mathQuestions: 44, mathMinutes: 70, breakMinutes: 10, sourceId: 'satFormat'},
-      formatNote: 'Kummaski osas on kaks moodulit. Teise mooduli raskus sõltub esimese tulemusest. Bluebooki ametlik täistest on eraldi; see äpp ei jäljenda SAT-i skaalat ega adaptiivset hindamist.',
+      formatNote: 'Kummaski osas on kaks moodulit. Teise mooduli raskus sõltub esimese tulemusest. Bluebooki ametlik täistest on eraldi. See äpp ei jäljenda SAT-i skaalat ega adaptiivset hindamist.',
       tartuRules: {
-        applicableYear: 2026,
-        status: 'previous-year',
-        weight: 20,
-        minimum: 51,
+        applicableYear: 2027,
+        status: 'confirmed',
         betterResultCounts: true,
         attemptsPerYear: 1,
-        academicDates: ['2026-03-28', '2026-04-11', '2026-07-06'],
-        acceptedSatFrom: '2025-03-28',
-        acceptedSatThrough: '2026-06-10',
-        officialScoreDeadline: '2026-06-30',
-        intake2027Confirmed: false,
-        note: '2026. aastal moodustas akadeemiline test või arvestatav SAT 20% arstiteaduse konkursitulemusest; vajalik oli vähemalt 51 akadeemilise testi punkti. Mõlema testi korral arvestati paremat tulemust.',
-        attemptsNote: 'Akadeemilist testi sai teha ühe korra aastas. Arstiteaduse 2026. aasta valikud olid 28. märts, 11. aprill või 6. juuli; kevadel teinu ei saanud juulis uuesti proovida.',
-        eligibilityNote: '2026. aasta SAT-i arvestusaken oli 28.03.2025–10.06.2026 ning ametlik tulemus pidi TÜ-ni jõudma 30.06.2026. Need ei ole 2027. aasta tähtajad. 2027. aasta arvestusaken ja tingimused vajavad kinnitamist; TÜ lubab akadeemilise testi infot uuendada hiljemalt 1. detsembriks 2026.',
+        academicDates: ['2027-04-03', '2027-04-17', '2027-07-02'],
+        acceptedSatFrom: '2026-04-03',
+        acceptedSatThrough: '2027-06-05',
+        officialScoreDeadline: '2027-06-28',
+        note: 'TÜ arvestab 2027. aastal akadeemilise testi asemel ka SAT-i. Kui teed mõlemad, arvestab TÜ paremat tulemust. Arstiteaduses loevad ka teised sisseastumistingimused.',
+        attemptsNote: 'Akadeemilist testi saad teha ühe korra aastas. Kevadised valikud on 3. ja 17. aprill. Arstiteaduse jaoks on ka 2. juuli võimalus, kui sa kevadel testi ei teinud.',
+        eligibilityNote: 'TÜ arvestab 03.04.2026–05.06.2027 tehtud SAT-i. Telli ametlik tulemus College Boardist TÜ-le (kood 6424) nii, et see jõuaks kohale hiljemalt 28.06.2027. Teata tellimisest TÜ-le ja pärast SAIS-is avalduse esitamist küsi e-kirjaga tulemuse arvestamist.',
         conversions: [{sat: 1030, academic: 51}, {sat: 1330, academic: 70}, {sat: 1400, academic: 75}, {sat: 1450, academic: 80}, {sat: 1500, academic: 88}, {sat: 1530, academic: 93}],
         sourceId: 'academic'
       },
       possibleDates: [
-        {date: '2026-12-05', label: '5. detsember 2026', registration: '2026-11-20', registrationLabel: '20. november 2026'},
         {date: '2027-03-06', label: '6. märts 2027', registration: '2027-02-19', registrationLabel: '19. veebruar 2027'},
         {date: '2027-05-01', label: '1. mai 2027', registration: '2027-04-16', registrationLabel: '16. aprill 2027'},
         {date: '2027-06-05', label: '5. juuni 2027', registration: '2027-05-21', registrationLabel: '21. mai 2027'}
       ],
-      datesNote: 'College Board on need testipäevad kinnitanud, kuid meie osalemine pole otsustatud. Märts võib sobida esimeseks katseks ja mai vajadusel korduseks. Juuni tulemuse sobivust TÜ 2027. aasta vastuvõtuks ei saa praegu lubada. Tavaregistreerimise tähtajad lõpevad kell 23.59 USA idaranniku aja järgi; kohaliku keskuse vabad kohad tuleb eraldi kontrollida.',
-      bookingNote: 'Registreerimine ja tasud arutame enne Ingmariga. Äpp näitab infot ning ei registreeri ega maksa.'
+      datesNote: 'Kontrolli enne registreerimist keskuse vabu kohti. Tavaregistreerimine lõpeb kell 23.59 USA idaranniku aja järgi. Juuni tulemus avaldatakse 21. juunil ja see ei pruugi 28. juuniks TÜ-sse jõuda.',
+      bookingNote: 'Registreerimine ja tasud aruta kodus läbi. Äpp ei registreeri ega maksa.'
     },
     diagnostic: {
       title: 'Akadeemiline test või SAT?',
-      text: 'Enne SAT-i ettevalmistusele suure osa ajast andmist proovi TÜ näidisülesandeid ning soovi korral ametlikku Bluebooki SAT-i proovitesti. Need mõõdavad eri asju. SAT-i valik otsustame tulemuse ja TÜ 2027. aasta reeglite järgi; praegu pole vaja tasulist eksamit broneerida.',
+      text: 'Proovi TÜ näidisülesannet ning võrdle seda ametliku Bluebooki proovi ülesandega. Kui teed mõlemad eksamid, arvestab TÜ paremat tulemust.',
       sourceIds: ['academic', 'bluebook']
     }
   };

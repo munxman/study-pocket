@@ -3,22 +3,22 @@ const assert = require('node:assert/strict');
 const C = require('../src/exam-plan-content.js');
 const E = require('../src/exam-plan.js');
 
-test('SAT route preserves the official 2026 medicine alternative without inventing 2027 eligibility', () => {
+test('confirmed 2027 SAT substitution and spring choices remain separate from prior medicine weights', () => {
   const r = C.sat.tartuRules;
-  assert.equal(r.applicableYear, 2026);
-  assert.equal(r.weight, C.tartu.components.find(c => c.id === 'academic').weight);
-  assert.equal(r.weight, 20);
-  assert.equal(r.minimum, 51);
+  assert.equal(r.applicableYear, 2027);
+  assert.equal(r.status, 'confirmed');
   assert.equal(r.betterResultCounts, true);
   assert.equal(r.attemptsPerYear, 1);
-  assert.deepEqual(r.academicDates, ['2026-03-28', '2026-04-11', '2026-07-06']);
-  assert.equal(r.intake2027Confirmed, false);
-  assert.deepEqual([r.acceptedSatFrom, r.acceptedSatThrough, r.officialScoreDeadline], ['2025-03-28', '2026-06-10', '2026-06-30']);
+  assert.equal(r.weight, undefined);
+  assert.equal(C.tartu.applicableYear, 2026);
+  assert.deepEqual(r.academicDates, ['2027-04-03', '2027-04-17', '2027-07-02']);
+  assert.deepEqual([r.acceptedSatFrom, r.acceptedSatThrough, r.officialScoreDeadline], ['2026-04-03', '2027-06-05', '2027-06-28']);
   const html = E.renderSat(C);
-  assert.match(html, /6\. juuli/);
-  assert.match(html, /2027\. aasta arvestusaken ja tingimused vajavad kinnitamist/);
+  assert.match(html, /2\. juuli/);
   assert.match(html, /paremat tulemust/);
-  assert.doesNotMatch(html, /ainult kevadel|juulis ei saa testi teha/);
+  assert.match(html, /28\.06\.2027/);
+  assert.match(html, /2027\. aasta SAT-i teisendustabelist/);
+  assert.doesNotMatch(html, /ainult kevadel|juulis ei saa testi teha|2026\. aasta SAT-i/);
 });
 
 test('selected conversions reproduce UT non-linear table and never convert short app answers', () => {
@@ -34,12 +34,12 @@ test('selected conversions reproduce UT non-linear table and never convert short
 
 test('confirmed College Board dates remain optional and do not promise a June UT result', () => {
   assert.deepEqual(C.sat.possibleDates.map(d => [d.date, d.registration]), [
-    ['2026-12-05', '2026-11-20'], ['2027-03-06', '2027-02-19'],
+    ['2027-03-06', '2027-02-19'],
     ['2027-05-01', '2027-04-16'], ['2027-06-05', '2027-05-21']
   ]);
   const html = E.renderSat(C);
   assert.match(html, /mitte broneeringud/);
-  assert.match(html, /Juuni tulemuse sobivust TÜ 2027\. aasta vastuvõtuks ei saa praegu lubada/);
+  assert.match(html, /21\. juunil ja see ei pruugi 28\. juuniks TÜ-sse jõuda/);
   assert.match(html, /USA idaranniku aja järgi/);
   assert.match(html, /ei registreeri ega maksa/);
 });
@@ -67,4 +67,32 @@ test('SAT content remains safely escaped and shows no unsupported private state'
   assert.doesNotMatch(html, /<script|<img|<svg|<iframe|href="javascript:/);
   assert.match(html, /&lt;script/);
   assert.equal(E.renderSat({}), '');
+});
+
+test('Bluebook and result review precede optional IELTS without exposing scores or past booking assumptions', () => {
+  const resources = require('../src/official-practice.js').resources;
+  const before = structuredClone(resources);
+  const html = E.render(C, resources, '2026-12-22');
+  assert.match(html, /sat-official\.html/);
+  assert.match(html, /My Practice/);
+  assert.match(html, /href="\.\/ielts\.html"/);
+  assert.ok(html.indexOf('sat-official.html') < html.indexOf('Soovi korral · IELTS'));
+  assert.doesNotMatch(html, /Ingmar|jaanuari keskpaik|eksamiaeg vajab|7\.0\+|broneeritud/i);
+  assert.match(html, /San Raffaele/);
+  assert.match(html, /19\. märtsil/);
+  assert.deepEqual(resources, before);
+});
+
+test('the March sign-up is visible before SAT results even when more distant dates are folded', () => {
+  const row = C.dates.find(d => d.id === 'academic-register');
+  assert.deepEqual([row.startsOn, row.date], ['2027-03-01', '2027-03-10']);
+  for (const day of ['2026-12-22','2027-03-01','2027-03-10']) {
+    const dates = E.render(C, [], day).split('id="exam-dates"')[1].split('<details>')[0];
+    assert.match(dates, /1\.–10\. märts 2027/);
+    assert.ok(dates.includes(C.sources.satScores.url));
+    assert.match(dates, /3\. või 17\. aprill/);
+  }
+  assert.doesNotMatch(E.render(C, [], '2027-03-11'), /1\.–10\. märts 2027|6\. märts 2027|19\. veebruar 2027/);
+  assert.match(E.renderSat(C,'2027-02-20'), /tavaregistreerimine lõppenud/);
+  assert.doesNotMatch(E.renderSat(C,'2027-06-06'), /Võimalikud SAT-i päevad/);
 });

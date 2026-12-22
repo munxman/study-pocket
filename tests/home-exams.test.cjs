@@ -89,3 +89,18 @@ test('unavailable storage keeps hide effective in memory and needs no interventi
  assert.equal(f.data.size,0);
  assert.equal(install({document:{getElementById:()=>null}}),undefined);
 });
+
+test('optional dates live only in folded home information and disappear on expiry', () => {
+  const f = fixture();
+  const links = () => f.nodes['exam-dates'].children.map(row => row.children[0]).filter(a => a.href);
+  f.root.today = '2026-12-22'; f.events.tick();
+  assert.equal(f.nodes.hint,undefined);
+  assert.deepEqual(links().map(a => a.href),['./exam-plan.html#date-sat-spring','./exam-plan.html#date-academic-register']);
+  assert.match(links()[1].textContent,/1\.–10\. märts 2027/);
+  f.root.today = '2027-03-01'; f.events.tick();
+  assert.match(f.nodes.hint.textContent,/Eesti keele riigieksam/);
+  assert.equal(links().length,1);
+  f.root.today = '2027-03-11'; f.events.tick();
+  assert.equal(links().length,0);
+  assert.deepEqual(f.writes,[]);
+});

@@ -15,7 +15,7 @@ const SCRIPT = fs.readFileSync(require.resolve('../src/sat.js'), 'utf8');
 
 // This fixture executes the actual handlers with the real engine/content/model.
 // It checks saved state and navigation, not physical-device rendering or focus.
-function screen({search = '', initial = {}, online = true, failWrites = false, failPreferenceWrites = false} = {}) {
+function screen({search = '', initial = {}, online = true, encouragement, medicalNext, failWrites = false, failPreferenceWrites = false} = {}) {
   const rows = new Map(Object.entries(initial).map(([key, value]) => [key,
     typeof value === 'string' ? value : JSON.stringify(value)]));
   const writes = [], subscribers = new Map(), globalEvents = {};
@@ -36,7 +36,7 @@ function screen({search = '', initial = {}, online = true, failWrites = false, f
   };
   class Clock extends Date { static now() { return NOW; } }
   const context = {
-    VIDEO_CONTENT: B, VideoEngine: E, VideoLinks: L, SatPracticeModel: M, SatOfficial: O, MedicalPlan, OfficialPractice,
+    VIDEO_CONTENT: B, VideoEngine: E, VideoLinks: L, SatPracticeModel: M, SatOfficial: O, MedicalPlan, OfficialPractice, StudyEncouragement:encouragement, MedicalNext:medicalNext,
     localStorage: {getItem: key => rows.get(key) ?? null, setItem(key, value) { if (failPreferenceWrites) throw Error('Preference storage unavailable'); writes.push(key); rows.set(key, value); }},
     StudySync: { storage: store, subscribe(key, callback) { subscribers.set(key, callback); } },
     document: { getElementById: id => elements.get(id) || null },
@@ -423,4 +423,20 @@ test('unsupported and malformed local topic requests do not invent coverage or o
     answer(h); assert.match(h.main.innerHTML, /data-action="next"/);
     assert.match(h.main.innerHTML, /href="\.\/sat-official.html"/);
   }
+});
+
+test('only a fresh saved SAT completion signals the existing greeting and next practice remains available',()=>{
+ const events=[],encouragement={completed:key=>events.push(key),render:()=>''};
+ const medicalNext={choose:()=>({label:'Edasi: füüsika',href:'./quant.html?subject=physics&from=plan&next=1'})};
+ const h=screen({encouragement,medicalNext});
+ assert.deepEqual(events,[]);
+ answer(h);
+ assert.deepEqual(events,['video:'+h.active().id]);
+ assert.match(h.main.innerHTML,/Edasi: füüsika/);
+ h.connection(false);h.connection(true);assert.equal(events.length,1);
+ h.click('data-action','next');assert.equal(h.active().answeredAt,0);
+ const failed=screen({encouragement,failWrites:true});
+ failed.change('choice',0);failed.change('confidence','sure');failed.submit();
+ assert.match(failed.main.innerHTML,/Salvestamine ei õnnestunud/);
+ assert.equal(events.length,1);
 });

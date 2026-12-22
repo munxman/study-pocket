@@ -7,7 +7,7 @@
   try{
    if(!deps.MedicalPlan||!deps.QuantEngine||!deps.ChemistryContent)return fallback;
    const modules={};
-   for(const key of keys){
+   for(const key of [...keys,'hendrik-video-practice-v1']){
     const value=key===currentKey?currentState:JSON.parse(storage.getItem(key)||'null');
     if(value!=null&&(!record(value)||!Array.isArray(value.sessions)))return fallback;
     if(value)modules[key]=value;
@@ -20,10 +20,13 @@
    const ieltsState=modules['hendrik-ielts-v1'];
    const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null;
    const ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
-   const next=deps.MedicalPlan.build(modules,now,{chemistry,chemistryAvailable,prefs:record(prefs)?prefs:{},ieltsReview,ieltsReviewAt}).primary;
+   const next=deps.MedicalPlan.build(modules,now,{chemistry,chemistryAvailable,prefs:record(prefs)?prefs:{},ieltsReview,ieltsReviewAt,
+    quant:deps.MedicalPlan.quantOptions?.(modules,now,deps),bank:deps.VIDEO_CONTENT,officialModel:deps.SatOfficial}).primary;
    if(!next||!/^\.\/[a-z0-9-]+\.html(?:[?#][a-z0-9_=&%#-]*)?$/i.test(next.href))return fallback;
    const labels=lang==='en'?{ielts:'Next: a short IELTS step',chemistry:'Next: one chemistry skill',biology:'Next: biology practice',physics:'Next: your physics step',maths:'Next: your maths step'}:{ielts:'Edasi: lühike IELTS-i samm',chemistry:'Edasi: üks keemiaoskus',biology:'Edasi: bioloogia',physics:'Edasi: pooleli füüsika',maths:'Edasi: pooleli matemaatika'};
    let label=labels[next.subject]||fallback.label;
+   if(next.subject==='sat')label=lang==='en'?'Next: one SAT question':'Edasi: üks SAT-i ülesanne';
+   if(next.kind==='quant-practice')label=lang==='en'?(next.subject==='physics'?'Next: physics':'Next: maths'):(next.subject==='physics'?'Edasi: füüsika':'Edasi: matemaatika');
    if(next.kind==='ielts-revision'){
     label=lang==='en'?'Feedback and one IELTS improvement':'Tagasiside ja üks IELTS-i parandus';
    }else if(next.subject==='ielts'&&['writing','speaking','reading','listening'].includes(next.skill)){

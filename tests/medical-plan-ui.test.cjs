@@ -341,3 +341,16 @@ test('one click restores the hidden subject without touching saved work or unrel
   assert.deepEqual(JSON.parse(old.local.get(PLAN_PREFS)), {satReview: prefs.satReview, deferred: keep});
   assert.deepEqual(old.modules,old.original);
 });
+
+test('after IELTS, quick entry, Bluebook, timed deferral and undo stay independent',()=>{
+ const now=Date.parse('2027-01-05T10:00:00Z'),h=screen({now});
+ assert.equal(h.feedbackNotice.hidden,true);
+ assert.equal(h.primary().href,'./sat.html');
+ assert.ok(h.options.all().some(n=>n.href==='./sat-official.html'));
+ h.find('SAT · peidan soovituse 24 tunniks').click();
+ assert.match(h.primary().href,/subject=chemistry/);
+ assert.ok(!h.options.all().some(n=>n.href==='./sat-official.html'));
+ h.find('Taastan soovituse · SAT').click();
+ assert.equal(h.primary().href,'./sat.html');
+ assert.deepEqual(h.modules,h.original);
+});

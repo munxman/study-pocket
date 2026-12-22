@@ -61,7 +61,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  }
  // Navigation never writes guidance preferences. Only the labelled 24-hour
  // control can defer a subject. Read the latest preferences on each click.
- const names={ielts:'IELTS',biology:'Bioloogia',chemistry:'Keemia',physics:'Füüsika',maths:'Matemaatika'};
+ const names={ielts:'IELTS',sat:'SAT',biology:'Bioloogia',chemistry:'Keemia',physics:'Füüsika',maths:'Matemaatika'};
  const sample={
   speaking:['Räägi oma sõnadega. Tagasiside saamiseks dikteeri või kirjuta vastus.','Alustan rääkimist'],
   writing:['Kirjuta oma vastus. Soovi korral saad ühe soovituse ja proovid parandust kohe.','Alustan kirjutamist'],
@@ -73,6 +73,8 @@ if(typeof window!=='undefined'&&window.document){(()=>{
    const [note,action]=sample[r.skill];
    return ['IELTS '+r.skill[0].toUpperCase()+r.skill.slice(1),note,action];
   }
+  if(r.kind==='sat-practice')return [r.title,r.reason,'Alustan ühe ülesandega'];
+  if(r.kind==='resume'&&r.subject==='chemistry'&&r.concept==='moles_stoichiometry')return ['Keemia · moolarvutused','Jätka salvestatud sammust. Seejärel saad proovida sama seost teises ülesandes.','Jätkan keemiat'];
   if(r.kind==='resume')return [r.title,'Sinu senine töö on alles. Võid jätkata või valida teise aine.',r.timed?'Vaatan ajaproovi':'Jätkan'];
   if(r.kind==='biology-practice')return ['IMAT · Biology','Proovi üht ülesannet ja vaata selgitust. Võid igal ajal peatuda.','Alustan bioloogiat'];
   if(r.kind==='chemistry-skill')return ['Keemia','Proovi sama oskust teises ülesandes. Vajadusel ava selgitus või kalkulaator.','Proovin ülesannet'];
@@ -131,11 +133,13 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   let chemistry=null,chemistryAvailable=true;try{const chem=window.QuantEngine.restore(modules['hendrik-chemistry-v1'],window.ChemistryContent);chemistry=window.QuantEngine.recommendSkill(chem,window.ChemistryContent,now);chemistryAvailable=!!window.QuantEngine.candidate(chem,window.ChemistryContent,now);}catch{}
   const improvement=window.IELTSImprovementModel,notebook=improvement?.read(localStorage),ieltsState=modules['hendrik-ielts-v1'];
   const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null,ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
-  const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt}),r=plan?.primary||fallback;target.replaceChildren();
-  feedbackIntroduction(plan?.ieltsFeedbackHref);
+  const quant=window.MedicalPlan?.quantOptions?.(modules,now,window);
+  const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt,quant,officialModel:window.SatOfficial}),r=plan?.primary||fallback;target.replaceChildren();
+  if(plan?.phase&&feedbackNotice){feedbackNotice.hidden=true;feedbackNotice.replaceChildren();}
+  else feedbackIntroduction(plan?.ieltsFeedbackHref);
   const openPanels=Array.from(options?.querySelectorAll?.('details[open]')||[],d=>d.className);
   options?.replaceChildren();
-  const copy=homeCopy(r),label=element('p',plan?.focus&&r.subject==='ielts'?'IELTS ON PRAEGU ESIKOHAL':'SOOVITUS','home-label');
+  const copy=homeCopy(r),label=element('p',plan?.focus&&r.subject==='ielts'?'IELTS ON PRAEGU ESIKOHAL':plan?.phase?.label||'SOOVITUS','home-label');
   const title=element('h2',copy[0]),reason=element('p',copy[1]),start=element('a',copy[2],'backup-primary');start.href=r.href;
   const city=document.getElementById('home-milan')?.content;
   if(city)target.append(city.cloneNode(true));
@@ -152,6 +156,16 @@ if(typeof window!=='undefined'&&window.document){(()=>{
    more.append(element('summary','Soovituse valikud'));
    if(plan.focus){
     if(!window.HomeExams)more.append(element('p','Valmistume esialgu 21. detsembri IELTS-iks. Täpne broneering ja eksami vorm on veel kinnitamata.','backup-muted'));
+   }
+   if(plan.phase){
+    const text=plan.phase.id==='break'?'Praegu sobib üks lühike keemia- või bioloogiasamm. SAT-i saad valida kohe.':
+     'Soovitus arvestab eksamite ajakava ja seda, milliseid aineid oled viimasel kahel nädalal siin harjutanud. Vahele jäänud päevi pole vaja tasa teha.';
+    more.append(element('p',text,'backup-muted'));
+    if(['break','winter','spring'].includes(plan.phase.id)&&window.SatOfficial?.stage(planPrefs,now)==='targets'){
+     const results=element('a','Bluebook · lisan tulemuse või muudan harjutusi','home-practice');
+     results.href='./sat-official.html';more.append(results);
+    }
+    if(plan.phase.scienceChoice)more.append(element('p','Sinu valikul pakun praegu sagedamini loodusaineid. Seda saad muuta SAT-i proovi lehel.','backup-muted'));
    }
    preferences(more,r,now);
    extra.append(more);
@@ -171,6 +185,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
     const later=element('button','Tuleta hiljem meelde','backup-secondary');later.type='button';later.addEventListener('click',()=>remember(false));
     const done=element('button','Olen proovi juba teinud','backup-secondary');done.type='button';done.addEventListener('click',()=>remember(true));
     box.append(later);if(official.id!=='sat'||official.stage==='test')box.append(done);box.append(element('p',official.id==='sat'?'Proov, tulemuste ülevaade ja harjutuste valik jäävad alati SAT-i lehele. Linki avades ei märgita testi tehtuks.':'Lingid vajavad internetti. Valikud peidavad kutse selles brauseris; linki avades ega siin kinnitades ei salvestata testitulemust. Kõik ametlikud harjutused jäävad eksamiplaani.','backup-muted'));extra.append(box);
+    if(plan.phase)extra.prepend?.(box);
    }
   }
   // Guided quantitative pages provide help for the exact selected skill.
@@ -188,4 +203,5 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);
  window.addEventListener('storage',event=>{if(event.key===planKey||event.key===feedbackNoticeKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
+ document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)draw();});
 })();}
