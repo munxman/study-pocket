@@ -88,3 +88,10 @@ test('Special formats report responses, with a meaningful zero numerator and no 
  assert.match(rows.join(' '),/SAT .*1\/1.*Geomeetria .*0\/1.*proovitöid 1/);
  assert.doesNotMatch(rows.join(' '),/undefined|lõpetatud|0\/0/);
 });
+
+test('the first screen and recovery area use a single export action',async()=>{
+ const v=await view();
+ assert.equal(typeof v.nodes['export-backup'].listeners.click,'function');
+ assert.equal(v.nodes['progress-save'].listeners.click,v.nodes['export-backup'].listeners.click);
+ assert.match(read('progress.html'),/href="#progress-backup"/);
+});

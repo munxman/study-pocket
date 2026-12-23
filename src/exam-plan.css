@@ -18,3 +18,7 @@
 .exam-plan-skip{position:absolute;left:-9999px}
 .exam-plan-skip:focus{left:14px;top:8px;background:#fff;padding:12px;z-index:10;color:#174b3c}
 @media(max-width:520px){.exam-plan-page h2{font-size:22px}.exam-plan-dates>li{padding:12px 0}}
+#official-practice summary,#official-practice .practice-entry{box-sizing:border-box;min-height:44px;padding-block:12px;line-height:1.4;overflow-wrap:anywhere}
+#official-practice .practice-entry{display:inline-block;color:#126b62;text-underline-offset:.2em}
+#official-practice details+details{border-top:1px solid #d5e4db}
+#official-practice details[open]>summary{font-weight:700}

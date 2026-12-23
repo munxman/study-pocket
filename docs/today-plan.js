@@ -61,7 +61,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  }
  // Navigation never writes guidance preferences. Only the labelled 24-hour
  // control can defer a subject. Read the latest preferences on each click.
- const names={ielts:'IELTS',sat:'SAT',biology:'Bioloogia',chemistry:'Keemia',physics:'Füüsika',maths:'Matemaatika'};
+ const names={ielts:'IELTS',sat:'SAT',biology:'Bioloogia',chemistry:'Keemia',physics:'Füüsika',maths:'Matemaatika',reasoning:'Loe ja järelda'};
  const sample={
   speaking:['Räägi oma sõnadega. Tagasiside saamiseks dikteeri või kirjuta vastus.','Alustan rääkimist'],
   writing:['Kirjuta oma vastus. Soovi korral saad ühe soovituse ja proovid parandust kohe.','Alustan kirjutamist'],
@@ -176,12 +176,19 @@ if(typeof window!=='undefined'&&window.document){(()=>{
    if(official){const box=element('details',null,'today-sat-baseline'),title=element('summary',official.title),reason=element('p',official.reason),note=element('p',official.note,'backup-muted'),link=element('a',official.action,'backup-secondary');link.href=official.href;if(!official.local){link.target='_blank';link.rel='noopener noreferrer';}box.append(title,reason,note,link);
     if(official.deviceHref){const devices=element('a','Milline seade sobib?');devices.href=official.deviceHref;devices.target='_blank';devices.rel='noopener noreferrer';box.append(devices);}
     if(official.answersHref){const details=element('details',null,'home-official-answers'),summary=element('summary','Pärast lahendamist: vastused'),answers=element('a','Võrdlen TÜ vastustega');answers.href=official.answersHref;answers.target='_blank';answers.rel='noopener noreferrer';details.append(summary,answers);box.append(details);}
+    if(['sat','science','academic','imat'].includes(official.id)){
+     const log=element('a','Panen proovi tulemuse kirja','home-practice');
+     log.href='./practice-log.html?exam='+official.id;box.append(log);
+    }
     const remember=(done)=>{if(official.id==='sat'&&window.SatOfficial){
       try{const latest=JSON.parse(localStorage.getItem(planKey)||'{}');if(!latest||typeof latest!=='object'||Array.isArray(latest))throw Error('Invalid preferences');
        const next=done?window.SatOfficial.markTestDone(latest,Date.now()):window.SatOfficial.snooze(latest,Date.now());localStorage.setItem(planKey,JSON.stringify(next));planPrefs=next;
       }catch{const warning=element('p','Valikut ei saanud salvestada. Varasem töö jääb alles; proovi ja õppimise lingid on endiselt avatud.');warning.setAttribute('role','alert');box.append(warning);return;}
       if(done){window.location.href='./sat-official.html';return;}
-     }else{savePlan(latest=>({...latest,official:{...(latest.official||{}),[official.id]:done?{doneAt:Date.now()}:{until:Date.now()+7*86400000}},officialUntil:Date.now()+86400000}));}draw();};
+     }else{savePlan(latest=>{
+       if(latest.official!==undefined&&(!latest.official||typeof latest.official!=='object'||Array.isArray(latest.official)))throw Error('Invalid practice preferences');
+       return {...latest,official:{...latest.official,[official.id]:done?{doneAt:Date.now()}:{until:Date.now()+7*86400000}},officialUntil:Date.now()+86400000};
+     });}draw();};
     const later=element('button','Tuleta hiljem meelde','backup-secondary');later.type='button';later.addEventListener('click',()=>remember(false));
     const done=element('button','Olen proovi juba teinud','backup-secondary');done.type='button';done.addEventListener('click',()=>remember(true));
     box.append(later);if(official.id!=='sat'||official.stage==='test')box.append(done);box.append(element('p',official.id==='sat'?'Proov, tulemuste ülevaade ja harjutuste valik jäävad alati SAT-i lehele. Linki avades ei märgita testi tehtuks.':'Lingid vajavad internetti. Valikud peidavad kutse selles brauseris; linki avades ega siin kinnitades ei salvestata testitulemust. Kõik ametlikud harjutused jäävad eksamiplaani.','backup-muted'));extra.append(box);

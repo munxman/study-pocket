@@ -22,7 +22,7 @@ test('temporary IELTS focus changes only the optional invitation and honours pri
  assert.equal(O.suggest({},NOW,options).id,'ielts','an official sample is not locked behind completion counts');
  for(const prefs of [{official:{ielts:{doneAt:NOW-1}}},{official:{ielts:{until:NOW+DAY}}},{officialUntil:NOW+DAY}])assert.equal(O.suggest(m,NOW,{...options,prefs}),null);
  assert.equal(O.satSuggestion(m,NOW,options).id,'sat','SAT remains available on its own page');
- assert.deepEqual(m,before);assert.equal(O.resources.length,3);
+ assert.deepEqual(m,before);assert.equal(O.resources.length,5);
 });
 test('SAT invitation is not starved by eligible IELTS external practice and never changes the medical primary',()=>{
  const m=satModules(),before=structuredClone(m),primary=M.build(m,NOW,{bank:B}).primary;
@@ -62,4 +62,22 @@ test('all official routes stay available without eligibility and answers remain 
  for(const r of O.resources)assert.ok(html.includes(r.href));
  assert.match(html,/Pärast lahendamist: vastused/);assert.match(html,/ei salvesta tulemust/);
  assert.doesNotMatch(html,/disabled|onclick|autoplay/);
+});
+test('winter rotates a single external option by Tallinn day, respecting choice and protected papers',()=>{
+ const show=(date,prefs={})=>O.suggest({},Date.parse(date),{model:M,bank:B,prefs,officialModel:S});
+ for(const [date,id] of [['2027-01-10T21:59Z','sat'],['2027-01-10T22:00Z','science'],['2027-01-18','imat'],['2027-01-25','academic'],['2027-02-01','sat'],['2027-03-08','academic'],['2027-05-22','science'],['2027-07-15','imat']]){
+  assert.equal(show(date).id,id);
+  if(id!=='sat'){
+   assert.equal(show(date,{official:{[id]:{doneAt:NOW}}}),null);
+   assert.equal(show(date,{official:{[id]:{until:Date.parse(date)+1}}}),null);
+  }
+  assert.equal(show(date,{officialUntil:Date.parse(date)+1}),null);
+ }
+ const review=S.markTestDone({},Date.parse('2027-01-17'));
+ assert.equal(show('2027-01-18',review).stage,'review');
+ const html=E.renderOfficial(O.resources);
+ assert.match(html,/õiged vastused alati samal kohal/);
+ assert.match(html,/segatud/);
+ for(const id of ['sat','imat','science','academic'])assert.ok(html.includes('practice-log.html?exam='+id));
+ assert.ok(!html.includes('exam=ielts'));
 });

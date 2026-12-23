@@ -105,7 +105,12 @@
   details(snapshot);
  }
  function download(text,name){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
- document.getElementById('export-backup')?.addEventListener('click',async()=>{await S.flush();download(S.corrupt()&&S.raw()?S.raw():JSON.stringify(S.snapshot(),null,2),(S.corrupt()?'opitasku-taastamiseks-':'opitasku-varukoopia-')+new Date().toISOString().slice(0,10)+'.json');});
+ async function exportBackup(){
+   window.requestStudyPersistence?.();
+   await S.flush();
+   download(S.corrupt()&&S.raw()?S.raw():JSON.stringify(S.snapshot(),null,2),(S.corrupt()?'opitasku-taastamiseks-':'opitasku-varukoopia-')+new Date().toISOString().slice(0,10)+'.json');
+ }
+ for(const id of ['progress-save','export-backup'])document.getElementById(id)?.addEventListener('click',exportBackup);
  document.getElementById('copy-summary')?.addEventListener('click',async()=>{const text='Õpitasku · '+date(Date.now())+'\n'+rows(S.snapshot()).join('\n')+'\nSelles brauseris kättesaadav ajalugu. Kontole jõudmist näitab sünkroonimise olek. Toorvastuseid, tekste ega helisalvestisi selles kokkuvõttes ei ole.';const el=document.getElementById('copy-status');try{await navigator.clipboard.writeText(text);el.textContent='Kokkuvõte kopeeritud.';}catch{const box=document.createElement('textarea');box.value=text;box.readOnly=true;el.replaceChildren(box);box.focus();box.select();}});
  document.getElementById('backup-file')?.addEventListener('change',async e=>{incoming=null;document.getElementById('confirm-import').hidden=true;const preview=document.getElementById('import-preview'),file=e.target.files[0];if(!file)return;try{if(file.size>20000000)throw Error('Fail on liiga suur.');incoming=verify(M.parse(await file.text()));preview.textContent='Salvestatud '+date(incoming.updatedAt)+'. '+rows(incoming).join(' ');document.getElementById('confirm-import').hidden=false;}catch(error){preview.textContent='Faili ei taastatud: '+error.message;}});
  document.getElementById('confirm-import')?.addEventListener('click',async e=>{if(!incoming)return;e.target.disabled=true;const status=document.getElementById('import-status');try{await S.importData(incoming);status.textContent='Töö ühendatud ja salvestatud. Samu plokke ei lisatud topelt.';incoming=null;e.target.hidden=true;draw();}catch(error){status.textContent='Taastamine ei õnnestunud: '+error.message;}finally{e.target.disabled=false;}});

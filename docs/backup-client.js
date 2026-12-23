@@ -1,6 +1,16 @@
 'use strict';
 (async()=>{
  const en=document.documentElement.lang==='en',text=(et,eng)=>en?eng:et;
+ // Only request persistence on an intentional save or offline download.
+ // The browser may decline, throw, or never settle. No action waits for it.
+ window.requestStudyPersistence=()=>{
+   const key='opitasku-persistence-request-v1';
+   try{
+     if(typeof navigator.storage?.persist!=='function'||window.localStorage.getItem(key))return;
+     window.localStorage.setItem(key,'1');
+     Promise.resolve(navigator.storage.persist()).catch(()=>{});
+   }catch{/* Best effort, including private browsing. */}
+ };
  const header=document.querySelector('header')||document.body;
  const settings=document.createElement('details'),summary=document.createElement('summary');
  settings.id='study-settings';summary.textContent=text('Ühendus ja uuendused','Connection & updates');
@@ -76,7 +86,7 @@
  function send(type,progressFn){return new Promise((resolve,reject)=>{const worker=reg?.active||navigator.serviceWorker.controller;if(!worker)return reject(Error('Offline setup is not ready yet. Try again shortly.'));const ch=new MessageChannel(),timeout=setTimeout(()=>reject(Error('Download interrupted. Keep the page open and retry online.')),180000);ch.port1.onmessage=e=>{if(e.data.progress){progressFn?.(e.data);return;}clearTimeout(timeout);ch.port1.close();e.data.error?reject(Error(e.data.error)):resolve(e.data);};worker.postMessage({type},[ch.port2]);});}
  if(!('serviceWorker'in navigator)){tell(text('See brauser ei toeta võrguühenduseta lehe avamist.','This browser does not support offline page opening.'));button.disabled=true;update.disabled=true;return;}
 
- button.onclick=async()=>{button.disabled=true;try{await navigator.storage?.persist?.();await send('download',display);display(await send('status'));}catch(e){tell(text('Allalaadimine jäi pooleli. Proovi internetiga uuesti. ','Download did not finish. Retry online. ')+e.message);}finally{button.disabled=false;}};
+ button.onclick=async()=>{button.disabled=true;try{window.requestStudyPersistence();await send('download',display);display(await send('status'));}catch(e){tell(text('Allalaadimine jäi pooleli. Proovi internetiga uuesti. ','Download did not finish. Retry online. ')+e.message);}finally{button.disabled=false;}};
  update.onclick=async()=>{if(update.disabled)return;update.disabled=true;apply.disabled=true;try{
   if(!reg)reg=await navigator.serviceWorker.register('./backup-sw.js',{scope:'./',updateViaCache:'none'});
   observeRegistration();

@@ -96,7 +96,7 @@
   else{questionIndex=FIRST.find(i=>!used.has(i))??[...FIRST].sort((a,b)=>count(s,t.id,a)-count(s,t.id,b))[0];routeIndex=questionIndex;}
   const r=route(t,routeIndex),c=r?skillEvidence(s,b,t.id)[r.skill]:s.cards[t.id];
   if(r&&!matching(t,r))throw Error('Selle oskuse harjutus vajab kontrollimist.');
-  s.serial++;const id='quant-'+(globalThis.crypto?.randomUUID?.()||now.toString(36)+'-'+s.serial+'-'+Math.random().toString(36).slice(2));
+  s.serial++;const id='quant-v3-'+(globalThis.crypto?.randomUUID?.()||now.toString(36)+'-'+s.serial+'-'+Math.random().toString(36).slice(2));
   const a={id,kind:'quantitative',concept:t.id,startedAt:now,stage:'question',questionIndex,checkIndex:r?r.simpleIndex:2,selected:null,checkSelected:null,confidence:null,answeredAt:0,completedAt:0,assisted:false,initialProbe:r?!c?.attempts:used.size===0,delayedProbe:false,delayedEligibleAtStart:!!c&&now-c.lastExposure>=DAY&&now>=c.due,repeatedQuestion:count(s,t.id,questionIndex)>0,contentVersion:r?2:1};
   if(r)Object.assign(a,{routingVersion:ROUTING_VERSION,routeIndex,initialSkill:r.skill,checkSkill:r.skill});
   s.sessions.push(a);s.activeId=id;return a;
@@ -109,7 +109,11 @@
   const r=a.routingVersion===ROUTING_VERSION?route(t,a.routeIndex):null,c=r?skillEvidence(s,b,a.concept)[a.initialSkill]:s.cards[a.concept];
   a.unknown=a.selected===null;a.correct=a.selected===q.answer;a.answeredAt=now;
   a.delayedProbe=a.delayedEligibleAtStart===true&&!a.initialProbe&&!a.assisted&&!!c&&now-c.lastExposure>=DAY&&now>=c.due;
-  if(r){const choices=a.correct&&a.confidence==='sure'?[r.applicationIndex,a.routeIndex,r.simpleIndex]:[r.simpleIndex,a.routeIndex,r.applicationIndex];a.checkIndex=choices.find(i=>i!==a.questionIndex);a.checkSkill=t.questions[a.checkIndex].skill;a.checkRepeatedQuestion=count(s,t.id,a.checkIndex)>0;}
+  if(r){const choices=a.correct&&a.confidence==='sure'?[r.applicationIndex,a.routeIndex,r.simpleIndex]:[r.simpleIndex,a.routeIndex,r.applicationIndex];// A mere reordering of the same choices invites copying the answer.
+   // Preserve saved routes. For new blocks prefer another example on this skill.
+   const alternatives=choices.filter(i=>i!==a.questionIndex);
+   const different=i=>t.questions[i].options.some(option=>!q.options.includes(option));
+   a.checkIndex=(a.id.startsWith('quant-v3-')?alternatives.find(different):undefined)??alternatives[0];a.checkSkill=t.questions[a.checkIndex].skill;a.checkRepeatedQuestion=count(s,t.id,a.checkIndex)>0;}
   else a.checkIndex=a.correct&&a.confidence==='sure'?3:2;
   a.stage='lesson';a.taughtAt=now;return true;
  }

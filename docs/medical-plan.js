@@ -6,6 +6,8 @@
  // exam booking, countdown or claim about readiness. Dates use Tallinn time.
  const IELTS_FOCUS={subject:'ielts',label:'IELTS on praegu esikohal',startsOn:'2026-11-30',endsOn:'2026-12-21',timeZone:'Europe/Tallinn',planningAssumption:true};
  const satParts={maths:['sat-linear-equation','sat-linear-model','sat-area-volume','sat-mean-median'],english:['sat-inferences','sat-quantitative-evidence','sat-transitions','sat-sentence-boundaries']};
+ // Existing foundation blocks practise these skills. They are not IMAT scores.
+ const reasoningIds=new Set(['reading_evidence','reading_percent','reading_inter_intra','reasoning_data','reasoning_experiment','reasoning_correlation','reasoning_proportion']);
  const stamp=t=>Number.isSafeInteger(t)&&t>0;
  const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:IELTS_FOCUS.timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
  function day(t){
@@ -77,7 +79,7 @@
  function season(today){
   if(today<=IELTS_FOCUS.endsOn)return null;
   if(today<'2027-01-04')return {id:'break',label:'Lühike kordamine',weights:{chemistry:1,biology:1}};
-  if(today<='2027-03-06')return {id:'winter',label:'SAT ja loodusained',weights:{sat:40,chemistry:25,biology:20,physics:15}};
+  if(today<='2027-03-06')return {id:'winter',label:'Loodusained ja SAT',weights:{chemistry:30,physics:20,biology:20,satMath:15,satReading:10,reasoning:5}};
   if(today<='2027-04-17')return {id:'spring',label:'Kevad ja Tartu',weights:{maths:35,chemistry:20,physics:15,biology:15,sat:15}};
   if(today<='2027-05-19')return {id:'school',label:'Matemaatika ja teadus',weights:{maths:35,physics:25,chemistry:25,biology:15}};
   if(today<='2027-07-14')return {id:'science',label:'Füüsika ja keemia',weights:{physics:35,chemistry:30,biology:15}};
@@ -99,23 +101,26 @@
    const v=bank?.videos?.find(v=>v.id===a.videoId&&v.domain==='sat');
    return v&&Object.values(satParts).some(ids=>ids.includes(v.id))&&a.kind==='video-practice'&&a.concept===a.videoId&&
     a.stage==='done'&&stamp(a.startedAt)&&a.answeredAt>=a.startedAt&&a.answeredAt===a.completedAt&&
-    typeof a.correct==='boolean'&&Number.isInteger(a.questionIndex)&&typeof a.questionId==='string'&&
+    typeof a.correct==='boolean'&&['sure','unsure'].includes(a.confidence)&&Number.isInteger(a.questionIndex)&&typeof a.questionId==='string'&&
     v.questions?.[a.questionIndex]?.id===a.questionId;
   });
  }
  // Use distinct subject-days over two weeks. Ten taps on one afternoon
  // must not crowd a subject out for weeks. There is no catch-up debt.
  function rotate(phase,options,histories,today,now,prefs){
-  const weights={...phase.weights};
+  const weights=phase.weights;
   if(phase.id==='winter'&&stamp(prefs.scienceChoiceAt)&&prefs.scienceChoiceAt<=now&&now-Math.max(prefs.scienceChoiceAt,Date.parse('2027-01-03T22:00:00Z'))<28*DAY){
-   Object.assign(weights,{sat:20,chemistry:35,biology:25,physics:20});
+   Object.assign(weights,{chemistry:35,physics:25,biology:20,satMath:10,satReading:5,reasoning:5});
    phase.scienceChoice=true;
   }
   const cutoff=new Date(Date.parse(today+'T00:00:00Z')-13*DAY).toISOString().slice(0,10);
-  const active=options.filter(c=>weights[c.subject]&&!deferred(prefs,c.key,now)&&!deferred(prefs,c.subject,now));
+  // Both SAT routes honour the same subject deferral, but their evidence
+  // and weights are independent. One answer contributes to one route only.
+  const active=options.filter(c=>weights[c.route||c.subject]&&!deferred(prefs,c.key,now)&&!deferred(prefs,c.subject,now));
   const counts=active.map(c=>{
-   const days=new Set(histories[c.subject].filter(a=>a.completedAt>=now-15*DAY).map(a=>day(a.completedAt)).filter(d=>d>=cutoff));
-   return {c,days:days.size,today:days.has(today),weight:weights[c.subject]};
+   const route=c.route||c.subject;
+   const days=new Set(histories[route].filter(a=>a.completedAt>=now-15*DAY).map(a=>day(a.completedAt)).filter(d=>d>=cutoff));
+   return {c,days:days.size,today:days.has(today),weight:weights[route]};
   });
   const units=1+counts.reduce((sum,x)=>sum+x.days,0),total=counts.reduce((sum,x)=>sum+x.weight,0);
   const balance=x=>x.weight*units-x.days*total;
@@ -128,7 +133,13 @@
   const today=day(now),afterFocus=today>IELTS_FOCUS.endsOn;
   const focus=today>=IELTS_FOCUS.startsOn&&!afterFocus?{...IELTS_FOCUS}:null;
   const phase=season(today);
-  const resumes=resumeChoices(modules,now),english=rows(modules[IELTS],now).filter(a=>completed(a,true)&&(!focus||submittedEnglish(a))),chem=rows(modules[CHEM],now).filter(a=>completed(a)),bio=[...rows(modules[BIO],now),...rows(modules[BASICS],now)].filter(a=>completed(a));
+  const resumes=resumeChoices(modules,now),english=rows(modules[IELTS],now).filter(a=>completed(a,true)&&(!focus||submittedEnglish(a))),chem=rows(modules[CHEM],now).filter(a=>completed(a));
+  const basics=rows(modules[BASICS],now).filter(a=>completed(a));
+  const reasoning=a=>!!phase?.weights.reasoning&&reasoningIds.has(a.concept);
+  const bio=[...rows(modules[BIO],now).filter(a=>completed(a)),...basics.filter(a=>!reasoning(a))];
+  for(const resume of resumes)if(resume.module===BASICS&&reasoning(resume)){
+   resume.subject='reasoning';resume.title='Jätkan pooleli mõtlemisülesannet';
+  }
   const production=english.filter(productive),productionToday=production.some(a=>day(a.completedAt)===today);
   // A local revision is only a navigation choice, never a canonical completion,
   // score, mastery judgement or evidence that the learner improved.
@@ -160,7 +171,19 @@
   englishCandidate.last=Math.max(englishCandidate.last,reviewAt);
   if(nextReview&&!englishResume){Object.assign(englishCandidate,{kind:'ielts-revision',key:'ielts-review:'+nextReview.sessionId,sessionId:nextReview.sessionId,title:nextReview.reason==='draft'?'Jätkan oma IELTS-i parandust':nextReview.kind==='writing'?'Tagasiside ja parandus · IELTS Writing':'Tagasiside ja parandus · IELTS Speaking',href:'./ielts.html?guided=1&session='+encodeURIComponent(nextReview.sessionId)+'&review=1#improve',reason:nextReview.reason==='feedback'?'Sinu salvestatud tagasiside on vastuse kõrval. Vali üks soovitus ja paranda oma vastust; originaal jääb alles.':'Küsi siin äpis üht parandussoovitust, täpsusta oma vastust ja kontrolli muutust. Võid alati jätkata uue ülesande või teise ainega.'});}
   const histories={biology:bio,chemistry:chem};
-  if(phase?.weights.sat){
+  if(phase?.weights.satMath){
+   const sat=satAnswers(modules,now,bank);
+   // The section parameter lets the SAT page resume an unfinished question
+   // in that section and apply Bluebook preferences to new questions.
+   for(const [route,section] of [['satMath','maths'],['satReading','english']]){
+    const answers=histories[route]=sat.filter(a=>satParts[section].includes(a.videoId));
+    const math=section==='maths';
+    candidates.push({subject:'sat',route,kind:'sat-practice',key:'sat:'+section,section,last:last(answers),
+     title:math?'SAT · Math':'SAT · Reading and Writing',href:'./sat.html?section='+section,
+     reason:math?'Proovi esmalt paberil leida seos. Kalkulaatorit saad kasutada kohe, kui soovid.':
+      'Loe küsimust ja leia sõna, arv või lauseosa, mis toetab sinu valikut.'});
+   }
+  }else if(phase?.weights.sat){
    const sat=histories.sat=satAnswers(modules,now,bank);
    const review=officialModel?.getReview?.(prefs,now);
    const ids=officialModel?.preferredVideoIds?.(prefs,now)||[];
@@ -168,6 +191,12 @@
    candidates.push({subject:'sat',kind:'sat-practice',key:'sat',title:'SAT · lühiharjutus',last:last(sat),
     href:'./sat.html'+(topic?'?topic='+encodeURIComponent(topic):''),
     reason:topic?'Proovi tulemuste ülevaatest valitud teemat. Pooleli töö ja kordamine jäävad esimeseks.':'Leia kõigepealt, mida küsitakse. Pärast vastust saad oma mõttekäiku kontrollida.'});
+  }
+  if(phase?.weights.reasoning){
+   histories.reasoning=basics.filter(reasoning);
+   candidates.push({subject:'reasoning',kind:'reasoning-practice',key:'reasoning',last:last(histories.reasoning),
+    title:'Loe ja järelda',href:'./basics.html#reading',
+    reason:'Mida saad andmetest kindlalt järeldada? Vali lühike tekst või proovi ingliskeelset näidet.'});
   }
   for(const subject of ['physics','maths']){
    if(!phase?.weights[subject])continue;

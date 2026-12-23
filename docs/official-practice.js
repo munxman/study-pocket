@@ -4,6 +4,8 @@
  const resources=[
   {id:'ielts',title:'Järgmine pikem võimalus: ametlik IELTS-i näidis',action:'Ava ametlik IELTS-i harjutus',href:'https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test',reason:'Proovi üht Academic Readingu või Listeningu osa enne vastuste vaatamist. Märgi, milline küsimusetüüp jäi raskeks. Kirjutamise ja rääkimise jaoks küsi oma vastusele tagasisidet.',note:'Vali üks osa, kui sul on rahulikum hetk. Siin saad alati jätkata lühiharjutustega; näidise tulemus ei ole ametlik IELTS-i band.'},
   {id:'sat',title:'Leia rahulik aeg ametlikuks SAT-i prooviks',action:'Vaata ametlikku SAT-i proovi',href:'https://satsuite.collegeboard.org/practice/practice-tests/bluebook',deviceHref:'https://bluebook.collegeboard.org/students/prepare-your-device/approved-devices',reason:'Tee üks seni lahendamata ja läbi vaatamata Bluebooki täistest. Tulemuse oskuste ülevaade aitab valida järgmist harjutamist. Hoia teine test hilisemaks võrdluseks.',note:'Planeeri pikem katkestusteta aeg toetatud arvutis või sobivas iPadis. iPhone’is saad jätkata Õpitasku lühiharjutustega.'},
+  {id:'science',title:'Tartu · üks füüsika või keemia näide',action:'Ava TÜ näidisülesanded',href:'https://sisu.ut.ee/arst-sisseastumiseksam/',reason:'Vali üks arvutus. Kirjuta paberile otsitav suurus ja ühik, lahenda ning võrdle vastusega. Küsi endalt, milline seos aitas.',note:'Näidislehel võib olla varasema aasta kuupäev. Selle aasta ajad leiad eksamiplaanist. Ühest ülesandest piisab alustuseks.'},
+  {id:'imat',title:'IMAT · proovi üht ametlikku ülesannet',action:'Ava Itaalia ministeeriumi näidis',href:'https://accessoprogrammato.mur.gov.it/2024/index.php?pag=IMT',reason:'Kui tahad 2024. aasta testi hoida täisprooviks, jäta see praegu avamata. Harjutuseks võid valida ühe ülesande varem nähtud testist.',note:'Ametlikus failis on õiged vastused alati samal kohal. Kata valikud enne lahendamist kinni. Ausaks täisprooviks kasuta varianti, kus valikud on segatud.'},
   {id:'academic',title:'Tartu varuvariandiks: proovi üht ametlikku näidist',action:'Ava TÜ näidisülesanded',href:'https://ut.ee/sites/default/files/2023-02/Akadeemilise%20testi%20n%C3%A4idis%C3%BClesanded.pdf',answersHref:'https://ut.ee/sites/default/files/2023-03/Akadeemilise%20testi%20n%C3%A4idis%C3%BClesanded_vastused.pdf',reason:'Alusta ühest tabeli või diagrammi ülesandest. Lahenda ise, siis võrdle vastusega ja vaata, milline arutlussamm vajas abi.',note:'See on näidis, mitte terve adaptiivne test ega vastuvõtupunktide hinnang. Vastuseid vaata pärast oma katset.'}
  ];
  function satSuggestion(modules,now,{model,bank,prefs={},officialModel=root.SatOfficial}={}){
@@ -42,14 +44,24 @@
   // an undismissed IELTS external-test invitation.
   const phase=model.season?.(model.day(now));
   if(phase){
-   const academic=resources.find(r=>r.id==='academic'),p=pref('academic');
-   const offerTartu=!((Number.isSafeInteger(p.doneAt)&&p.doneAt>0&&p.doneAt<=now)||p.until>now);
-   if(phase.id==='spring'&&offerTartu)return academic;
-   if(!['break','winter','spring'].includes(phase.id))return null;
-   if(prefs.deferred?.sat>now)return null;
-   const invitation=satSuggestion(modules,now,{model,bank,prefs,officialModel});
-   if(phase.id==='winter'&&offerTartu&&invitation?.stage==='targets')return academic;
-   return invitation;
+   const sample=id=>{
+    const p=pref(id);
+    if((Number.isSafeInteger(p.doneAt)&&p.doneAt>0&&p.doneAt<=now)||p.until>now)return null;
+    return resources.find(r=>r.id===id)||null;
+   };
+   const today=model.day(now);
+   if(phase.id==='spring')return sample('academic');
+   if(phase.id==='science'&&today<='2027-07-05')return sample('science');
+   if(phase.id==='italy'||(phase.id==='science'&&today>'2027-07-09'))return sample('imat');
+   if(!['break','winter'].includes(phase.id))return null;
+   const invitation=prefs.deferred?.sat>now?null:satSuggestion(modules,now,{model,bank,prefs,officialModel});
+   if(phase.id==='break'||invitation?.stage==='review')return invitation;
+   // The optional invitation rotates independently of the short study step.
+   // Use local calendar days. Never infer completion from an opened resource.
+   const week=Math.floor((Date.parse(today)-Date.parse('2027-01-04'))/(7*DAY));
+   const id=['sat','science','imat','academic'][week%4];
+   if(id!=='sat')return sample(id);
+   return invitation?.stage==='targets'?sample('academic'):invitation;
   }
   const sat=satSuggestion(modules,now,{model,bank,prefs,officialModel});
   if(sat)return sat;

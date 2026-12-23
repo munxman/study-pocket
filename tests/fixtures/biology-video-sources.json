@@ -1,0 +1,94 @@
+{
+  "readyVideos": [
+    {
+      "id": "bio-nephron-cotransport",
+      "youtubeId": "czY5nyvZ7cU",
+      "title": "Secondary active transport in the nephron | Renal system physiology | NCLEX-RN | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 852,
+      "year": 2010,
+      "verificationSources": [
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.youtube.com/watch?v=czY5nyvZ7cU"
+        },
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.khanacademy.org/science/ap-biology/ap-human-biology/ap-kidney-nephron/v/secondary-active-transport-in-the-nephron"
+        }
+      ]
+    },
+    {
+      "id": "bio-chromosome-count",
+      "youtubeId": "Al7FueXTCKs",
+      "title": "Chromosome Numbers Before and After Mitosis and Meiosis (UPDATED)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 477,
+      "year": 2025,
+      "verificationSources": [
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.youtube.com/watch?v=Al7FueXTCKs"
+        },
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.amoebasisters.com/handouts.html"
+        }
+      ]
+    },
+    {
+      "id": "bio-monohybrid-probability",
+      "youtubeId": "i-0rSv6oxSY",
+      "title": "Monohybrids and the Punnett Square Guinea Pigs",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 388,
+      "year": 2014,
+      "verificationSources": [
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.youtube.com/watch?v=i-0rSv6oxSY"
+        },
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.amoebasisters.com/handouts.html"
+        }
+      ]
+    },
+    {
+      "id": "bio-membrane-transport",
+      "youtubeId": "Ptmlvtei8hw",
+      "title": "Cell Transport",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 470,
+      "year": 2016,
+      "verificationSources": [
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.youtube.com/watch?v=Ptmlvtei8hw"
+        },
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.amoebasisters.com/handouts.html"
+        }
+      ]
+    },
+    {
+      "id": "bio-gas-diffusion",
+      "youtubeId": "Cg4KlmI_acs",
+      "title": "Fick's law of diffusion | Respiratory system physiology | NCLEX-RN | Khan Academy",
+      "channel": "khanacademymedicine",
+      "durationSeconds": 741,
+      "year": 2013,
+      "verificationSources": [
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.youtube.com/watch?v=Cg4KlmI_acs"
+        },
+        {
+          "checked": "2026-11-09",
+          "url": "https://www.khanacademy.org/science/health-and-medicine/respiratory-system/gas-exchange-jv/v/fick-s-law-of-diffusion?t=599"
+        }
+      ]
+    }
+  ]
+}

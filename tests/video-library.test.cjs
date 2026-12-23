@@ -19,7 +19,7 @@ test('curated sources are single original videos, bounded metadata and complete 
  assert.equal(questions.size,78);
 });
 test('biology metadata exactly matches primary-source research, including original-player durations',()=>{
- const source=JSON.parse(fs.readFileSync(require.resolve('../../plans/i12-biology-videos.json'),'utf8'));
+ const source=JSON.parse(fs.readFileSync(require.resolve('./fixtures/biology-video-sources.json'),'utf8'));
  for(const v of source.readyVideos){const actual=find(v.id);for(const field of ['youtubeId','title','channel','durationSeconds'])assert.equal(actual[field],v[field]);assert.equal(actual.uploadYear,v.year);assert.ok(v.verificationSources.every(s=>s.checked==='2026-11-09'&&/^https:\/\//.test(s.url)));}
  assert.equal(find('bio-chromosome-count').durationSeconds,477);
 });

@@ -59,3 +59,48 @@ test('An optional worked example leads to one later different pedigree, preservi
   E.stop(s);
   assert.equal(E.start(s,B,t+8*E.DAY,'xlinked').familyPedigree,undefined);
 });
+
+test('a confident miss gets an explicit result, the chosen reason once and a different supported ribosome application',()=>{
+ const h=screen('ribosome');h.click('begin');
+ const q=E.question(B,E.active(h.read())),i=q.options.findIndex(o=>o.en==='Golgi apparatus');
+ assert.equal(h.main.innerHTML.split('Key terms').length,2);
+ assert.ok(h.main.innerHTML.indexOf('class="imat-options"')<h.main.innerHTML.indexOf('class="imat-paraphrase"'));
+ h.click('select',String(i));h.click('confidence','sure');h.click('submit');
+ const html=h.main.innerHTML,first=E.active(h.read());
+ assert.match(html,/See vastus on vale/);assert.match(html,/Sinu valik/);assert.match(html,/Õige vastus/);
+ assert.equal(html.split(q.options[i].why).length,2);
+ assert.equal(html.split(q.explanation).length,2);
+ assert.doesNotMatch(html,/Compare it with/);
+ h.click('retry');const a=E.active(h.read()),check=E.retryQuestion(B,a);
+ assert.notEqual(q.prompt,check.prompt);
+ assert.notDeepEqual(q.options.map(o=>o.en).sort(),check.options.map(o=>o.en).sort());
+ assert.equal(a.questionIndex,0);assert.equal(a.retryIndex,1);
+ h.click('retry-select',String(check.answer));h.click('retry-submit');
+ assert.equal(E.active(h.read()).selected,first.selected);assert.equal(E.active(h.read()).correct,false);
+ assert.match(h.main.innerHTML,/Meenutus oli õige/);
+});
+test('all legacy concept checks offer either new options or a different ungraded example and label near repeats',()=>{
+ for(const c of B.concepts.filter(x=>x.questions.length===3)){
+  const h=screen(c.id);h.click('begin');
+  const q=E.question(B,E.active(h.read()));h.click('select',String((q.answer+1)%5));h.click('confidence','unsure');h.click('submit');
+  const a=E.active(h.read()),r=E.retryQuestion(B,a),same=q.options.every(o=>r.options.some(v=>v.en===o.en));
+  assert.equal(h.main.innerHTML.includes('optional, unscored'),same,c.id);
+  assert.notEqual(q.prompt,r.prompt);assert.equal(h.read().sessions.length,1);assert.deepEqual(a.retryAnswers,[]);
+  h.click('retry');assert.equal(h.main.innerHTML.includes('Kordus · tuttavad valikud'),same,c.id);
+  assert.equal(E.retryQuestion(B,E.active(E.restore(h.read(),B))).id,r.id);
+ }
+});
+test('unindexed historical biology attempts keep their saved check and have no inferred item index',()=>{
+ const s=E.fresh(),a=E.start(s,B,12345,'ribosome');delete a.questionIndex;delete a.retryIndex;
+ a.stage='question';a.selected=2;a.confidence='sure';E.submit(s,B,12346);
+ const v=E.active(E.restore(s,B));
+ assert.equal(v.questionIndex,undefined);assert.equal(v.retryIndex,undefined);
+ assert.equal(E.retryQuestion(B,v).id,'ribosome-retry');
+});
+test('a new wrong initial probe favours the matched support where the rotating default can drift',()=>{
+ for(const [id,index,check] of [['division',5,6],['nephron-filtration',1,3],['nerve-signals',0,4],['cell-cycle-control',1,3]]){
+  const s=E.fresh(),a=E.start(s,B,12345,id);a.questionIndex=index;a.selected=(E.question(B,a).answer+1)%5;a.confidence='sure';
+  E.submit(s,B,12346);assert.equal(a.retryIndex,check,id);E.beginRetry(s);a.retrySelected=(E.retryQuestion(B,a).answer+1)%5;E.retry(s,B,12347);
+  const old=E.active(E.restore(s,B));assert.equal(old.stage,'done');assert.equal(old.checkCorrect,false);assert.equal(old.correct,false);
+ }
+});

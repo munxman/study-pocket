@@ -26,6 +26,8 @@
    const labels=lang==='en'?{ielts:'Next: a short IELTS step',chemistry:'Next: one chemistry skill',biology:'Next: biology practice',physics:'Next: your physics step',maths:'Next: your maths step'}:{ielts:'Edasi: lühike IELTS-i samm',chemistry:'Edasi: üks keemiaoskus',biology:'Edasi: bioloogia',physics:'Edasi: pooleli füüsika',maths:'Edasi: pooleli matemaatika'};
    let label=labels[next.subject]||fallback.label;
    if(next.subject==='sat')label=lang==='en'?'Next: one SAT question':'Edasi: üks SAT-i ülesanne';
+   if(next.section==='maths'||next.section==='english')label=(lang==='en'?'Next · ':'Edasi · ')+next.title;
+   if(next.subject==='reasoning')label=lang==='en'?'Next: read and reason':'Edasi · loe ja järelda';
    if(next.kind==='quant-practice')label=lang==='en'?(next.subject==='physics'?'Next: physics':'Next: maths'):(next.subject==='physics'?'Edasi: füüsika':'Edasi: matemaatika');
    if(next.kind==='ielts-revision'){
     label=lang==='en'?'Feedback and one IELTS improvement':'Tagasiside ja üks IELTS-i parandus';

@@ -25,3 +25,42 @@
 /* A group-first worked example. Words and borders carry meaning as well as colour. */
 .imat-group-model{padding:18px;border:1px solid #b8cec7;border-radius:14px;background:#f4faf7;margin:18px 0;overflow-wrap:anywhere}.imat-group-model h2{margin-bottom:10px}.imat-group-model p{font-size:.94rem;line-height:1.55}.imat-group-controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.imat-group-model .imat-group-controls button{flex:1 1 125px;min-width:0;min-height:46px;padding:10px 12px;border:1.5px solid #789c91;border-radius:10px;background:#fff;color:#183d32;font-size:.92rem;white-space:normal}.imat-group-model .imat-group-controls button[aria-pressed=true]{border-color:#176b61;background:#dceee6;box-shadow:inset 0 0 0 1px #176b61;font-weight:700}.imat-group-figure{margin:16px 0}.imat-group-figure figcaption{font-size:.84rem;line-height:1.5;color:#425b53;margin-bottom:10px}.imat-group-outcomes{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}.imat-group-outcome{min-width:0;padding:12px;border:1.5px solid #91b6a7;border-radius:10px;background:#fff}.imat-group-outcome h3{font-size:1rem;margin:5px 0}.imat-group-outcome p{margin:5px 0;font-size:.84rem}.imat-group-outcome .imat-group-membership{font-size:.75rem;font-weight:700;line-height:1.4}.imat-group-outcome .imat-group-genotype{font-size:1.25rem;font-weight:700;letter-spacing:.02em;overflow-wrap:normal}.imat-group-outcome .imat-group-source{font-size:.78rem;color:#425b53}.imat-group-outcome.is-excluded{border-style:dashed;border-color:#aab8b2;background:#edf1ef;color:#53635c}.imat-group-outcome.is-excluded .imat-group-membership{color:#45594f}.imat-group-outcome.is-match{border-width:2px;border-color:#176b61}.imat-group-match{display:block;font-size:.8rem;margin-top:8px;color:#0b594a}.imat-group-count{padding:13px;border-left:4px solid #176b61;background:white;border-radius:4px 10px 10px 4px;margin-top:16px}.imat-group-count p{margin:6px 0}.imat-group-rule{font-weight:600}.imat-group-transfer{border-top:1px solid #b8cec7;padding-top:6px}.imat-group-transfer-feedback{border-left:3px solid #176b61;padding:10px 12px;background:white;border-radius:0 8px 8px 0}
 @media(max-width:420px){.imat-group-model{padding:12px}.imat-group-outcomes{gap:7px}.imat-group-outcome{padding:9px}.imat-group-model .imat-group-controls button{font-size:.86rem}.imat-group-outcome .imat-group-membership{font-size:.72rem}.imat-group-outcome .imat-group-genotype{font-size:1.12rem}}
+.imat-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;scroll-margin-top:12px}
+.imat-topline>button,.imat-page #coach button{min-height:44px}
+.imat-topline>.coach-card,.imat-topline>.imat-group{flex-basis:100%}
+.imat-page #coach h1{scroll-margin-top:16px}
+.imat-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:10px;margin:0 0 16px}
+.imat-pair dt{font-size:.875rem;color:var(--muted)}
+.imat-pair dd{margin:0;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
+.imat-option-why{border-left:3px solid #aa6922;padding-left:12px}
+@media(max-width:600px){
+ .imat-header{padding:10px 16px;align-items:center;gap:14px}
+ .imat-header nav{min-width:0;flex-wrap:nowrap;overflow-x:auto;padding-top:0;gap:18px}
+ .imat-header nav a{white-space:nowrap;display:flex;align-items:center;min-height:44px}
+ .imat-header nav a[href="#map"]~a[href="#map"]{display:none}
+ .imat-page #coach{padding:8px 16px 32px}
+ .imat-breadcrumb{margin-bottom:4px}
+ .imat-page #coach .imat-question{margin:8px 0 12px;font-size:1.18rem!important;line-height:1.4!important}
+ .imat-options{margin:12px 0;gap:7px}
+ .imat-option{padding:11px;gap:10px;overflow-wrap:anywhere}
+ .imat-page .coach-card{padding:16px;margin:12px 0}
+ .imat-hints details{margin:4px 0}
+}
+
+.imat-menu{min-width:0;margin:0}
+.imat-menu summary,.ring-options summary{cursor:pointer;min-height:44px;line-height:1.45;padding:11px 6px;font-weight:650;color:#135b4e}
+.imat-menu summary{text-align:right}
+.imat-header:has(.imat-menu[open]){flex-wrap:wrap}
+.imat-menu[open]{flex:1 0 100%}
+.imat-menu[open] nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:4px 16px}
+.imat-menu[open] nav a{white-space:normal;min-height:44px}
+.imat-page #coach .ring-compact{margin:0 0 8px;padding:4px 8px;border-radius:12px}
+.ring-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.ring-bar .ring-options{margin:0;flex:1;min-width:0}
+.ring-bar .ring-options[open]{flex-basis:100%}
+.imat-page #coach .ring-bar>button{margin:0;padding:6px 12px;width:auto}
+.imat-page #coach button[data-guided=help]{margin:4px 0}
+@media(max-width:600px){
+ .imat-page .imat-header{padding-block:4px}
+ .imat-header details.imat-menu{padding:0;margin:0}
+}

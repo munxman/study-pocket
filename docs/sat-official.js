@@ -44,7 +44,7 @@
   }
   body+=upload()+balance(stage,Date.now());
   if(stage!=='targets'||editing)body+=form();
-  body+=privacy+'<section aria-label="Ametlikud SAT-i lingid"><h2>Ametlik proov ja tulemused</h2>'+link(TEST,'Bluebook · täispikk proov')+link(RESULTS,'My Practice · tulemused ja harjutused')+link(DEVICES,'Sobivad seadmed')+'</section><p><a href="./exam-plan.html">Minu eksamiplaan · Itaalia ja Tartu</a></p>'+exits;
+  body+=privacy+'<p><a class="sat-jump" href="./practice-log.html?exam=sat">Panen Bluebooki punktid kirja</a></p><section aria-label="Ametlikud SAT-i lingid"><h2>Ametlik proov ja tulemused</h2>'+link(TEST,'Bluebook · täispikk proov')+link(RESULTS,'My Practice · tulemused ja harjutused')+link(DEVICES,'Sobivad seadmed')+'</section><p><a href="./exam-plan.html">Minu eksamiplaan · Itaalia ja Tartu</a></p>'+exits;
   main.innerHTML='<p role="alert">'+esc(error)+'</p><p role="status">'+esc(message)+'</p>'+(!navigator.onLine?'<p role="status">Oled võrguühenduseta. Salvestatud valikud ja lühiharjutused töötavad edasi; esimest korda pildi lugemiseks ning College Boardi lehtedeks vajad internetti.</p>':'')+body;
  }
  function cancelReading(){generation++;controller?.abort();controller=null;reading=false;progress='';}

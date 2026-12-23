@@ -1,0 +1,27 @@
+#practice-log{max-width:38rem;padding-inline:clamp(12px,4vw,20px);margin-top:16px;line-height:1.45;overflow-wrap:anywhere}
+#practice-log *{box-sizing:border-box;min-width:0}
+#practice-log [hidden]{display:none}
+#practice-log h1{font-size:clamp(1.7rem,6vw,2.1rem);letter-spacing:-.03em;margin:8px 0}
+#practice-log h2{font-size:1.28rem;margin:0}
+#practice-log p{margin:8px 0;font-size:1rem}
+#practice-log p:empty{display:none}
+#practice-log nav{display:flex;gap:4px 20px;flex-wrap:wrap}
+#practice-log a:not(.backup-primary){color:#12574a;text-underline-offset:.2em;display:inline-flex;align-items:center;min-height:44px}
+#practice-log .backup-card{border-radius:18px;padding:clamp(12px,4vw,22px);margin:10px 0 16px}
+#practice-log label{display:block;color:#214d42;font-size:.95rem;font-weight:600}
+#practice-log select,#practice-log input:not([type=checkbox]){width:100%;max-width:100%;border:1px solid #799889;min-height:46px;color:#143d34;background:#fff;margin:3px 0 10px;border-radius:10px;padding:8px;font:1rem system-ui}
+#practice-log input[type=date]{appearance:none}
+#practice-log .columns,#practice-log fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#practice-log fieldset{border:0;margin:0;padding:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+#practice-log legend{margin:4px 0;padding:0;font-weight:700}
+#practice-log .check{display:flex;min-height:44px;align-items:center;gap:8px}
+#practice-log .check input{width:20px;height:20px}
+#practice-log details{margin:4px 0 12px}
+#practice-log summary{padding:10px 0;min-height:44px;color:#12574a;font-weight:650}
+#practice-log .backup-primary{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:48px}
+#practice-log #review{margin-top:8px}
+#practice-log #saved{background:#e8f4ec}
+#practice-log #history{margin-top:22px}
+#practice-log :focus-visible{outline:3px solid #9a5c00;outline-offset:3px}
+#practice-log #records details{border-bottom:1px solid #ccded6}
+@media(max-width:360px){#practice-log .columns{grid-template-columns:minmax(0,1fr)}}

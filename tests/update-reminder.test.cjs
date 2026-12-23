@@ -142,3 +142,19 @@ test('an in-flight background update check is not duplicated by foreground event
 test('a waiting worker becoming redundant removes the notice on the next status check',async()=>{
  const h=await harness({waiting:true});h.reg.waiting.setState('redundant');await h.event(h.win,'online');assert.equal(h.notice.hidden,true);assert.equal(h.findButton('Kontrolli uuendust').dataset.updateReady,'false');assert.equal(h.reloads,0);
 });
+
+test('persistence is optional and requested only once on an explicit action',async()=>{
+ const h=await harness(),store=new Map();
+ h.win.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+ let calls=0;
+ h.navigator.storage.persist=async()=>{calls++;throw Error('refused');};
+ assert.equal(store.size,0);
+ h.win.requestStudyPersistence();h.win.requestStudyPersistence();await tick();
+ assert.equal(calls,1);
+ const h2=await harness();h2.win.localStorage=h.win.localStorage;
+ h2.navigator.storage.persist=h.navigator.storage.persist;
+ h2.win.requestStudyPersistence();assert.equal(calls,1);
+ store.clear();
+ h2.navigator.storage.persist=()=>{throw Error('unsupported');};
+ assert.doesNotThrow(()=>h2.win.requestStudyPersistence());
+});

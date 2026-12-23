@@ -342,15 +342,47 @@ test('one click restores the hidden subject without touching saved work or unrel
   assert.deepEqual(old.modules,old.original);
 });
 
-test('after IELTS, quick entry, Bluebook, timed deferral and undo stay independent',()=>{
+test('winter starts with chemistry, and both SAT sections share explicit deferral and undo',()=>{
  const now=Date.parse('2027-01-05T10:00:00Z'),h=screen({now});
  assert.equal(h.feedbackNotice.hidden,true);
- assert.equal(h.primary().href,'./sat.html');
+ assert.match(h.primary().href,/subject=chemistry/);
+ assert.equal(h.find('Panen proovi tulemuse kirja').href,'./practice-log.html?exam=sat');
+ assert.equal(h.writes.length,0);
+ for(const name of ['Keemia','Bioloogia','Füüsika'])h.find(name+' · peidan soovituse 24 tunniks').click();
+ assert.equal(h.primary().href,'./sat.html?section=maths');
  assert.ok(h.options.all().some(n=>n.href==='./sat-official.html'));
  h.find('SAT · peidan soovituse 24 tunniks').click();
- assert.match(h.primary().href,/subject=chemistry/);
+ assert.equal(h.primary().href,'./basics.html#reading');
  assert.ok(!h.options.all().some(n=>n.href==='./sat-official.html'));
+ h.find('Loe ja järelda · peidan soovituse 24 tunniks').click();
+ assert.ok(h.primary());assert.match(h.target.text(),/Vali praegu/);
  h.find('Taastan soovituse · SAT').click();
- assert.equal(h.primary().href,'./sat.html');
+ assert.equal(h.primary().href,'./sat.html?section=maths');
  assert.deepEqual(h.modules,h.original);
+});
+test('an optional practice-log link opens the matching exam and preferences never store marks',()=>{
+ for(const [date,id] of [['2027-01-11','science'],['2027-01-18','imat'],['2027-01-25','academic']]){
+  const now=Date.parse(date+'T09:00:00Z'),h=screen({now});
+  assert.equal(h.find('Panen proovi tulemuse kirja').href,'./practice-log.html?exam='+id);
+  assert.equal(h.writes.length,0);
+  h.find('Olen proovi juba teinud').click();
+  assert.deepEqual(JSON.parse(h.local.get(PLAN_PREFS)),{official:{[id]:{doneAt:now}},officialUntil:now+DAY});
+  assert.equal(h.find('Panen proovi tulemuse kirja'),undefined);
+  assert.deepEqual(h.modules,h.original);
+ }
+});
+test('the reading route offers an English inference with feedback while a saved foundation answer stays intact',()=>{
+ const E=require('../src/basics-engine.js'),bank=require('../src/basics-content.js'),state=E.fresh();
+ const attempt=E.start(state,bank,NOW);attempt.selected=1;
+ const raw=JSON.stringify(state),writes=[],main={};
+ const context={window:{addEventListener(){},BASICS_CONTENT:bank,BasicsEngine:E},URLSearchParams,
+   document:{getElementById:()=>main,addEventListener(){}},location:{hash:'#reading',search:''},
+   localStorage:{getItem:k=>k===E.KEY?raw:null,setItem:(...args)=>writes.push(args)}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../src/basics.js'),'utf8'),context);
+ assert.match(main.innerHTML,/Which conclusion is supported/);
+ assert.match(main.innerHTML,/10 percentage points/);
+ assert.match(main.innerHTML,/Both temperature and light changed/);
+ assert.match(main.innerHTML,/href="#learn"/);
+ for(const id of bank.readingPath)assert.ok(main.innerHTML.includes('data-value="'+id+'"'));
+ assert.deepEqual(writes,[]);
 });

@@ -222,3 +222,31 @@ test('Reasoning precedes answer formulas after a miss and after a check without 
   assert.equal(done.correct,false);assert.equal(done.checkCorrect,true);assert.equal(h.read().sessions.length,1);
  }
 });
+
+test('new chemistry options retain their canonical values on reload and sync, and pre-update drafts keep original order',()=>{
+ const b=require('../src/chemistry-content.js'),s=E.fresh(),a=E.start(s,b,now),t=E.topic(b,a),q=t.questions[a.questionIndex];
+ const order=h=>[...h.main.innerHTML.matchAll(/name="choice" value="(\d+)"/g)].map(m=>Number(m[1]));
+ const variant=id=>{a.id=s.activeId=id;return screen('chemistry',s)};
+ assert.deepEqual(order(variant('quant-older')),[0,1,2,3]);
+ const orders=new Set();
+ for(let i=0;i<12;i++){
+  const h=variant('quant-v3-synthetic-'+i),shown=order(h);orders.add(shown.join());
+  assert.deepEqual([...shown].sort(),[0,1,2,3]);
+  h.change('choice',String(q.answer));h.change('confidence','sure');
+  const saved=h.read(),reloaded=screen('chemistry',saved);
+  assert.deepEqual(order(reloaded),shown);h.sync(S.merge(b.key,s,saved,s));assert.deepEqual(order(h),shown);
+  reloaded.submit();assert.equal(E.active(reloaded.read()).correct,true);
+  assert.match(reloaded.main.innerHTML,/Esimene vastus oli õige/);
+ }
+ assert.ok(orders.size>1);
+});
+test('a high-confidence isotope miss gets an explicit answer pair and a different same-skill check',()=>{
+ const b=require('../src/chemistry-content.js'),s=E.fresh(),a=E.startSkill(s,b,now,'atomic_structure_ions','isotope_identity'),t=E.topic(b,a),q=t.questions[a.questionIndex];
+ const h=screen('chemistry',s);h.change('choice',String((q.answer+1)%4));h.change('confidence','sure');h.submit();
+ const first=E.active(h.read()),r=t.questions[first.checkIndex];
+ assert.match(h.main.innerHTML,/Esimene vastus oli vale/);assert.match(h.main.innerHTML,/Sinu valik/);assert.match(h.main.innerHTML,/Õige vastus/);
+ assert.equal(q.skill,r.skill);assert.notEqual(q.prompt,r.prompt);assert.notDeepEqual([...q.options].sort(),[...r.options].sort());
+ h.click('check');h.change('choice',String(r.answer));h.submit();const done=E.active(h.read());
+ assert.equal(done.correct,false);assert.equal(done.checkCorrect,true);assert.equal(done.delayedProbe,false);
+ const skipped=screen('chemistry');skipped.click('unknown');assert.match(skipped.main.innerHTML,/Vastus jäi lahtiseks/);assert.doesNotMatch(skipped.main.innerHTML,/Esimene vastus oli vale/);
+});

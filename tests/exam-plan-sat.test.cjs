@@ -10,7 +10,7 @@ test('confirmed 2027 SAT substitution and spring choices remain separate from pr
   assert.equal(r.betterResultCounts, true);
   assert.equal(r.attemptsPerYear, 1);
   assert.equal(r.weight, undefined);
-  assert.equal(C.tartu.applicableYear, 2026);
+  assert.equal(C.tartu.applicableYear, 2027);
   assert.deepEqual(r.academicDates, ['2027-04-03', '2027-04-17', '2027-07-02']);
   assert.deepEqual([r.acceptedSatFrom, r.acceptedSatThrough, r.officialScoreDeadline], ['2026-04-03', '2027-06-05', '2027-06-28']);
   const html = E.renderSat(C);

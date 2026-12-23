@@ -23,9 +23,9 @@ test('every date has a source, applicable year and check date; only confirmed da
   assert.equal(C.dates.find(d => d.id === 'harno-certificate').date, '2027-02-01');
 });
 
-test('Tartu gates belong to the correct combined result, and rules retain their 2026 provenance', () => {
-  assert.equal(C.tartu.applicableYear, 2026);
-  assert.equal(C.tartu.status, 'previous-year');
+test('Tartu gates belong to the correct combined result, and rules reflect the published 2027 information', () => {
+  assert.equal(C.tartu.applicableYear, 2027);
+  assert.equal(C.tartu.status, 'confirmed');
   assert.deepEqual(C.tartu.components.map(c => c.weight), [30, 20, 30, 20]);
   assert.deepEqual(C.tartu.components.filter(c => c.minimum !== null).map(c => c.id), ['academic', 'science', 'interview']);
   assert.equal(C.tartu.components.find(c => c.id === 'science').parts.reduce((n, p) => n + p.maximum, 0), 100);
@@ -77,4 +77,11 @@ test('browser rendering needs no learner storage and does not make requests or r
   assert.match(target.innerHTML, /<details>/);
   assert.match(target.innerHTML, /Bluebook/);
   assert.doesNotMatch(target.innerHTML, /<form|type="submit"/);
+});
+test('Tartu science, interview, fresh intake and SAT releases retain separate meanings',()=>{
+ const html=E.render(C,[], '2026-12-23');
+ for(const s of ['5. juuli 2027','8. või 9. juuli 2027','120 minutit','19. märts 2027','14. mai 2027','21. juuni 2027','eestikeelne arstiteadus','uut sisseastumist','ülikool eraldi'])assert.ok(html.includes(s),s);
+ assert.doesNotMatch(html,/2026\. aasta konkursipunktide|intervjuu ajad vajavad/);
+ assert.match(E.render(C,[],'2027-07-09'),/8\. või 9\. juuli/);
+ assert.doesNotMatch(E.render(C,[],'2027-07-10'),/8\. või 9\. juuli/);
 });

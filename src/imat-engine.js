@@ -153,11 +153,22 @@
    if(last?.review&&unseen)return unseen;
    return matchedFocus||focus||due[0]||unseen||null;
  }
+ // Legacy questions 0 and 2 have identical choice sets. Where an
+ // application tests the same relationship, use it for the immediate
+ // supported check. Never reinterpret an old session or a different facet.
+ const applyAfterBasic=new Set(['ribosome','prokaryote','transport','osmosis','glycolysis','replication','mendel','homeostasis','adh','immunity']);
+ function ordinaryPair(c,level){
+   const first=c.questions.findIndex(q=>q.level===level);
+   if(first<0||c.questions.length!==3)return null;
+   const check=first===0&&applyAfterBasic.has(c.id)?1:2;
+   return {questionIndex:first,retryIndex:check};
+ }
  function start(s,bank,now=Date.now(),preferred=null,allowPractice=false){
    const old=active(s);if(old&&!old.closed){if(old.stage!=='done'||now-old.completedAt<12*HOUR)return old;old.closed=true;s.activeId=null;}
    const concept=bank.concepts.find(c=>c.id===preferred)||recommend(s,bank,now)||(allowPractice?bank.concepts.filter(c=>s.cards[c.id]&&!c.targeted).sort((a,b)=>s.cards[a.id].lastExposure-s.cards[b.id].lastExposure)[0]:null);if(!concept)return null;const c=s.cards[concept.id],review=!!c,scaffold=!!c&&c.failures>=2;
-   const session={id:'i'+(++s.serial)+'-'+(root.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)),concept:concept.id,level:c?.recalls>=2?'application':'basic',stage:review&&!scaffold?'question':'lesson',startedAt:now,selected:null,confidence:null,paraphrased:false,retryParaphrased:false,retrySelected:null,error:null,answeredAt:0,completedAt:0,correct:null,delayedProbe:null,retryAnswers:[],retryErrors:[],retrySubmitted:false,assisted:!review||scaffold,scaffold,englishHelp:false,moreChosen:false,review,closed:false};
+   const session={id:'i'+(++s.serial)+'-v3-'+(root.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)),concept:concept.id,level:c?.recalls>=2?'application':'basic',stage:review&&!scaffold?'question':'lesson',startedAt:now,selected:null,confidence:null,paraphrased:false,retryParaphrased:false,retrySelected:null,error:null,answeredAt:0,completedAt:0,correct:null,delayedProbe:null,retryAnswers:[],retryErrors:[],retrySubmitted:false,assisted:!review||scaffold,scaffold,englishHelp:false,moreChosen:false,review,closed:false};
    if(concept.targeted||concept.questionFirst){session.targetedPractice=true;session.stage='question';session.assisted=false;session.scaffold=false;session.questionIndex=leastRecent(s,concept,concept.probeQuestions);session.retryIndex=concept.supportQuestions[0];}
+   else Object.assign(session,ordinaryPair(concept,session.level));
    const challenge=challengeChoice(s,concept,now);
    if(challenge){session.targetedPractice=true;session.stage='question';session.assisted=false;session.scaffold=false;session.level='application';session.questionIndex=challenge.index;session.retryIndex=challenge.route.supportIndex;}
    if(concept.id==='xlinked'&&c&&now-c.lastExposure>=DAY&&now>=c.due){
@@ -177,12 +188,29 @@
    s.sessions.push(session);s.activeId=session.id;return session;
  }
  function expose(s,now=Date.now()){const a=active(s);if(!a)return;if(!a.answeredAt)a.assisted=true;const c=s.cards[a.concept];if(c)c.lastExposure=now;}
+ // A generic topic rotation can steer an ion-entry miss to a synapse
+ // question. Keep subsequent practice on the nearest authored relationship.
+ const relatedChecks={
+   division:{3:6,5:6,10:11},
+   'nephron-filtration':{0:3,1:3,2:4},
+   'nerve-signals':{0:4,1:3,2:5},
+   'cell-cycle-control':{0:4,1:3,2:9}
+ };
  function submit(s,bank,now=Date.now()){
    const a=active(s);if(!a||a.stage!=='question'||a.selected===null||!a.confidence)return false;
    const concept=bank.concepts.find(c=>c.id===a.concept),q=question(bank,a),c=s.cards[a.concept]||card();
    const delayed=c.attempts>0&&a.startedAt-c.lastExposure>=DAY&&!a.assisted;
    const eligible=delayed&&a.startedAt>=c.due,previousDue=c.due;
-   a.delayedProbe=eligible;a.correct=a.selected===q.answer;a.answeredAt=now;if(a.targetedPractice){const matched=matchedRoute(concept,a.questionIndex),r=challengeRoute(concept,a.questionIndex);a.retryIndex=matched&&(a.retryIndex===matched.supportIndex||[matched.probeIndex,matched.laterIndex].includes(a.questionIndex))?matched.supportIndex:r?(a.correct&&a.confidence==='sure'?r.applicationIndex:r.supportIndex):leastRecent(s,concept,a.correct&&a.confidence==='sure'?concept.transferQuestions:concept.supportQuestions,a.questionIndex);}a.stage='feedback';c.attempts++;
+   a.delayedProbe=eligible;a.correct=a.selected===q.answer;a.answeredAt=now;
+   if(a.targetedPractice){
+     const matched=matchedRoute(concept,a.questionIndex),r=challengeRoute(concept,a.questionIndex),advance=a.correct&&a.confidence==='sure';
+     const close=relatedChecks[concept.id]?.[a.questionIndex];
+     if(matched&&(a.retryIndex===matched.supportIndex||[matched.probeIndex,matched.laterIndex].includes(a.questionIndex)))a.retryIndex=matched.supportIndex;
+     else if(r)a.retryIndex=advance?r.applicationIndex:r.supportIndex;
+     else if(!advance&&/^i\d+-v3-/.test(a.id)&&Number.isInteger(close)&&concept.questions[close])a.retryIndex=close;
+     else a.retryIndex=leastRecent(s,concept,advance?concept.transferQuestions:concept.supportQuestions,a.questionIndex);
+   }
+   a.stage='feedback';c.attempts++;
    if(a.correct){
      c.failures=0;c.successes=a.confidence==='sure'?c.successes+1:0;
      if(a.confidence==='sure'){if(eligible)c.recalls++;c.interval=eligible?Math.min(60*DAY,Math.max(DAY,c.interval*2)):Math.max(DAY,c.interval);}else{c.recalls=0;c.interval=4*HOUR;}

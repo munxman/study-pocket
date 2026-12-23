@@ -22,7 +22,18 @@
  function options(q,selected,action){return `<div class="imat-options" role="group" aria-label="Kolm vastusevarianti">${q.options.map((o,i)=>btn(o,action,'imat-option',`data-value="${i}" aria-pressed="${selected===i}"`)).join('')}</div>`;}
  function dataTable(c){const t=c.table;return t?`<table class="basic-data"><caption>${esc(t.caption)}</caption><thead><tr>${t.headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(row=>`<tr>${row.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'';}
  function passage(q){return q.passage?`<section class="basic-passage" aria-label="Harjutustekst"><h2>Harjutustekst</h2><p>${esc(q.passage)}</p></section>`:'';}
- function readingMenu(){const a=E.active(state);return `${back()}<span class="small-label">Vabatahtlik kõrvalepõige · eesti keeles</span><h1 tabindex="-1">Loe ja mõtle</h1><p>Vali üks tekst. Leia, mida küsitakse, ja proovi järeldada. Selgitus tuleb pärast sinu vastust.</p><p class="basic-note">Üks plokk võtab umbes 3–5 minutit. Kiirust ei hinnata. Need on meie koostatud harjutused, mitte ametlik eksam.</p>${a&&a.stage!=='done'?'<p class="basic-note">Sul on teine plokk pooleli. Uue valimisel jäävad senised vastused alles, kuid vana plokk lõpeb. Ülal saad oma sammu jätkata.</p>':''}<div class="basic-topic-list">${B.readingPath.map(id=>B.concepts.find(c=>c.id===id)).map(c=>btn(c.title,'topic','secondary',`data-value="${esc(c.id)}"`)).join('')}</div><a class="basic-return" href="#topics">Kõik teemad →</a>`;}
+ // An optional, unsaved inference exercise. Opening the example or revealing
+ // an explanation never starts a session or updates a study record.
+ function inferenceExample(){
+  return `<details class="basic-passage"><summary>Proovin ingliskeelset näidet · järeldamine</summary>
+   <div lang="en"><p>In a study, 18 out of 30 seeds in a warm, bright room germinated. In a cool, dark room, 10 out of 20 germinated.</p>
+   <p><strong>Which conclusion is supported?</strong> Choose one to see why.</p>
+   <details><summary>Warmth caused more seeds to germinate.</summary><p>We cannot tell. Both temperature and light changed. To isolate temperature, keep the light conditions the same.</p></details>
+   <details><summary>The germination rate was higher in the first room.</summary><p>Correct. Compare proportions. The rates were 60% and 50%, a difference of 10 percentage points. The reason for that difference is still unknown.</p></details>
+   <details><summary>The first room’s rate was 8 percentage points higher.</summary><p>Eight is the difference in counts. The groups were different sizes. Divide 18 by 30 and 10 by 20 before comparing the rates.</p></details></div>
+   <p class="basic-note">Võid proovida kõiki valikuid. Näite vastuseid ei salvestata.</p></details>`;
+ }
+ function readingMenu(){const a=E.active(state);return `${back()}<span class="small-label">Lühike harjutus</span><h1 tabindex="-1">Loe ja mõtle</h1><p>Vali eestikeelne tekst või ingliskeelne näide. Leia, mida küsitakse, ja proovi järeldada. Selgitus tuleb pärast sinu vastust.</p>${inferenceExample()}<p class="basic-note">Need on meie koostatud harjutused. Võid vabalt peatuda või rohkem proovida.</p>${a&&a.stage!=='done'?'<p class="basic-note">Sul on teine plokk pooleli. Uue valimisel jäävad senised vastused alles, kuid vana plokk lõpeb. Ülal saad oma sammu jätkata.</p>':''}<div class="basic-topic-list">${B.readingPath.map(id=>B.concepts.find(c=>c.id===id)).map(c=>btn(c.title,'topic','secondary',`data-value="${esc(c.id)}"`)).join('')}</div><a class="basic-return" href="#topics">Kõik teemad →</a>`;}
  function support(a){
    if(!state.cards[a.concept]?.needsHelp&&!a.support)return '';
    const p=a.support;
