@@ -6,6 +6,7 @@
  const tile=(title,desc,act,value)=>'<button type="button" data-do="'+act+'" data-value="'+esc(value)+'" class="tile"><span>'+esc(title)+'<small>'+esc(desc)+'</small></span></button>';
  const intro='<a href="./index.html">Valin aine</a>';
  let book,state,s,scopeKey,selection=0;
+ const changed=()=>window.dispatchEvent(new Event('paired-work-changed'));
  function temporary(){notice.textContent='Praegu jääb uus töö ainult sellele avatud lehele. Varasemat koopiat ei kirjutata üle. Võid harjutada edasi.';}
  function read(){
    try{scopeKey=M.scope(localStorage);book=M.open(localStorage);state=book.state;notice.textContent='';}
@@ -17,7 +18,7 @@
  }
  function save(){
    if(!book)return;
-   try{book.save();}catch(e){if(e.message==='scope'){detach();return;}
+   try{book.save();changed();}catch(e){if(e.message==='scope'){detach();return;}
      book=null;temporary();}
  }
  function checkView(){
@@ -27,7 +28,30 @@
   }
   try{book.guard();}catch(e){
    if(e.message==='scope'){detach();return;}
-   if(e.message==='stale'&&!s){read();menu();return;}
+   if(e.message==='stale'){
+    // Keep an active input and keyboard in place when only an unrelated
+    // session or its historical evidence changed.
+    const current=s;
+    let latest;
+    try{latest=M.open(localStorage);}catch{book=null;temporary();return;}
+    if(latest.key!==book.key){detach();return;}
+    if(!current){
+     book=latest;state=book.state;
+     if(!area.querySelector('#copies[open]'))menu();
+     return;
+    }
+    const match=latest.state.sessions.find(a=>a.id===current.id);
+    if(match){
+     const key=current.ids[current.index],before=current.work[key],after=match.work[key];
+     book=latest;state=book.state;s=match;
+     if(s.ended){results();return;}
+     if(!after||after.at!==before?.at||after.draft!==before?.draft||after.help!==before?.help||
+       s.index!==current.index||current.ended||after.revealed!==before?.revealed){
+      if(!s.work[s.ids[s.index]])visit();else draw();
+     }
+     return;
+    }
+   }
    book=null;temporary();
   }
  }
@@ -35,6 +59,7 @@
    if(e.key===M.connection||e.key===null||e.key===book?.key)checkView();
  });
  window.addEventListener('pageshow',checkView);
+ window.addEventListener('paired-work-received',checkView);
  function show(html){
    selection++;
    area.innerHTML='<div class="stack">'+html+'</div>';
@@ -67,7 +92,7 @@
     if(token!==selection||source!==book)return;
     actions.replaceChildren();
     try{
-     const total=pending.confirm();
+     const total=pending.confirm();changed();
      menu();notice.textContent='Lisatud harjutusi '+total+'. Varasem töö jäi alles.'+(pending.conflict?' Eri versioonid jäid faili. Hoia see alles.':'');
     }catch{msg.textContent='Lisamine ei õnnestunud. Hoia fail alles. Võid edasi õppida.';}
    };
@@ -99,9 +124,9 @@
    (pending.length>1?'<details><summary>Teised pooleli harjutused ('+(pending.length-1)+')</summary><div class="stack">'+pending.slice(1).map(a=>tile(title(a),'Jätka · '+(a.index+1)+'/'+a.ids.length,'resume',a.id)).join('')+'</div></details>':'')+
    '<h2>Vali teema</h2>'+B.units.map(u=>tile(u.name,u.tag+' · '+u.hint,'unit',u.id)).join('')+
    '<section id="mixed" class="panel stack"><h2>Proovin pikemalt</h2><p>Siin on õppenäidetest eraldi ülesanded. Vali, kui palju korraga proovida. Võid alati pausi teha.</p><div class="row">'+
-   [3,6,12].map(k=>btn(String(k),'mix',k)).join('')+'</div><label class="check"><input type="checkbox" id="defer" checked> Vaatan vastuseid alles lõpus</label><p class="muted">Vali 3, 6 või 12 ülesannet. Varasemad küsimused võivad korduda. Tulemus jääb siia brauserisse.</p></section>'+
+   [3,6,12].map(k=>btn(String(k),'mix',k)).join('')+'</div><label class="check"><input type="checkbox" id="defer" checked> Vaatan vastuseid alles lõpus</label><p class="muted">Vali 3, 6 või 12 ülesannet. Varasemad küsimused võivad korduda.</p></section>'+
    (past.length?'<details><summary>Minu harjutused ('+past.length+')</summary><div class="stack">'+past.map(a=>tile(title(a),new Date(a.ended).toLocaleDateString('et-EE')+' · vaatan üle','resume',a.id)).join('')+'</div></details>':'')+
-   fileTools()+'<details><summary>Kuidas tulemust lugeda?</summary><p>Harjutused on meie koostatud. Uus tähendab esimest avamist selle brauseri harjutustes. Muus kohas õpitu ja kõrvaline abi pole teada. Hilisem katse on uus segaülesanne vähemalt 72 tundi pärast sama teema harjutamist siin.</p><p><a href="'+B.sources.italy+'">Itaalia õppekava · 2026</a> · <a href="./exam-plan.html">Eksamiplaan</a></p></details>'+intro);
+   fileTools()+'<details><summary>Kuidas tulemust lugeda?</summary><p>Harjutused on meie koostatud. Uus tähendab esimest avamist selles harjutusajaloos. Muus kohas õpitu ja kõrvaline abi pole teada. Hilisem katse on uus segaülesanne vähemalt 72 tundi pärast sama teema harjutamist siin.</p><p><a href="'+B.sources.italy+'">Itaalia õppekava · 2026</a> · <a href="./exam-plan.html">Eksamiplaan</a></p></details>'+intro);
  }
  function resume(id){
   s=state.sessions.find(a=>a.id===id);if(!s)return menu();

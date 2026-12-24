@@ -134,7 +134,9 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   const improvement=window.IELTSImprovementModel,notebook=improvement?.read(localStorage),ieltsState=modules['hendrik-ielts-v1'];
   const ieltsReview=notebook?.ok?improvement.choose(ieltsState,notebook.state,now):null,ieltsReviewAt=notebook?.ok?improvement.latestCompletedAt(ieltsState,notebook.state,now):0;
   const quant=window.MedicalPlan?.quantOptions?.(modules,now,window);
-  const plan=window.MedicalPlan?.build(modules,now,{chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt,quant,officialModel:window.SatOfficial}),r=plan?.primary||fallback;target.replaceChildren();
+  let scienceActivity=[];
+  try{const S=window.ScienceModel;if(S)scienceActivity=S.activity(S.open(localStorage).state,now);}catch{/* Existing storage remains untouched. */}
+  const plan=window.MedicalPlan?.build(modules,now,{scienceActivity,chemistry,chemistryAvailable,prefs:planPrefs,fallback,bank,ieltsReview,ieltsReviewAt,quant,officialModel:window.SatOfficial}),r=plan?.primary||fallback;target.replaceChildren();
   if(plan?.phase&&feedbackNotice){feedbackNotice.hidden=true;feedbackNotice.replaceChildren();}
   else feedbackIntroduction(plan?.ieltsFeedbackHref);
   const openPanels=Array.from(options?.querySelectorAll?.('details[open]')||[],d=>d.className);
@@ -218,6 +220,7 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  }
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);
- window.addEventListener('storage',event=>{if(event.key===planKey||event.key===feedbackNoticeKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
+ window.addEventListener('paired-work-received',draw);
+ window.addEventListener('storage',event=>{if(event.key?.startsWith('study-science:v1:')||event.key===planKey||event.key===feedbackNoticeKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
  document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)draw();});
 })();}

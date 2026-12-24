@@ -128,7 +128,7 @@
    (a.today||phase.id==='break'?a.c.last-b.c.last:balance(b)-balance(a))||(a.days||b.days?a.c.last-b.c.last:0));
   return counts[0]?.c;
  }
- function build(modules={},now=Date.now(),{chemistry=null,chemistryAvailable=true,prefs={},fallback=null,bank=null,ieltsReview=null,ieltsReviewAt=0,quant={},officialModel=null}={}){
+ function build(modules={},now=Date.now(),{chemistry=null,chemistryAvailable=true,prefs={},fallback=null,bank=null,ieltsReview=null,ieltsReviewAt=0,quant={},officialModel=null,scienceActivity=[]}={}){
   if(!stamp(now))return {primary:null,resumes:[],sat:null,focus:null};
   const today=day(now),afterFocus=today>IELTS_FOCUS.endsOn;
   const focus=today>=IELTS_FOCUS.startsOn&&!afterFocus?{...IELTS_FOCUS}:null;
@@ -214,6 +214,15 @@
   const available=candidates.filter(c=>!deferred(prefs,c.key,now)&&!deferred(prefs,c.subject,now));
   let primary;
   if(phase){
+   // The home rotation counts subject days only. Never convert optional
+   // science work into a normal block, score, trial or completion.
+   if(Array.isArray(scienceActivity))for(const subject of ['chemistry','physics']){
+    if(!histories[subject])continue;
+    const moments=scienceActivity.filter(a=>a?.subject===subject&&stamp(a.at)&&a.at<=now&&typeof a.correct==='boolean');
+    if(!moments.length)continue;
+    histories[subject]=histories[subject].concat(moments.map(a=>({completedAt:a.at})));
+    for(const c of available)if(c.subject===subject)c.last=moments.reduce((t,a)=>Math.max(t,a.at),c.last||0);
+   }
    primary=rotate(phase,available,histories,today,now,prefs);
    // A saved draft remains reachable even if every active subject is deferred.
    if(!primary)primary=available.find(r=>r.kind==='resume');

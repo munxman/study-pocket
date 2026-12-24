@@ -12,6 +12,7 @@
  }
  refresh();
  window.addEventListener('pageshow',refresh);
+ window.addEventListener('paired-work-received',refresh);
  window.addEventListener('storage',e=>{
    if(!e.key||e.key===ScienceModel.connection||e.key.startsWith('study-science:'))refresh();
  });

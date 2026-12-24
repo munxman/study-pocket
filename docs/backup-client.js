@@ -106,3 +106,35 @@
   reg=await navigator.serviceWorker.ready;observeRegistration();display(await send('status'));
  }catch{tell(text('Võrguühenduseta ettevalmistus ei õnnestunud. Proovi internetiga uuesti.','Offline preparation failed. Retry while online.'));}
 })();
+// Start the optional work exchange on every study page, independently of
+// the older progress client. Never import or send another browser's local work.
+(()=>{
+ const key='study-pocket:connection:v1';
+ let starting=false;
+ async function boot(){
+  if(starting||window.PairedWorkSync)return;
+  try{
+   const paired=JSON.parse(window.localStorage.getItem(key)||'null');
+   if(paired?.confirmed!==true||!paired.key){
+    const status=document.getElementById?.('paired-work-status');
+    if(status)status.textContent='Ühendamata brauseris jääb töö ainult siia.';
+    return;
+   }
+   starting=true;
+   if(!window.ScienceBank)await import('./science-content.js');
+   if(!window.ScienceModel)await import('./science-model.js');
+   if(!window.PracticeLog)await import('./practice-log-model.js');
+   await import('./paired-work-model.js');
+   await import('./paired-sync.js');
+   window.PairedWorkSync.start();
+  }catch{
+   const status=document.getElementById?.('paired-work-status');
+   if(status)status.textContent='Ühendust ei saanud praegu kontrollida. Saad edasi õppida.';
+  }finally{starting=false;}
+ }
+ window.addEventListener('storage',e=>{if(e.key===key)void boot();});
+ window.addEventListener('paired-work-sync',boot);
+ window.addEventListener('online',boot);
+ window.addEventListener('pageshow',boot);
+ void boot();
+})();

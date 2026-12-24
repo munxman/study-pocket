@@ -165,5 +165,5 @@
   });
  }
  const api={units,questions,sources,stages};
- if(typeof module==='object'&&module.exports)module.exports=api;else root.ScienceBank=api;
+ if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.ScienceBank=api;
 })(globalThis);

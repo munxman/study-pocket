@@ -45,12 +45,29 @@
    }
    return {times,seen,done};
  }
+ // Only actual submitted answers affect recent subject days. Opening a
+ // question, looking at a model or entering an external mark never does.
+ function activity(state,now=Date.now()){
+   const out=[];
+   for(const s of validate(state).sessions)for(const [id,a] of Object.entries(s.work)){
+    if(!a.at||a.at>now||a.at<a.seen)continue;
+    const q=B.questions[id];
+    out.push({subject:q.subject,topic:q.unitId,at:a.at,correct:a.correct,assisted:!!(q.worked||a.help),later:a.later===true});
+   }
+   return out;
+ }
  function mixed(state,count,now,random=Math.random){
    const {times,seen,done}=history(state);
-   const used={},list=[];
+   const used={},list=[],follow=new Map();
+   // Prefer an unfamiliar delayed application in a topic where a response
+   // needed help or went wrong. A familiar success cannot retire this cue.
+   for(const a of activity(state,now).sort((a,b)=>a.at-b.at)){
+    if(!a.correct||a.assisted)follow.set(a.topic,a.at);
+    else if(a.later)follow.delete(a.topic);
+   }
    const pool=B.units.flatMap(u=>u.reserve.map(q=>({q,r:random(),repeat:seen.has(q.id),due:done.has(u.id)&&now-times[u.id]>=threeDays})));
    while(list.length<count&&pool.length){
-    const rank=x=>(x.repeat?100:0)+(used[x.q.unitId]||0)*5+(x.due?0:2)+x.r;
+    const rank=x=>(x.repeat?100:0)+(used[x.q.unitId]||0)*5+(x.due?(follow.has(x.q.unitId)?0:1):2)+x.r;
     pool.sort((a,b)=>rank(a)-rank(b));
     const q=pool.shift().q;
     used[q.unitId]=(used[q.unitId]||0)+1;
@@ -191,6 +208,6 @@
   const next=B.units.find(u=>!h.done.has(u.id));
   return next?{text:'Proovin ise · '+next.name,href:'./science.html?unit='+next.id}:{text:'Keemia ja füüsika · segaharjutus',href:'./science.html'};
  }
- const api={evaluate,answer,history,create,visit,submit,get,summary,validate,open,suggest,connection,scope};
- if(typeof module==='object'&&module.exports)module.exports=api;else root.ScienceModel=api;
+ const api={evaluate,answer,history,create,visit,submit,get,activity,summary,validate,open,suggest,connection,scope};
+ if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.ScienceModel=api;
 })(globalThis);

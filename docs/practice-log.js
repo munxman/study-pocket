@@ -2,6 +2,7 @@
 (()=>{
   const M=window.PracticeLog,el=id=>document.getElementById(id);
   const form=el('entry'),exam=el('exam'),history=el('history'),saved=el('saved');
+  const changed=()=>window.dispatchEvent(new Event('paired-work-changed'));
   const error=el('error'),warning=el('storage-warning');
   const options=values=>Object.entries(values).map(([v,label])=>new Option(label,v));
   const tag=(type,text)=>{const node=document.createElement(type);node.textContent=text;return node;};
@@ -92,12 +93,12 @@
     let item;
     try{item=M.normalize(collect());}
     catch(err){error.textContent=err.message;return;}
-    try{book.save(item,crypto.randomUUID());}
+    try{book.save(item,crypto.randomUUID());changed();}
     catch{error.textContent='Proovi ei saanud salvestada. Sinu sisestus on siin alles ja saad ikka edasi õppida.';return;}
     draft.delete(active);active=null;showFields();form.hidden=true;
     const add=tag('button','Lisan veel ühe proovi');add.className='backup-secondary';add.type='button';
     add.addEventListener('click',()=>{form.hidden=false;saved.hidden=true;exam.focus();});
-    saved.replaceChildren(tag('h2','Proov salvestatud siia brauserisse'));report(saved,item);
+    saved.replaceChildren(tag('h2','Proov salvestatud'));report(saved,item);
     if(item.exam==='sat'&&item.focus)saved.append(tag('br',''),link('Valin teema tulemuse pildi järgi','./sat-official.html'));
     saved.append(tag('br',''),add);saved.hidden=false;saved.focus();list();
   });
@@ -128,7 +129,7 @@
       if(parts.length)message.push(parts.join(', ')+'.');
       if(data.rejected)message.push('Kontrollimata kirjeid '+data.rejected+'. Need jäävad ainult algfaili. Hoia fail alles.');
       if(data.newCount){
-        message.push(book.paired?'Lisan proovid ainult praeguse ühenduse kohalikku päevikusse.':'Lisan proovid ainult selle ühendamata brauseri päevikusse.');
+        message.push(book.paired?'Lisan proovid praeguse ühenduse päevikusse ja sünkroonin need kontoga.':'Lisan proovid ainult selle ühendamata brauseri päevikusse.');
         pending=data;actions.hidden=false;
       }
       status.textContent=message.join('\n');
@@ -146,6 +147,7 @@
     const apply=()=>{
       if(ticket!==sequence||!guard())return;
       const {added,remaining}=plan.confirm();
+      if(added)changed();
       let message='Lisatud proove '+added+'. Varasemad kirjed jäid alles.';
       if(remaining)message+=' Lisamata jäi '+remaining+'. Hoia fail alles ja proovi uuesti. Juba lisatud proove ei dubleerita.';
       if(plan.rejected)message+=' Kontrollimata kirjeid '+plan.rejected+'. Need jäid algfaili. Hoia see alles.';
@@ -162,6 +164,7 @@
   });
   try{book=M.open(window.localStorage);showFields();form.hidden=false;restore.hidden=false;list();}
   catch{stop();}
+  window.addEventListener('paired-work-received',list);
   window.addEventListener('storage',e=>{if(e.key===M.connection||e.key===null||e.key.startsWith('opitasku-practice-log:'))list();});
   window.addEventListener('pageshow',list);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)list();});

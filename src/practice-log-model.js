@@ -1,7 +1,7 @@
 (function(root,factory){
   const api=factory();
   if(typeof module==='object'&&module.exports)module.exports=api;
-  else root.PracticeLog=api;
+  if(root)root.PracticeLog=api;
 })(globalThis,()=>{
   'use strict';
   const exams={
@@ -196,5 +196,5 @@
     }
     return {save,list,guard,exportFile,preview,paired:start!== 'opitasku-practice-log:v1:local:'};
   }
-  return {exams,extent,scopes,familiarity,gaps,normalize,summary,next,day,open,connection,fileLimit};
+  return {exams,extent,scopes,familiarity,gaps,normalize,summary,next,day,open,connection,fileLimit,stored};
 });

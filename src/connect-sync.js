@@ -158,7 +158,7 @@
   finally{busy=false;retry.disabled=false;if(changed)schedule(1500);syncStateChanged();}
  }
  function schedule(ms=1200){clearTimeout(timer);timer=setTimeout(sync,ms);}
- retry.onclick=()=>sync();
+ retry.onclick=()=>{window.dispatchEvent?.(new Event('paired-work-sync'));return sync();};
  async function ready(){
   if(initialized)return;initialized=true;
   if(connection?.confirmed){
@@ -174,7 +174,7 @@
     const currentInvitation=read(sessionStorage,'study-pocket:invitation')||invitation;
     const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(currentInvitation)))].map(x=>x.toString(16).padStart(2,'0')).join('');
     if(!connection?.key||connection.invitationHash!==digest){const bytes=crypto.getRandomValues(new Uint8Array(32));connection={key:btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),confirmed:false,invitationHash:digest,base:{},revisions:{}};save();}
-    await request('/pair','POST',{invitation:currentInvitation,deviceKey:connection.key});connection.confirmed=true;save();sessionStorage.removeItem('study-pocket:invitation');pair.remove();label.remove();pairingVisible=false;retry.hidden=false;await sync();
+    await request('/pair','POST',{invitation:currentInvitation,deviceKey:connection.key});connection.confirmed=true;save();window.dispatchEvent?.(new Event('paired-work-sync'));sessionStorage.removeItem('study-pocket:invitation');pair.remove();label.remove();pairingVisible=false;retry.hidden=false;await sync();
    }catch(e){setupMessage(e.code==='pairing_expired'?txt('See seadistuslink ei kehti enam. Töö on alles. Küsi uus privaatne ühendamislink.','This setup link is no longer valid. Your work is retained. Ask for a fresh private connection link.'):e.pairUsed?txt('See seadistuslink on juba teises brauseris kasutatud. Automaatne sünkroonimine seal jätkub. Selle brauseri ühendamiseks küsi uus privaatne seadistuslink; siinne töö jääb alles.','This setup link was already used in another browser. Automatic sync continues there. Ask for a new private setup link for this browser; your local work is retained.'):txt('Ühendamine ei õnnestunud. Töö jääb alles. Proovi internetiga uuesti; vana või kasutatud link vajab asendamist.','Setup did not finish. Your work is retained. Retry online; an expired or used link needs replacing.'));pair.disabled=hasWork&&!check.checked;}};
   }else{retry.hidden=true;bar.hidden=true;}
  }

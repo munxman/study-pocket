@@ -20,7 +20,7 @@
 <header class="backup-header"><a href="./index.html">Õpitasku</a><a href="./progress.html">Minu töö</a></header>
 <main id="practice-log" class="backup-main">
   <h1>Minu proovid</h1>
-  <p>Pane tulemus soovi korral kirja. See jääb ainult sellesse brauserisse ega lähe kontole või õpitööde varukoopiasse.</p>
+  <p>Pane tulemus soovi korral kirja. Ühendatud brauseris sünkroonivad salvestatud proovitulemused automaatselt kontoga. Ühendamata brauseris jäävad need ainult sellesse brauserisse.</p>
   <nav><a href="./index.html">Jätkan õppimist</a><a href="./exam-plan.html">Eksamiplaan</a></nav>
   <p id="storage-warning" role="alert"></p>
   <details id="restore" hidden>
@@ -51,7 +51,7 @@
       <label class="check"><input type="checkbox" id="timed">Tegin ajapiiranguga</label>
     </details>
     <p id="error" role="alert"></p>
-    <button class="backup-primary" type="submit">Salvestan siia brauserisse</button>
+    <button class="backup-primary" type="submit">Salvestan tulemuse</button>
     <a id="review" href="./sat-official.html">Valin teema Bluebooki tulemuse pildi järgi</a>
   </form>
   <section id="history" hidden>
@@ -61,6 +61,7 @@
     <button type="button" class="backup-secondary" id="export">Salvestan proovid eraldi failina</button>
     <p class="backup-muted">Fail sisaldab kõiki siin kuvatud tulemusi. Hoia seda privaatselt. Taastamiseks vali „Taastan proovid failist”.</p>
   </section>
+  <p id="paired-work-status" class="backup-muted"></p>
   <a href="./index.html">Tagasi õppima</a>
 </main>
 </body>
