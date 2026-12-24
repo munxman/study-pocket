@@ -312,7 +312,9 @@ test('the native subject picker and SAT stay available independently of the adap
   const html = fs.readFileSync(require.resolve('../src/index.html'), 'utf8');
   const picker = html.match(/<details id="subject-choices">([\s\S]*?)<\/details>/)[1];
   assert.match(picker, /Valin aine<\/summary>/);
-  assert.equal((picker.match(/<a href=/g) || []).length, 8);
+  assert.equal((picker.match(/<a href=/g) || []).length, 9);
+  assert.match(picker, /science\.html/);
+  assert.match(html, /id="science-home"/);
   assert.doesNotMatch(picker, /<button|onclick|defer/);
   assert.match(html, /id="sat-home-title" href="\.\/sat\.html"/);
   assert.match(fs.readFileSync(require.resolve('../src/pocket-home.css'), 'utf8'), /\.pocket-home \[hidden\]\s*\{display:none!important/);
@@ -352,9 +354,9 @@ test('winter starts with chemistry, and both SAT sections share explicit deferra
  assert.equal(h.primary().href,'./sat.html?section=maths');
  assert.ok(h.options.all().some(n=>n.href==='./sat-official.html'));
  h.find('SAT · peidan soovituse 24 tunniks').click();
- assert.equal(h.primary().href,'./basics.html#reading');
+ assert.equal(h.primary().href,'./index.html#subject-choices');
  assert.ok(!h.options.all().some(n=>n.href==='./sat-official.html'));
- h.find('Loe ja järelda · peidan soovituse 24 tunniks').click();
+ h.primary().click();assert.ok(h.choices.open);
  assert.ok(h.primary());assert.match(h.target.text(),/Vali praegu/);
  h.find('Taastan soovituse · SAT').click();
  assert.equal(h.primary().href,'./sat.html?section=maths');

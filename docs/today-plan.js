@@ -141,6 +141,15 @@ if(typeof window!=='undefined'&&window.document){(()=>{
   options?.replaceChildren();
   const copy=homeCopy(r),label=element('p',plan?.focus&&r.subject==='ielts'?'IELTS ON PRAEGU ESIKOHAL':plan?.phase?.label||'SOOVITUS','home-label');
   const title=element('h2',copy[0]),reason=element('p',copy[1]),start=element('a',copy[2],'backup-primary');start.href=r.href;
+  if(r.kind==='choice'){
+   start.textContent='Valin aine';
+   start.addEventListener('click',event=>{
+    const picker=document.getElementById('subject-choices');
+    if(!picker)return;
+    event?.preventDefault?.();picker.open=true;
+    picker.querySelector('summary')?.focus?.();
+   });
+  }
   const city=document.getElementById('home-milan')?.content;
   if(city)target.append(city.cloneNode(true));
   target.append(label,title,reason,start);

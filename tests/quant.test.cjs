@@ -18,11 +18,12 @@ test('Later eligible unaided retrieval is separate from immediate checks and use
 test('Partial selection, explanation and unfinished check survive save/reload and sync conflict merge',()=>{
  for(const b of Object.values(bank())){const s=E.fresh(),a=E.start(s,b,now);a.selected=0;a.confidence='unsure';let r=E.restore(s,b);assert.equal(E.active(r).selected,0);E.submit(r,b,now+1);E.beginCheck(r);let rr=E.restore(r,b);assert.equal(E.active(rr).stage,'check');assert.equal(E.start(rr,b,now+2).id,a.id);const merged=S.merge(b.key,s,rr,s);assert.equal(E.active(merged).stage,'check');const snap=M.fresh();snap.modules[b.key]=merged;assert.equal(M.parse(JSON.stringify(snap)).modules[b.key].sessions.length,1);}
 });
-function exhaustFirsts(s,b,at){let a=E.start(s,b,at),previous=null;for(let i=0;i<b.topics.length*4;i++){assert.ok(a);assert.notEqual(a.concept,previous);previous=a.concept;finish(s,b,at+i*10+1);if(i+1<b.topics.length*4)a=E.more(s,b,at+i*10+3);}return a;}
+const totalSkills=b=>b.topics.reduce((n,t)=>n+Object.keys(t.followups).length,0);
+function exhaustFirsts(s,b,at){let a=E.start(s,b,at),previous=null;for(let i=0;i<totalSkills(b);i++){assert.ok(a);assert.notEqual(a.concept,previous);previous=a.concept;finish(s,b,at+i*10+1);if(i+1<totalSkills(b))a=E.more(s,b,at+i*10+3);}return a;}
 test('Explicit more continues after first-item exhaustion while home availability and due eligibility stay honest',()=>{
  for(const b of [...Object.values(bank()),require('../src/chemistry-content.js')]){
-  const s=E.fresh();exhaustFirsts(s,b,now);const before=structuredClone(s),size=b.topics.length*4;
-  assert.equal(s.sessions.length,size);for(const t of b.topics)assert.equal(E.seen(s,t.id).size,4);
+  const s=E.fresh();exhaustFirsts(s,b,now);const before=structuredClone(s),size=totalSkills(b);
+  assert.equal(s.sessions.length,size);for(const t of b.topics)assert.equal(E.seen(s,t.id).size,Object.keys(t.followups).length);
   assert.equal(E.candidate(s,b,now+1000),null,'ordinary home guidance still distinguishes no fresh/due item');
   for(let i=0;i<20;i++){
    const previous=E.active(s),a=E.more(s,b,now+1000+i*10);

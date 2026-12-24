@@ -79,7 +79,7 @@
  function season(today){
   if(today<=IELTS_FOCUS.endsOn)return null;
   if(today<'2027-01-04')return {id:'break',label:'Lühike kordamine',weights:{chemistry:1,biology:1}};
-  if(today<='2027-03-06')return {id:'winter',label:'Loodusained ja SAT',weights:{chemistry:30,physics:20,biology:20,satMath:15,satReading:10,reasoning:5}};
+  if(today<='2027-03-06')return {id:'winter',label:'Loodusained ja SAT',weights:{chemistry:30,physics:20,biology:20,satMath:15,satReading:15}};
   if(today<='2027-04-17')return {id:'spring',label:'Kevad ja Tartu',weights:{maths:35,chemistry:20,physics:15,biology:15,sat:15}};
   if(today<='2027-05-19')return {id:'school',label:'Matemaatika ja teadus',weights:{maths:35,physics:25,chemistry:25,biology:15}};
   if(today<='2027-07-14')return {id:'science',label:'Füüsika ja keemia',weights:{physics:35,chemistry:30,biology:15}};
@@ -110,7 +110,7 @@
  function rotate(phase,options,histories,today,now,prefs){
   const weights=phase.weights;
   if(phase.id==='winter'&&stamp(prefs.scienceChoiceAt)&&prefs.scienceChoiceAt<=now&&now-Math.max(prefs.scienceChoiceAt,Date.parse('2027-01-03T22:00:00Z'))<28*DAY){
-   Object.assign(weights,{chemistry:35,physics:25,biology:20,satMath:10,satReading:5,reasoning:5});
+   Object.assign(weights,{chemistry:35,physics:25,biology:20,satMath:10,satReading:10});
    phase.scienceChoice=true;
   }
   const cutoff=new Date(Date.parse(today+'T00:00:00Z')-13*DAY).toISOString().slice(0,10);
@@ -125,7 +125,7 @@
   const units=1+counts.reduce((sum,x)=>sum+x.days,0),total=counts.reduce((sum,x)=>sum+x.weight,0);
   const balance=x=>x.weight*units-x.days*total;
   counts.sort((a,b)=>Number(a.today)-Number(b.today)||
-   (a.today||phase.id==='break'?a.c.last-b.c.last:balance(b)-balance(a))||a.c.last-b.c.last);
+   (a.today||phase.id==='break'?a.c.last-b.c.last:balance(b)-balance(a))||(a.days||b.days?a.c.last-b.c.last:0));
   return counts[0]?.c;
  }
  function build(modules={},now=Date.now(),{chemistry=null,chemistryAvailable=true,prefs={},fallback=null,bank=null,ieltsReview=null,ieltsReviewAt=0,quant={},officialModel=null}={}){
@@ -135,7 +135,7 @@
   const phase=season(today);
   const resumes=resumeChoices(modules,now),english=rows(modules[IELTS],now).filter(a=>completed(a,true)&&(!focus||submittedEnglish(a))),chem=rows(modules[CHEM],now).filter(a=>completed(a));
   const basics=rows(modules[BASICS],now).filter(a=>completed(a));
-  const reasoning=a=>!!phase?.weights.reasoning&&reasoningIds.has(a.concept);
+  const reasoning=a=>phase?.id==='winter'&&reasoningIds.has(a.concept);
   const bio=[...rows(modules[BIO],now).filter(a=>completed(a)),...basics.filter(a=>!reasoning(a))];
   for(const resume of resumes)if(resume.module===BASICS&&reasoning(resume)){
    resume.subject='reasoning';resume.title='Jätkan pooleli mõtlemisülesannet';
@@ -192,12 +192,10 @@
     href:'./sat.html'+(topic?'?topic='+encodeURIComponent(topic):''),
     reason:topic?'Proovi tulemuste ülevaatest valitud teemat. Pooleli töö ja kordamine jäävad esimeseks.':'Leia kõigepealt, mida küsitakse. Pärast vastust saad oma mõttekäiku kontrollida.'});
   }
-  if(phase?.weights.reasoning){
-   histories.reasoning=basics.filter(reasoning);
-   candidates.push({subject:'reasoning',kind:'reasoning-practice',key:'reasoning',last:last(histories.reasoning),
-    title:'Loe ja järelda',href:'./basics.html#reading',
-    reason:'Mida saad andmetest kindlalt järeldada? Vali lühike tekst või proovi ingliskeelset näidet.'});
-  }
+  // English evidence and inference now practise inside SAT Reading and Writing.
+  // Offer older reading drafts without allocating them new practice days.
+  const readingDraft=resumes.find(r=>r.subject==='reasoning');
+  if(readingDraft)candidates.push({...readingDraft,last:last(basics.filter(reasoning))});
   for(const subject of ['physics','maths']){
    if(!phase?.weights[subject])continue;
    const module='hendrik-'+subject+'-v1',info=quant[subject],match=info?.match;
@@ -226,7 +224,7 @@
    primary=available[0];
    if(candidates.every(doneToday)&&!focus){const other=resumes.find(r=>!['ielts','biology','chemistry'].includes(r.subject)&&!deferred(prefs,r.key,now)&&!deferred(prefs,r.subject,now));if(other)primary=other;}
   }
-  if(!primary)primary={kind:'choice',key:'choice',subject:'choice',title:'Vali praegu endale sobiv samm',href:'./sat.html',reason:'Varasem töö jääb alles. Võid proovida lühikest SAT-i ülesannet, valida allpool teise aine või tänaseks lõpetada.'};
+  if(!primary)primary={kind:'choice',key:'choice',subject:'choice',title:'Vali praegu endale sobiv samm',href:'./index.html#subject-choices',reason:'Varasem töö jääb alles. Vali ise aine või lõpeta tänaseks.'};
   // A new-feature invitation is a route to existing work, not a second daily
   // recommendation or a completion. Respect productive drafts before reviews.
   const feedbackKind=production.slice().sort((a,b)=>b.completedAt-a.completedAt)[0]?.kind==='writing'?'speaking':'writing';

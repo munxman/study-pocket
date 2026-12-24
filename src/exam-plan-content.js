@@ -89,7 +89,7 @@
       action: 'Alustan SAT-i lühiharjutust',
       steps: [
         'Proovi üht matemaatika või Reading and Writing oskust. Soovi korral vaata selgitust ja proovi sama võtet uues ülesandes.',
-        'Vaata ka TÜ akadeemilise testi näidisülesandeid. Need aitavad võrrelda teistsugust arutlustesti, kuid ei anna ametlikku tulemust.',
+        'Kui TÜ akadeemilise testi näidis on uus, hoia see tervikuna ajaga proovimiseks. Varem nähtud näidis sobib harjutamiseks.',
         'Kui sul on rahulik aeg pikemaks prooviks, tee väljaspool seda äppi üks seni tegemata ametlik Bluebooki täistest. Hoia teine seni nägemata test hilisemaks võrdluseks.'
       ],
       practiceNote: 'Siinsed algupärased lühiharjutused ei anna SAT-i skaalapunkte ega ennusta sissepääsu. Video vaatamine ja kohe pärast selgitust õnnestumine ei tõenda hilisemat iseseisvat oskust.',
@@ -120,7 +120,7 @@
     },
     diagnostic: {
       title: 'Akadeemiline test või SAT?',
-      text: 'Proovi TÜ näidisülesannet ning võrdle seda ametliku Bluebooki proovi ülesandega. Kui teed mõlemad eksamid, arvestab TÜ paremat tulemust.',
+      text: 'Võrdle oma esimese ajaga tehtud TÜ näidise ning Bluebooki proovi kogemust. Kui teed mõlemad eksamid, arvestab TÜ paremat tulemust.',
       sourceIds: ['academic', 'bluebook']
     }
   };

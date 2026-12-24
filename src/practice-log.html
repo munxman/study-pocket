@@ -23,6 +23,17 @@
   <p>Pane tulemus soovi korral kirja. See jääb ainult sellesse brauserisse ega lähe kontole või õpitööde varukoopiasse.</p>
   <nav><a href="./index.html">Jätkan õppimist</a><a href="./exam-plan.html">Eksamiplaan</a></nav>
   <p id="storage-warning" role="alert"></p>
+  <details id="restore" hidden>
+    <summary>Taastan proovid failist</summary>
+    <p>Vali oma „Minu proovid” fail. Näed enne lisamist kokkuvõtet. Varasemad proovid jäävad alles.</p>
+    <label for="restore-file">Valin JSON-faili</label>
+    <input id="restore-file" type="file" accept=".json,application/json">
+    <p id="restore-status" role="status"></p>
+    <div id="restore-actions" hidden>
+      <button type="button" class="backup-primary" id="restore-confirm">Lisan oma proovid</button>
+      <button type="button" class="backup-secondary" id="restore-cancel">Loobun</button>
+    </div>
+  </details>
   <section id="saved" class="backup-card" tabindex="-1" hidden></section>
   <form id="entry" autocomplete="off" class="backup-card" hidden>
     <label>Proov<select id="exam"></select></label>
@@ -33,7 +44,7 @@
     <p id="format"></p>
     <div id="parts"></div>
     <details>
-      <summary>Mis jäi keeruliseks? · soovi korral</summary>
+      <summary>Varasem kokkupuude, aeg ja järgmine samm · soovi korral</summary>
       <label>Harjutan edasi<select id="focus"></select></label>
       <label>Üks tähelepanek<select id="gap"></select></label>
       <label>Kas olid ülesandeid varem näinud?<select id="seen"></select></label>
@@ -48,7 +59,7 @@
     <p>Enda märgitud tulemused. Need ei anna vastuvõtupunktide hinnangut.</p>
     <div id="records"></div>
     <button type="button" class="backup-secondary" id="export">Salvestan proovid eraldi failina</button>
-    <p class="backup-muted">Fail sisaldab kõiki siin kuvatud tulemusi. Hoia seda privaatselt.</p>
+    <p class="backup-muted">Fail sisaldab kõiki siin kuvatud tulemusi. Hoia seda privaatselt. Taastamiseks vali „Taastan proovid failist”.</p>
   </section>
   <a href="./index.html">Tagasi õppima</a>
 </main>

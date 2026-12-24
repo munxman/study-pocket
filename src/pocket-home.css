@@ -52,3 +52,6 @@
 #today-plan a:focus-visible {outline-color:#fff}
 @media (hover:hover) {.pocket-home :is(a,button,summary):hover {text-decoration:underline; text-underline-offset:4px}}
 @media(max-width:350px) {.pocket-home #today-plan {padding:16px}.pocket-home .backup-header {gap:5px}}
+.pocket-home #science-home {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;color:#0c5748;font-size:.95rem;font-weight:650;text-decoration:none;border-top:1px solid #d6e1d8}
+.pocket-home #science-home:after {content:"→";font-size:1.15rem}
+.pocket-home #science-home:is(:focus-visible,:hover) {text-decoration:underline}

@@ -57,7 +57,12 @@
    const parts=[];
    if(m.attempts)parts.push('esimesed vastused '+m.correct+'/'+m.attempts);
    if(m.checks)parts.push('selgitusejärgsed kontrollid '+m.checkCorrect+'/'+m.checks);
-   if(m.delayed)parts.push('hilisem iseseisev meenutamine '+m.delayedCorrect+'/'+m.delayed);
+   if(m.assisted)parts.push('abiga esimesed vastused '+m.assistedCorrect+'/'+m.assisted);
+   if(m.recent)parts.push('alla ööpäeva pärast eelmist harjutust või abi '+m.recentCorrect+'/'+m.recent);
+   if(m.id==='basics'&&m.delayed)parts.push('hilisem iseseisev meenutamine '+m.delayedCorrect+'/'+m.delayed);
+   if(m.delayedFresh)parts.push('hiljem abita · selles ajaloos uus küsimus '+m.delayedFreshCorrect+'/'+m.delayedFresh+(m.delayedFormula?' (neist valemiga '+m.delayedFormulaCorrect+'/'+m.delayedFormula+')':''));
+   if(m.delayedFamiliar)parts.push('hiljem abita · varem vastatud küsimus '+m.delayedFamiliarCorrect+'/'+m.delayedFamiliar);
+   if(m.delayedUnknown)parts.push('varasem kokkupuude ebaselge '+m.delayedUnknownCorrect+'/'+m.delayedUnknown);
    if(parts.length)paragraph(names[m.id]+' · '+parts.join(' · '));
   }
   const skills={reading:'Reading',listening:'Listening',writing:'Writing',speaking:'Speaking',drill:'Harjutus'};

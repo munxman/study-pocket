@@ -26,3 +26,9 @@
  .quant-option{line-height:1.4;margin:6px 0}
  .quant-options legend{margin-bottom:0}
 }
+.quant-verdict .quant-why{margin:.65rem 0 0;overflow-wrap:anywhere;line-height:1.45}
+.quant-alternative{background:#edf5ee;border-radius:12px;padding:2px 14px;overflow-wrap:anywhere}
+.quant-alternative p{margin:0 0 .4rem;line-height:1.45}
+.quant-alternative summary,.quant-alternative a{font-weight:650;color:#0c574b;cursor:pointer;min-height:44px;box-sizing:border-box;padding:.6rem 0}
+.quant-alternative a{display:block}
+.quant-alternative details{border-top:1px solid #cadfd5}

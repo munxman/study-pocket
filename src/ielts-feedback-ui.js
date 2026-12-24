@@ -108,7 +108,7 @@
    if(hasRevisionResult){hasRevisionResult=false;if(displayed?.mode==='revision')displayed=null;statusMode='revision';const result=resultNode('revision');if(result)result.innerHTML='';status('Your revision changed; the earlier comparison does not describe these new words.');}
   }
   function click(event){const button=event.target.closest?.('[data-review-action]');if(!button)return;const action=button.dataset.reviewAction;
-   if(action==='cancel'){cancel();return;}if(action==='original'||action==='revision'){request(action);return;}
+   if(action==='cancel'){cancel();return;}if(action==='original'||action==='revision')return request(action);
    if(action==='focus'){
     const mode=button.dataset.reviewFocusMode||displayed?.mode,review=focusReviews.get(mode);
     if(!validView()||!originalMatches()||!review||review.taskId!==selected||review.identity!==snapshot(mode)){status('This feedback belongs to an earlier version. Your own words are kept; use your own focus or request a new review.');return;}
@@ -118,7 +118,7 @@
     else onFocusRevision(focus);
    }
   }
-  function change(event){if(event.target.dataset.reviewField==='task'){selected=event.target.value;chooseTask();}}
+  function change(event){if(event.target.dataset.reviewField==='task'){selected=event.target.value;return chooseTask();}}
   function input(event){const field=event.target.dataset.reviewField;if(!multiple||!selected||!['revision','focus'].includes(field))return;if(field==='revision')scopedText=event.target.value.slice(0,15000);else scopedFocus=event.target.value.slice(0,500);scopedDirty=true;unsavedScopes.set(scopedKey(),{text:scopedText,focus:scopedFocus,token:scopedToken});revisionChanged();saveScoped();}
   container.innerHTML=`<section class="en-card en-section en-request"><h2>One suggestion</h2>${multiple?`<label>Choose one submitted task <select class="en-input" data-review-field="task"><option value="">Choose a task…</option>${items.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select></label><p data-selected-task>Choose one task above.</p>`:`<p class="en-note">${esc(items[0]?.title||'This submitted response')}</p>`}<p class="en-note">When you ask, the selected task and your answer are sent to OpenAI. Checking a change also sends your revision and focus. Feedback stays in this browser.</p><div class="en-row"><button class="en-button main" data-review-action="original">Get feedback on my answer</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-result></div>${multiple?`<h3>Revision for the selected task only</h3><p class="en-note">The combined revision below is separate. Nothing is copied from it automatically.</p><label>One focus · optional<input class="en-input" data-review-field="focus" maxlength="500" disabled></label><label>Your own revised passage<textarea class="en-text" data-review-field="revision" maxlength="15000" disabled></textarea></label>`:''}${revisionRoot?'':'<div class="en-row"><button class="en-button" data-review-action="revision">Check my change</button></div>'}<p class="en-note">You can study something else at any time. A review never creates a score or completed block.</p></section>`;
   if(revisionRoot){revisionRoot.innerHTML='<p class="en-note">To compare, send the task, original, focus and your revision to OpenAI.</p><div class="en-row"><button class="en-button main" data-review-action="revision">Check my change</button><button class="en-button" data-review-action="cancel" hidden>Cancel request</button></div><p role="status" aria-live="polite" data-review-status></p><div data-review-comparison></div>';revisionRoot.addEventListener('click',click);}
@@ -132,7 +132,7 @@
    if(!validView()||ticket!==serial||multiple||pending||displayed?.mode==='original')return;
    return request('original');
   }
-  return {requestOriginal,destroy(){disposed=true;cancel('');container.removeEventListener('click',click);container.removeEventListener('change',change);container.removeEventListener('input',input);revisionRoot?.removeEventListener('click',click);},revisionChanged,isPending:()=>!!pending,matchesSource:originalMatches,hasUnsavedWork:()=>scopedDirty};
+  return {ready:cached,requestOriginal,destroy(){disposed=true;cancel('');container.removeEventListener('click',click);container.removeEventListener('change',change);container.removeEventListener('input',input);revisionRoot?.removeEventListener('click',click);},revisionChanged,isPending:()=>!!pending,matchesSource:originalMatches,hasUnsavedWork:()=>scopedDirty};
  }
  return {mount,CACHE_KEY,SCOPED_KEY,hasUnsavedWork:()=>unsavedScopes.size>0};
 });

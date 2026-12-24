@@ -10,7 +10,8 @@
     science:{name:'TÜ · füüsika ja keemia',parts:{chemistry:'Keemia',physics:'Füüsika'}},
     academic:{name:'TÜ · akadeemilise testi näidis',parts:{sample:'Näidisülesanded'}}
   };
-  const extent={part:'Üks osa või valik',full:'Terve proov'};
+  const extent={part:'Üks osa või valik',full:'Terve proov',subject:'Ühe aine terve näidistöö'};
+  const scopes=exam=>exam==='science'?{part:extent.part,subject:extent.subject,full:'Mõlemad näidistööd'}:{part:extent.part,full:extent.full};
   const familiarity={unknown:'Ei tea',fresh:'Esimest korda',seen:'Varem nähtud või segamini'};
   const gaps={none:'Veel ei tea',concept:'Teadmised või seos',wording:'Küsimuse sõnastus',data:'Joonis, tabel või graafik',units:'Arvutus või ühik',time:'Aeg sai otsa',ok:'Sain hakkama'};
   const help={
@@ -35,7 +36,7 @@
   // completion credit, a topic diagnosis or a guessed score on another scale.
   function normalize(input,today=day()){
     const {exam,date,scope,seen,gap,focus,timed,results}=input;
-    for(const [list,v] of [[exams,exam],[extent,scope],[familiarity,seen],[gaps,gap]])check(typeof v==='string'&&Object.hasOwn(list,v));
+    for(const [list,v] of [[exams,exam],[scopes(exam),scope],[familiarity,seen],[gaps,gap]])check(typeof v==='string'&&Object.hasOwn(list,v));
     const parts=exams[exam].parts;
     check(typeof timed==='boolean'&&typeof focus==='string'&&(!focus||Object.hasOwn(parts,focus)));
     check(typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=today&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date,'Vali proovi kuupäev tänase või varasema päeva järgi.');
@@ -57,6 +58,7 @@
     }
     const ids=Object.keys(values);
     check(ids.length,'Lisa vähemalt ühe osa tulemus.');
+    check(scope!=='subject'||ids.length===1,'Ühe aine näidistöö jaoks märgi ainult ühe aine tulemus.');
     check(scope!=='full'||ids.length===Object.keys(parts).length,'Lisa ülejäänud osad või vali „Üks osa või valik”.');
     check(!focus||ids.includes(focus),'Vali harjutamiseks osa, mille tulemuse lisasid.');
     return {exam,date,scope,seen,timed,gap,focus,results:values};
@@ -82,6 +84,39 @@
     const [label,href]=actions[id]||(entry.exam==='sat'?['Vaata Bluebooki teemade ülevaadet','./sat-official.html']:['Valin järgmise harjutuse','./index.html']);
     return {label,href,tip:help[entry.gap]};
   }
+  // Read only the aggregate schema emitted by this page. In particular never
+  // accept an account, storage key, arbitrary text, or session data from a file.
+  const format='practice-summary-v1';
+  const fileLimit=16*1024*1024;
+  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  function shape(obj,keys){
+    check(object(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k)));
+  }
+  function stored(item){
+    shape(item,['exam','date','scope','seen','timed','gap','focus','results','at']);
+    check(Number.isSafeInteger(item.at)&&item.at>0&&item.at<=8640000000000000);
+    const normalized=normalize(item,day(item.at));
+    shape(item.results,Object.keys(normalized.results));
+    for(const [part,values] of Object.entries(normalized.results)){
+      shape(item.results[part],Object.keys(values));
+      for(const [k,v] of Object.entries(values))check(item.results[part][k]===v);
+    }
+    return {...normalized,at:item.at};
+  }
+  // Old exports have no row IDs. Match the canonical fields including timestamp,
+  // preserving multiplicity if two original saves were identical within one ms.
+  function missing(existing,incoming){
+    const counts=new Map();
+    for(const row of existing){
+      const key=JSON.stringify(row);
+      counts.set(key,(counts.get(key)||0)+1);
+    }
+    return incoming.filter(row=>{
+      const key=JSON.stringify(row),count=counts.get(key);
+      if(!count)return true;
+      counts.set(key,count-1);return false;
+    });
+  }
   // The app supports both unpaired and paired browsing. Never merge scopes or
   // take an unknown pairing as permission to show old results.
   const connection='study-pocket:connection:v1';
@@ -98,6 +133,7 @@
     const guard=()=>check(start===prefix(storage),'Brauseri ühendus muutus. Ava päevik uuesti.');
     function save(input,id,at=Date.now()){
       guard();
+      check(Number.isSafeInteger(at)&&at>0&&at<=8640000000000000);
       const entry=normalize(input,day(at)),key=start+id;
       check(/^[0-9a-f-]{36}$/.test(id)&&storage.getItem(key)===null);
       const value=JSON.stringify({...entry,at});
@@ -114,14 +150,51 @@
         if(!key?.startsWith(start))continue;
         const raw=storage.getItem(key);
         try{
-          const item=JSON.parse(raw);
-          check(Number.isSafeInteger(item.at)&&item.at>0);
-          items.push({...normalize(item,day(item.at)),at:item.at});
+          items.push(stored(JSON.parse(raw)));
         }catch{unreadable++;}
       }
+      guard();
       return {items:items.sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at),unreadable};
     }
-    return {save,list,guard};
+    function exportFile(){
+      const {items,unreadable}=list();
+      check(items.length>0);
+      return {text:JSON.stringify({format,items}),unreadable};
+    }
+    function preview(text){
+      guard();
+      check(typeof text==='string'&&text.length<=fileLimit);
+      const data=JSON.parse(text);
+      shape(data,['format','items']);
+      check(data.format===format&&Array.isArray(data.items)&&data.items.length>0);
+      const current=list(),valid=[];
+      let rejected=0;
+      for(const row of data.items){
+        try{valid.push(stored(row));}catch{rejected++;}
+      }
+      const add=missing(current.items,valid);
+      const counts={};
+      for(const item of add)counts[item.exam]=(counts[item.exam]||0)+1;
+      // Bind confirmation to this tab's original scope and the reviewed rows.
+      // Re-scan on confirmation, in case another tab just restored this file.
+      function confirm(makeId=()=>globalThis.crypto.randomUUID()){
+        guard();
+        const latest=missing(list().items,valid);
+        check(!missing(add,latest).length,'Varasemad kirjed muutusid. Vali fail uuesti.');
+        let added=0;
+        for(const row of latest){
+          try{save(row,makeId(),row.at);added++;}
+          catch{
+            guard();
+            return {added,remaining:latest.length-added};
+          }
+        }
+        guard();
+        return {added,remaining:0};
+      }
+      return {newCount:add.length,existing:valid.length-add.length,rejected,counts,confirm};
+    }
+    return {save,list,guard,exportFile,preview,paired:start!== 'opitasku-practice-log:v1:local:'};
   }
-  return {exams,extent,familiarity,gaps,normalize,summary,next,day,open,connection};
+  return {exams,extent,scopes,familiarity,gaps,normalize,summary,next,day,open,connection,fileLimit};
 });

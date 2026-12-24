@@ -7,7 +7,6 @@
   const tag=(type,text)=>{const node=document.createElement(type);node.textContent=text;return node;};
   const link=(text,url)=>{const a=tag('a',text);a.href=url;return a;};
   for(const [k,v] of Object.entries(M.exams))exam.add(new Option(v.name,k));
-  el('scope').append(...options(M.extent));
   el('seen').append(...options(M.familiarity));
   el('gap').append(...options(M.gaps));
   const requested=new URLSearchParams(location.search).get('exam');
@@ -23,6 +22,7 @@
     const area=el('parts'),focus=el('focus');
     if(active)draft.set(active,{inputs:Array.from(area.querySelectorAll('input'),i=>[i.id,i.value]),focus:focus.value,gap:el('gap').value,seen:el('seen').value,scope:el('scope').value,timed:el('timed').checked,date:el('date').value});
     active=exam.value;
+    el('scope').replaceChildren(...options(M.scopes(active)));
     const sat=active==='sat',parts=M.exams[active].parts;
     el('review').hidden=!sat;
     el('format').textContent=sat?'Lisa Bluebooki osaskoorid. Ühe osa puhul jäta teine tühjaks.':
@@ -55,11 +55,16 @@
   }
   function report(card,item){
     const step=M.next(item);
-    const detail=[M.extent[item.scope],item.seen==='unknown'?'':M.familiarity[item.seen],item.timed?'Ajapiiranguga':'',item.focus?M.exams[item.exam].parts[item.focus]:'',item.gap!=='none'?M.gaps[item.gap]:''].filter(Boolean).join(' · ');
+    const detail=[M.scopes(item.exam)[item.scope],item.seen==='unknown'?'Varasem kokkupuude teadmata':M.familiarity[item.seen],item.timed?'Ajapiiranguga':'Aega pole märgitud',item.focus?M.exams[item.exam].parts[item.focus]:'',item.gap!=='none'?M.gaps[item.gap]:''].filter(Boolean).join(' · ');
     card.append(tag('p',detail),tag('strong',M.summary(item).join(' · ')),tag('p',step.tip),link(step.label,step.href));
   }
-  let book;
+  let book,pending=null,sequence=0;
+  const restore=el('restore'),fileInput=el('restore-file'),status=el('restore-status'),actions=el('restore-actions');
+  function clearPreview(message=''){
+    sequence++;pending=null;actions.hidden=true;fileInput.value='';status.textContent=message;
+  }
   function stop(){
+    restore.hidden=true;clearPreview();
     history.hidden=saved.hidden=form.hidden=true;el('records').replaceChildren();saved.replaceChildren();form.reset();
     warning.textContent='Päevik pole selles brauseris praegu kättesaadav. Varasemad kirjed jäävad alles. Võid õppimist jätkata.';
     book=null;draft.clear();
@@ -99,15 +104,63 @@
   el('export').addEventListener('click',()=>{
     if(!guard())return;
     try{
-      const items=book.list().items;
-      if(!items.length)return;
-      const blob=new Blob([JSON.stringify({format:'practice-summary-v1',items},null,2)],{type:'application/json'});
+      const {text,unreadable}=book.exportFile();
+      if(unreadable)warning.textContent='Failis on ainult loetavad kirjed. Siia jäi avamata kirjeid ('+unreadable+'). Hoia selle brauseri andmed alles.';
+      const blob=new Blob([text],{type:'application/json'});
       const url=URL.createObjectURL(blob),a=link('Minu proovid',url);
       a.download='minu-proovid-'+M.day()+'.json';document.body.append(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch{warning.textContent='Faili loomine ei õnnestunud. Proovid jäävad siia.';}
   });
-  try{book=M.open(window.localStorage);showFields();form.hidden=false;list();}
+  fileInput.addEventListener('change',async()=>{
+    const file=fileInput.files[0];
+    clearPreview();
+    if(!file||!guard())return;
+    if(file.size>M.fileLimit){status.textContent='See fail on suurem kui 16 MB. Vali oma proovitulemuste fail.';return;}
+    const ticket=sequence;
+    status.textContent='Kontrollin faili…';
+    try{
+      const text=await file.text();
+      if(ticket!==sequence||!guard())return;
+      const data=book.preview(text);
+      const parts=Object.entries(data.counts).map(([id,count])=>M.exams[id].name+' ('+count+')');
+      const message=['Uusi proove '+data.newCount+'. Juba siin '+data.existing+'.'];
+      if(parts.length)message.push(parts.join(', ')+'.');
+      if(data.rejected)message.push('Kontrollimata kirjeid '+data.rejected+'. Need jäävad ainult algfaili. Hoia fail alles.');
+      if(data.newCount){
+        message.push(book.paired?'Lisan proovid ainult praeguse ühenduse kohalikku päevikusse.':'Lisan proovid ainult selle ühendamata brauseri päevikusse.');
+        pending=data;actions.hidden=false;
+      }
+      status.textContent=message.join('\n');
+    }catch{
+      if(ticket===sequence&&guard())clearPreview('See fail ei avanenud. Vali Õpitasku proovitulemuste JSON-fail. Praegused kirjed jäid alles.');
+    }
+  });
+  el('restore-cancel').addEventListener('click',()=>{clearPreview('Ühtegi kirjet ei lisatud.');fileInput.focus();});
+  restore.addEventListener('toggle',()=>{if(!restore.open)clearPreview();});
+  el('restore-confirm').addEventListener('click',async()=>{
+    if(!pending||!guard())return;
+    const plan=pending;
+    clearPreview('Lisan proove…');
+    const ticket=sequence;
+    const apply=()=>{
+      if(ticket!==sequence||!guard())return;
+      const {added,remaining}=plan.confirm();
+      let message='Lisatud proove '+added+'. Varasemad kirjed jäid alles.';
+      if(remaining)message+=' Lisamata jäi '+remaining+'. Hoia fail alles ja proovi uuesti. Juba lisatud proove ei dubleerita.';
+      if(plan.rejected)message+=' Kontrollimata kirjeid '+plan.rejected+'. Need jäid algfaili. Hoia see alles.';
+      clearPreview(message);list();
+    };
+    try{
+      // Recheck the file against the current store inside the lock. A second
+      // tab restoring the same file will then see all entries just imported.
+      if(navigator.locks?.request)await navigator.locks.request('opitasku-practice-restore',apply);
+      else apply();
+    }catch{
+      if(ticket===sequence&&guard()){clearPreview('Taastamine jäi pooleli. Hoia fail alles ja vali see uuesti.');list();}
+    }
+  });
+  try{book=M.open(window.localStorage);showFields();form.hidden=false;restore.hidden=false;list();}
   catch{stop();}
   window.addEventListener('storage',e=>{if(e.key===M.connection||e.key===null||e.key.startsWith('opitasku-practice-log:'))list();});
   window.addEventListener('pageshow',list);

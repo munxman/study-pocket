@@ -13,7 +13,7 @@ const mod={sat:V.MODULE_ID,chemistry:C.key,biology:'hendrik-imat-bio-v1',physics
 test('Tallinn dates switch light holiday, SAT, spring, school, Tartu science and Italy without predicting a test date',()=>{
  assert.equal(plan({},start-1).primary.subject,'chemistry');
  assert.equal(plan({},start).primary.subject,'chemistry');
- assert.deepEqual(plan({},start).phase.weights,{chemistry:30,physics:20,biology:20,satMath:15,satReading:10,reasoning:5});
+ assert.deepEqual(plan({},start).phase.weights,{chemistry:30,physics:20,biology:20,satMath:15,satReading:15});
  for(const [date,id] of [['2027-03-06','winter'],['2027-03-07','spring'],['2027-04-17','spring'],['2027-04-18','school'],['2027-05-20','science'],['2027-07-15','italy']]){
   const n=Date.parse(date+'T09:00:00Z'),result=plan({},n);
   assert.equal(result.phase.id,id);
@@ -46,18 +46,18 @@ test('trials, unknown participants, duplicate sessions, wrong index, opens, futu
  assert.equal(pick([sat(jan-14*DAY,'sat-linear-model')]),'maths');
  assert.equal(pick([s]),'english');
 });
-test('twenty one-step days balance six routes, and repeated answers that day do not claim extra days',()=>{
+test('twenty one-step days balance five routes, and repeated answers that day do not claim extra days',()=>{
  const m={},counts={};
  for(let i=0;i<20;i++){
   const now=jan+i*DAY,r=plan(m,now).primary,route=r.route||r.subject;
   counts[route]=(counts[route]||0)+1;
   if(r.subject==='sat')assert.equal(r.href,'./sat.html?section='+r.section);
-  if(r.subject==='reasoning')assert.equal(r.href,'./basics.html#reading');
+  assert.notEqual(r.subject,'reasoning');
   const a=r.subject==='sat'?sat(now,r.section==='maths'?'sat-linear-model':'sat-inferences'):
    {id:'sample-'+i,completedAt:now,correct:false,checkCorrect:false,concept:r.subject==='reasoning'?'reading_evidence':'x'};
   (m[mod[r.subject]]??={sessions:[]}).sessions.push(a);
  }
- assert.deepEqual(counts,{chemistry:6,physics:4,biology:4,satMath:3,satReading:2,reasoning:1});
+ assert.deepEqual(counts,{chemistry:6,physics:4,biology:4,satMath:3,satReading:3});
  const p=plan(m,jan+20*DAY),attempts=m[V.MODULE_ID].sessions;
  for(let i=0;i<18;i++)attempts.push({...attempts.at(-1),id:'copy-'+i});
  assert.deepEqual(plan(m,jan+20*DAY).primary,p.primary);
@@ -103,7 +103,7 @@ test('four-week preference is reversible and does not fabricate a SAT mark or co
  const selected=plan({},jan,prefs).phase,regular=plan().phase;
  assert.equal(selected.scienceChoice,true);
  assert.equal(selected.weights.chemistry,35);
- assert.ok(selected.weights.satMath&&selected.weights.satReading&&selected.weights.reasoning);
+ assert.ok(selected.weights.satMath&&selected.weights.satReading===10);
  assert.equal(Object.values(selected.weights).reduce((a,b)=>a+b),100);
  assert.deepEqual(plan({},jan+28*DAY,prefs).phase,regular);
  assert.deepEqual(plan({},jan,{scienceChoiceAt:jan+1}).phase,regular);

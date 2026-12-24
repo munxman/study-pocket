@@ -81,5 +81,81 @@ test('The summary cannot modify official study records or upload input',()=>{
  }
  const html=fs.readFileSync('src/practice-log.html','utf8');
  assert.match(html,/href="\.\/index.html"/);assert.match(html,/ainult sellesse brauserisse/);
- assert.doesNotMatch(html,/type="file"|name="score"|backup-sync.js/);
+ assert.doesNotMatch(html,/name="score"|backup-sync.js|action="https?:|type="file"[^>]+name=/);
+ assert.match(html,/id="restore-file" type="file" accept="\.json,application\/json"/);
+ assert.match(html,/id="restore-confirm"/);
+});
+const science={...sat,exam:'science',scope:'subject',seen:'fresh',timed:true,results:{physics:row}};
+const nextId=()=>{let i=0;return ()=>id.replace(/^5432/,String(++i).padStart(4,'0'));};
+test('a timed single Tartu discipline may be logged as its own complete sample without pretending to cover both',()=>{
+ assert.ok(M.scopes('science').subject);assert.equal(M.scopes('sat').subject,undefined);
+ assert.equal(M.normalize(science).scope,'subject');
+ assert.throws(()=>M.normalize({...science,scope:'full'}));
+ assert.throws(()=>M.normalize({...science,results:{physics:row,chemistry:row}}));
+ assert.throws(()=>M.normalize({...sat,scope:'subject'}));
+});
+test('v1 export and restore of all four practice types is opt-in and idempotent, including earlier pretty-printed backups',()=>{
+ const source=store(),dest=store(),original=M.open(source),restored=M.open(dest),uuid=nextId();
+ for(const [i,input] of [sat,science,{...sat,exam:'academic',results:{sample:row}},{...sat,exam:'imat',results:{logic:row}}].entries()){
+  original.save(input,uuid(),now+i);
+ }
+ const file=original.exportFile();
+ assert.equal(file.unreadable,0);
+ const oldFormat=JSON.stringify({format:'practice-summary-v1',items:original.list().items},null,2);
+ const initial=restored.preview(oldFormat);
+ assert.deepEqual(initial.counts,{sat:1,academic:1,science:1,imat:1});
+ assert.equal(initial.newCount,4);assert.equal(dest.length,0);
+ assert.deepEqual(initial.confirm(uuid),{added:4,remaining:0});
+ assert.deepEqual(restored.list(),original.list());
+ const again=restored.preview(file.text);
+ assert.equal(again.newCount,0);assert.equal(again.existing,4);
+ assert.deepEqual(again.confirm(uuid),{added:0,remaining:0});
+ assert.equal(dest.length,4);
+});
+test('restore preserves same-time distinct attempts, exact duplicate multiplicity, corrections, overflow and unreadable originals',()=>{
+ const source=store(),dest=store(),a=M.open(source),b=M.open(dest),uuid=nextId();
+ a.save(sat,uuid(),now);a.save(sat,uuid(),now);a.save({...sat,results:{math:{score:730}}},uuid(),now);
+ b.save(sat,id,now);
+ const key=dest.key(0)+'bad';dest.setItem(key,'[');
+ const file=a.exportFile().text;
+ const originalKey=dest.key(0),saved=dest.getItem(originalKey);
+ assert.deepEqual(b.preview(file).confirm(()=>id),{added:0,remaining:2});
+ const write=dest.setItem;
+ dest.setItem=(k,v)=>{if(dest.length>=3)throw Error('quota');write(k,v);};
+ assert.deepEqual(b.preview(file).confirm(uuid),{added:1,remaining:1});
+ dest.setItem=write;
+ assert.deepEqual(b.preview(file).confirm(uuid),{added:1,remaining:0});
+ assert.equal(dest.getItem(originalKey),saved);assert.equal(dest.getItem(key),'[');
+ assert.equal(b.exportFile().unreadable,1);assert.equal(b.list().items.length,3);
+ assert.equal(b.preview(file).newCount,0);
+});
+test('invalid file formats and unknown fields cannot write data and a valid subset requires confirmation',()=>{
+ const data=store(),book=M.open(data),good={...M.normalize(sat),at:now};
+ const file=items=>JSON.stringify({format:'practice-summary-v1',items});
+ for(const bad of ['{','[3]','{}',file([]),file([good]).replace('v1','v2'),file([good]).replace('items','sessions')])assert.throws(()=>book.preview(bad));
+ const rows=[good,{...good,at:-1},{...good,at:1e22},{...good,at:'4'},{...good,answer:'private'},null,
+  {...good,results:{math:{score:700,secret:42}}},{...good,date:'2030-07-14'},{...good,results:{math:{score:700},alien:{score:600}}}];
+ const plan=book.preview(file(rows));
+ assert.equal(plan.newCount,1);assert.equal(plan.rejected,rows.length-1);assert.equal(data.length,0);
+ plan.confirm(nextId());
+ assert.equal(data.length,1);assert.deepEqual(book.list().items,[good]);
+ assert.doesNotMatch(book.exportFile().text,/private|secret|alien/);
+});
+test('two previews cannot duplicate rows, and changing the connection invalidates a preview without leaking scope',()=>{
+ const s=store(),file=JSON.stringify({format:'practice-summary-v1',items:[{...M.normalize(sat),at:now}]});
+ const a=M.open(s),b=M.open(s),first=a.preview(file),second=b.preview(file),uuid=nextId();
+ first.confirm(uuid);assert.deepEqual(second.confirm(uuid),{added:0,remaining:0});
+ const earlier=a.preview(file);
+ const tag='e'.repeat(64);
+ s.setItem(M.connection,JSON.stringify({confirmed:true,invitationHash:tag}));
+ assert.throws(()=>earlier.confirm(uuid));assert.throws(()=>a.exportFile());
+ const paired=M.open(s);
+ assert.equal(paired.paired,true);assert.equal(paired.list().items.length,0);
+ assert.equal(paired.preview(file).confirm(uuid).added,1);
+ assert.ok(!paired.exportFile().text.includes(tag));
+ const key=s.key(2),keep=s.getItem(key);
+ const pending=paired.preview(file);s.data.delete(key);
+ assert.throws(()=>pending.confirm(uuid));assert.equal(s.getItem(key),null);
+ s.setItem(key,keep);
+ assert.equal(paired.list().items.length,1);
 });

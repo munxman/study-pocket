@@ -1,0 +1,718 @@
+{
+  "topics": {
+    "biology/ribosome": {
+      "count": 3,
+      "sha256": "a8873a1f82e7591fd8303b97a1b2dd2f6b5dd7242d6ccbd84c80a454d0ee8313"
+    },
+    "biology/prokaryote": {
+      "count": 3,
+      "sha256": "c1756131c5b96ecbea86f1022ba63ef814fe5c6ce7e5f1e335999a6b3bb57cac"
+    },
+    "biology/biomolecules": {
+      "count": 3,
+      "sha256": "e77175b514ff8ac1a7713d7afc906c7d3128da3973beb4397b58ca5f48b2867c"
+    },
+    "biology/transport": {
+      "count": 3,
+      "sha256": "b48d4a9a9543fe7ffaab70376da4818202c0ff571c350b88377d80aa69df139b"
+    },
+    "biology/osmosis": {
+      "count": 3,
+      "sha256": "bc5f79e7eced15167e57691b0697a076ec115def46bb15fa5d775cb573868c87"
+    },
+    "biology/enzyme": {
+      "count": 3,
+      "sha256": "7ce46fe4afe767f9bd72fd33e629553b91893e9c7e7f3bb319aa6cddcc5c2e74"
+    },
+    "biology/krebs": {
+      "count": 3,
+      "sha256": "c8f561130e5e133d0df33093c4ce2d0f22fd564ac0540ab614c9440efdb4776f"
+    },
+    "biology/glycolysis": {
+      "count": 3,
+      "sha256": "0843eafe54516348b4bb21c11b540a6e67a591f3a6096e8dc04deb707f5e20d4"
+    },
+    "biology/photosynthesis": {
+      "count": 3,
+      "sha256": "69954385d51b68a1718c1c9043d11d95bedbf6ba217c7011f6c41683f2593a4e"
+    },
+    "biology/dna-rna": {
+      "count": 3,
+      "sha256": "877ddc501134ccb4d4234af3aa55d36e62503f6fbd80945ac6469345b27e15f5"
+    },
+    "biology/translation": {
+      "count": 3,
+      "sha256": "b3d448ba2a9942394efd2252f228a34b7ad9336eb5e40d95d8a0a811aabda8c5"
+    },
+    "biology/replication": {
+      "count": 3,
+      "sha256": "59d37f58dea7cb383de7b5b2fca413740bf713f13a6e5e7aabeb3e83333a1536"
+    },
+    "biology/division": {
+      "count": 13,
+      "sha256": "31550c2f7b653a71b79226511f3fd382738d2e3bc81ead9342759440a46f1896"
+    },
+    "biology/mendel": {
+      "count": 3,
+      "sha256": "1f9aa1ad45c9c1423694ef786e25c8eef1027a926501df7c4c176a56ba04cb50"
+    },
+    "biology/autosomal": {
+      "count": 13,
+      "sha256": "2be908050dd294b922ceff677c7b04627a8fba51aed1b91c9376341035a367d8"
+    },
+    "biology/xlinked": {
+      "count": 16,
+      "sha256": "020e492d1a2388a8e3931981c336baf6fb7167c434956799f923d2fd65ea9432"
+    },
+    "biology/homeostasis": {
+      "count": 3,
+      "sha256": "3dee330d9d037300c337f83c1dae4b8fb894264a2b74dd6b30670d1751bfa002"
+    },
+    "biology/neuromuscular": {
+      "count": 3,
+      "sha256": "d69948712f22fe7da6abeb5e65b7aa351ec38c4fecc833e04f5368b021fbf9d3"
+    },
+    "biology/circulation": {
+      "count": 3,
+      "sha256": "39ae05566c7496a3de1bcbca81e754cb051874ebf56f54a029b87393b0aca1dc"
+    },
+    "biology/adh": {
+      "count": 3,
+      "sha256": "9f1837b678892076a4f02c11a39744e8eb5dc0f41db9ff6a440069db9e054487"
+    },
+    "biology/immunity": {
+      "count": 3,
+      "sha256": "83179bad5a18a95305f5d8e6d2c81de211fcc01d75a0f14a2f90c06acb9c1a08"
+    },
+    "biology/glucose-control": {
+      "count": 3,
+      "sha256": "97aa0171f3a93d2c8db58fa0d8ddb0d9c9f1994ab83dc725e6908544f1148fdb"
+    },
+    "biology/selection": {
+      "count": 3,
+      "sha256": "0a21b59602f56387e1b0de53dcd4ffcd834c9e9ee0bae50e793823d30b26c23b"
+    },
+    "biology/biotech": {
+      "count": 3,
+      "sha256": "e0c2dbb1e7759fb1c2e095fd7b44fb9153846bcc1231d619c96aa18834e4d409"
+    },
+    "biology/gas-exchange": {
+      "count": 14,
+      "sha256": "8ecdec383b9678398773a826a0059fee428cf43f0f6a6a9a0186d852ed4e1835"
+    },
+    "biology/digestion-absorption": {
+      "count": 11,
+      "sha256": "3c3a93efe88ee8a37705567e241b70d50751527db1c70098a759fcdf58c1f365"
+    },
+    "biology/nephron-filtration": {
+      "count": 7,
+      "sha256": "986a4f0d9857720a838945525e985865c3f391aa4249f1506b71f91d45e2b8d9"
+    },
+    "biology/nerve-signals": {
+      "count": 7,
+      "sha256": "ebb279eb2528e1929577694a024591001d0876529e25c14688c7f9f4c2450b12"
+    },
+    "biology/cell-cycle-control": {
+      "count": 11,
+      "sha256": "c9b3cd4b53893bf551103c95a58fb33919f2cc1997cf6667e55602781c452cfe"
+    },
+    "biology/respiration-coupling": {
+      "count": 14,
+      "sha256": "3e06916f69e4075216ed2eac795ec499b3b8d69002aa77de5c11cf52dff1cefa"
+    },
+    "foundations/cell": {
+      "count": 6,
+      "sha256": "4abecab9164a8cde3cfdc25e9cc7ba245e1eb65ef3af2a0e287ea01c2d5d4f64"
+    },
+    "foundations/tissue": {
+      "count": 6,
+      "sha256": "eda8b75b8edf07baf9c38bc4040102a1f99c1b10ed1e1d85c8c365245e4a473f"
+    },
+    "foundations/organ": {
+      "count": 6,
+      "sha256": "47d8032b6e0591b719d642dd7b681ffa9582b6112ebe31dbc4fb7e5a5dec3b16"
+    },
+    "foundations/nucleus": {
+      "count": 6,
+      "sha256": "7fdc362d6e44191a8efd8ff03de349cdfd92ce0bedde47df091f1043587c22a1"
+    },
+    "foundations/dna_structure": {
+      "count": 6,
+      "sha256": "13c003ac4bd32037c35837ba4cc264fce34a51f5e5c1190813d425df1d8d0d44"
+    },
+    "foundations/inheritance": {
+      "count": 6,
+      "sha256": "ac8d088935305d37e1b57fd2918efa5096574f7e26cc8d2cb72e86bab45c52df"
+    },
+    "foundations/chromosomes": {
+      "count": 6,
+      "sha256": "71f2e48810ccbdadf7c596162c2d4293720d0453972f265f53951c103c21bb79"
+    },
+    "foundations/genome": {
+      "count": 6,
+      "sha256": "fe43a86437a797ff63262336ad901894fe250e89a40c29dc3634359bf363b3ba"
+    },
+    "foundations/chromosome_pairs": {
+      "count": 6,
+      "sha256": "cfdfab5d131745ca00b04d1c414d4648b9706b5d9c530cbf9042baafe6332d45"
+    },
+    "foundations/proteins": {
+      "count": 6,
+      "sha256": "254f1d334096efa0023d349d1373b194f095ff6db2a3a51df013d485efb1bf9b"
+    },
+    "foundations/transcription": {
+      "count": 6,
+      "sha256": "5c3af32a0239a2e0b4d731dd2973123cf1875a7776db1d1925cb59e8efd6e4b8"
+    },
+    "foundations/translation": {
+      "count": 6,
+      "sha256": "4d8e9643debf361ab2f991115231edab3944709ce43d0c01e907dc95b7cffef8"
+    },
+    "foundations/gene_expression": {
+      "count": 6,
+      "sha256": "f1c3ebb81b734e2ba77f6be5228e894ddcc3ad0f7ab9238bbefe518d8af38bc5"
+    },
+    "foundations/mitosis": {
+      "count": 12,
+      "sha256": "7ee8fd234e87640401087a591da89c77a45be2b1bd3f7e464cad23ddf0aa0e11"
+    },
+    "foundations/meiosis": {
+      "count": 6,
+      "sha256": "b6168b205ea6f0f4f183e77333f9ccfb70f3f532585a6e7cfb366bfc89722277"
+    },
+    "foundations/fertilisation": {
+      "count": 6,
+      "sha256": "5e82cf1e8ea84c904502562d265bce8c41bfe6e579c3a64ca23a9a6a0d8477a4"
+    },
+    "foundations/alleles": {
+      "count": 6,
+      "sha256": "716945eaabce46310f156f0df3091d3d0a845b209fbac51b248a4becd481a305"
+    },
+    "foundations/genotype": {
+      "count": 6,
+      "sha256": "3880544b8ae684e8f124d1c717339e68f01eac36674b2a3b459acbb7d830581c"
+    },
+    "foundations/dominance": {
+      "count": 6,
+      "sha256": "336bfb91414952068a595110c91cbeeb865781690d91a980717238b216870d8c"
+    },
+    "foundations/inheritance_probability": {
+      "count": 12,
+      "sha256": "631939f22a8559203de4b159fe056a9fcb7e1a9e7cde5a1db5c4a97a93eb0fa6"
+    },
+    "foundations/mutation": {
+      "count": 6,
+      "sha256": "3087bc98da944c4371ff699b447f6f7db42395aa641f69637aa1d49011ef9744"
+    },
+    "foundations/system": {
+      "count": 6,
+      "sha256": "2c6c3810ae9f0ff8034484dbfa37333c09fd083ef6e0933f9a0a7eb63f785750"
+    },
+    "foundations/membrane": {
+      "count": 6,
+      "sha256": "71f61d413d2e61ff5ef7398ce60ca3ee2544eece3f94f39d151e1751b10aef11"
+    },
+    "foundations/muscle": {
+      "count": 6,
+      "sha256": "5dc8995ccaafecaa30b0e69153327fecc1e5f0d88ed24fe2aea9aed785f02298"
+    },
+    "foundations/nerve": {
+      "count": 6,
+      "sha256": "3e2597dde217fcf4e7645ee2781399fe7856a6602cd942504c511c98f5d45fbe"
+    },
+    "foundations/balance": {
+      "count": 6,
+      "sha256": "437da6260a0897838251fe1b9b767c2ade65b69a5ad79cedd465ac54bf5ca91d"
+    },
+    "foundations/energy": {
+      "count": 6,
+      "sha256": "adc0329839838d8d5d376129b6de56d8dbc344edb2bebd8494dac20c4633b973"
+    },
+    "foundations/plant_cell": {
+      "count": 6,
+      "sha256": "c747eba2fe480c9c3c5dcac26da529d5e7e34ec458d63c005ff3682085b53cfb"
+    },
+    "foundations/molecules": {
+      "count": 6,
+      "sha256": "89ebafa5d178f02928a07c9546689b3522a379eab3c0056645d7e11f31660517"
+    },
+    "foundations/nutrients": {
+      "count": 6,
+      "sha256": "4104683e0e34e99f70397fca8fd96f33278078704047baa6773c3fd1dba6ec80"
+    },
+    "foundations/enzymes": {
+      "count": 6,
+      "sha256": "bfa93f6a66839d99368ecad2c970573273d9fa9f27d280c630273a14c42ad806"
+    },
+    "foundations/atp": {
+      "count": 6,
+      "sha256": "8841feb54c54ff530b1b58c93b4f987163e273124f5d6b6dfe122a7e47ceb9e2"
+    },
+    "foundations/respiration": {
+      "count": 6,
+      "sha256": "c716ec3417fdca87bef419da7aeffea64c580b284de023352c5ae58fa181d52d"
+    },
+    "foundations/diffusion": {
+      "count": 6,
+      "sha256": "62f44e2070012c6cda2bd38897cfb874f782116cd9c04916b95481b55fce5030"
+    },
+    "foundations/osmosis": {
+      "count": 6,
+      "sha256": "b194d7fa9a66357bf47d3ce5136c5e420730175aa0365e7c96364b0d4756cbe0"
+    },
+    "foundations/photosynthesis": {
+      "count": 6,
+      "sha256": "41d78bfb274a507568b07ac3a3c1f5929132224581259ea5ebeef6ce8d70d0a4"
+    },
+    "foundations/roots": {
+      "count": 6,
+      "sha256": "be51cccc6dde54a40bf43ae0b8f832d35dc16d8a978f5a23970f0e5374cf8016"
+    },
+    "foundations/digestion": {
+      "count": 6,
+      "sha256": "0c7f12671d4d563faede54011c894a9ce72369e48e4b3e0c06e4122f9d75294b"
+    },
+    "foundations/absorption": {
+      "count": 6,
+      "sha256": "f519e34f65b3e26e7831373eb83eb532a6e823737edd2859f83ef794f265151d"
+    },
+    "foundations/gas_exchange": {
+      "count": 6,
+      "sha256": "c1453c5b12e8b2f9d5c39f69434a2e8071051daac37edc7933609952806ce87c"
+    },
+    "foundations/circulation": {
+      "count": 6,
+      "sha256": "b9c73bfe3f97a0fa5d67e00ff235d3b30659fc2cc8006d3bbe7b1c2f2ce3ecd8"
+    },
+    "foundations/blood": {
+      "count": 6,
+      "sha256": "939808ebac9b8c5d11e77fd3321cd0dee74228800d0c4061cc210e38471cb70c"
+    },
+    "foundations/kidneys": {
+      "count": 6,
+      "sha256": "3365b897c218d407deff26c5c870c4c840aa38c44a2924376ce91708b02b9662"
+    },
+    "foundations/hormones": {
+      "count": 6,
+      "sha256": "7509cbbb73fcdaeb8f81528b47293f8b37280ef4fda8de38413696bf1463d87e"
+    },
+    "foundations/feedback": {
+      "count": 6,
+      "sha256": "bf744fe3eedfd465b87a4158fdfef96a97d992c09941153b524fdefdf52cef20"
+    },
+    "foundations/immunity": {
+      "count": 6,
+      "sha256": "0c624c299654760baa34931e7392e3a27d268fa197ad252a43daa8f836511d59"
+    },
+    "foundations/ecosystem": {
+      "count": 6,
+      "sha256": "b2df31da16d724b4ebc027b0765bca42ae799b609e1a3c0a26d3d4c4d43da319"
+    },
+    "foundations/food_web": {
+      "count": 6,
+      "sha256": "5b39810b47043a60a23610c8618b0fe9ac272c8df5ac2ba1b636569ccc4c963d"
+    },
+    "foundations/matter_energy": {
+      "count": 6,
+      "sha256": "6f2a53cad931705f9e3ca4d33c8278710529b3f3dccaad7a4ddcda666a6b1d70"
+    },
+    "foundations/natural_selection": {
+      "count": 6,
+      "sha256": "b8a6f5424567128c2280bfabac4245c36b03ee9e390ae7050e73acf68a60d95b"
+    },
+    "foundations/reasoning_data": {
+      "count": 6,
+      "sha256": "6e30f982c9786c0a998530b964a329006eb11fc0503c109793e4a428bc1f1412"
+    },
+    "foundations/reasoning_experiment": {
+      "count": 6,
+      "sha256": "8dddd658f4ab979a7e84c36d73c3010d5a064296bf6c6e6342e5619d7f428c29"
+    },
+    "foundations/reasoning_correlation": {
+      "count": 6,
+      "sha256": "a480a0e82403c1c390fda6541dda12a3d04ac97ce48f735986f636381e84b13f"
+    },
+    "foundations/reasoning_proportion": {
+      "count": 6,
+      "sha256": "0f9ba27dbbd77848f0904fb90c3f0906560c3a8d0a522dcc82166fb4f9487a40"
+    },
+    "foundations/reading_evidence": {
+      "count": 6,
+      "sha256": "c6757a0a13eea07247a05c93509581f947899fb1558921f4628fe33bf3c81df2"
+    },
+    "foundations/reading_percent": {
+      "count": 6,
+      "sha256": "c813ba1f9ffab2779c42a6a0853231af51a1ee81555af3d26cbf5d6b15f6a1a2"
+    },
+    "foundations/reading_inter_intra": {
+      "count": 6,
+      "sha256": "9865b3c2541752879c5f3436b20582c21e2f4dc30dfb3a9f1f34539045316ae5"
+    },
+    "support/one_allele": {
+      "count": 1,
+      "sha256": "a10c7d8883f1f9912b81313744b946dcaf9b5b21d4728acbb4eee4dc7ff01f56"
+    },
+    "support/quarter": {
+      "count": 1,
+      "sha256": "34d14bf749441acc60a39699f628b52f53e53e33eaf5ee66c57591815b16765d"
+    },
+    "support/independent_birth": {
+      "count": 1,
+      "sha256": "fd23982f2f79e5246359e32ba8703a7a62e77ed7e42b6c169e5d3ea6d83f6f43"
+    },
+    "chemistry/atomic_structure_ions": {
+      "count": 18,
+      "sha256": "2beafa6a16caf8ccaa52cee9d95a738c40d00c6c94075725c72f57d6486999c6"
+    },
+    "chemistry/bonding_polarity": {
+      "count": 18,
+      "sha256": "c0f07d4b95a6f18b3af9e0551dab4ab6e5b3a289983cbec1341ad917d4057905"
+    },
+    "chemistry/moles_stoichiometry": {
+      "count": 15,
+      "sha256": "89c9eecb0329d12d82f49a323c558916096923e3f55afcd93f4f91c68f7f2962"
+    },
+    "chemistry/concentration_dilution": {
+      "count": 15,
+      "sha256": "5f01ece5c26faaf471d598d3dac14bedb13ca05d0034b91a328966e36e2b77f5"
+    },
+    "physics/units_scale": {
+      "count": 18,
+      "sha256": "baefa4de58ad6a876ae0c9dcb84ea7ca327c4a32e48b91fe944adc67b8113353"
+    },
+    "physics/pressure": {
+      "count": 15,
+      "sha256": "06a7c528c2fecfa751d26dcd8ce05b5252d33255c27d6b0eb1484f54705967df"
+    },
+    "physics/energy_power": {
+      "count": 18,
+      "sha256": "267f29325f595b2db4aa5d5641be1acf4594c8c8322f8c8b209f20bc6add1af4"
+    },
+    "physics/electricity": {
+      "count": 15,
+      "sha256": "d0d3844de84b3a74081815e30ef5ac4876c0537ad07d371ce5c5417475908dcd"
+    },
+    "physics/atomic_photons": {
+      "count": 18,
+      "sha256": "ac85fb3fea9ceb27a6ae6a0bca9d1a88f3025997890f567434ed6d6e36f573a1"
+    },
+    "maths/fractions_percentages": {
+      "count": 12,
+      "sha256": "a7678bf1f94c173c78b6ba2b4839ef22b162ab69a0672a1c74a85f0b91f64c67"
+    },
+    "maths/proportions": {
+      "count": 18,
+      "sha256": "f39e7add07c33997469526fde56effadb9d09e75de6db910474ab01750125718"
+    },
+    "maths/formulas_units": {
+      "count": 18,
+      "sha256": "c51292bc7b1e7c11e98350f23ed3deffde1edd4a831b43dba26d0d84cc53ac07"
+    },
+    "maths/probability_conditions": {
+      "count": 18,
+      "sha256": "c0e9e6e4c14bcfee2655fab4fcff02c128d8cb5a93b53c00b830b46ccd982fc8"
+    },
+    "maths/plane_geometry": {
+      "count": 18,
+      "sha256": "a47fd15eb879d008c13105feee46e8ccfd92275d967196ed9922482f8cd6955e"
+    },
+    "applications/bio-nephron-cotransport": {
+      "count": 2,
+      "sha256": "4c71a208e4d07286c7f0c770b0f40df10e57b21f4e1df678071609a9d1c541fe"
+    },
+    "applications/bio-chromosome-count": {
+      "count": 2,
+      "sha256": "075623047c458c7184bdaf766967422e721a3370170b9bfc09063e97dbbcb519"
+    },
+    "applications/bio-monohybrid-probability": {
+      "count": 2,
+      "sha256": "80bfef8f13ac613b421817d444406559735dbd55d85d68cc6de3d4aa02f686a4"
+    },
+    "applications/bio-membrane-transport": {
+      "count": 2,
+      "sha256": "f9adc6acc6ca37724a995d6db260ae4121b943728ef9fb0b8fdd171c6b35af3f"
+    },
+    "applications/bio-gas-diffusion": {
+      "count": 2,
+      "sha256": "f458a150c8ab10210d601164c1b3dea59dbd6c25f5fbcc21f93f30ab55fa9d4a"
+    },
+    "applications/i12-chem-atomic-structure": {
+      "count": 2,
+      "sha256": "d39bc8538cc1e0cbb97100ec4a41490e62f5aae4224301f7d878777724b26c5a"
+    },
+    "applications/i12-chem-polarity": {
+      "count": 2,
+      "sha256": "bb4b62556ea648345fc3f1d9f3ef950c36f8ddb9b233a6d006b4b36a7f6ae2c4"
+    },
+    "applications/i12-chem-moles-ratios": {
+      "count": 2,
+      "sha256": "e0ed9d4d4be76f0cb8cd564bfc205f36ba4c3d8a008c2f395810b53d68674e66"
+    },
+    "applications/i12-chem-molarity": {
+      "count": 2,
+      "sha256": "241a17b699ebb4e7c2ec250ede86c51cf92453c8df1ce91a49dade8b9e10dd05"
+    },
+    "applications/i12-chem-acid-base": {
+      "count": 2,
+      "sha256": "c6547854ee539d8a68cfd088d9cb07ee3ef6bc5e51b80cdb85fdd420b32df21f"
+    },
+    "applications/i12-physics-net-force": {
+      "count": 2,
+      "sha256": "1e84fb80921743333535aaa2175ddb58eb767f15380b079bed218c3486038985"
+    },
+    "applications/i12-physics-specific-heat": {
+      "count": 2,
+      "sha256": "1385482e1fb6a60f290cb402f5960d339ab7f048ba41e24ebed27fea44a87bb1"
+    },
+    "applications/i12-physics-waves": {
+      "count": 2,
+      "sha256": "5bf30f77532bf2d1bdbfaa664307046dcdcdbe542524ea26e453c8d67cdf8f78"
+    },
+    "applications/i12-physics-refraction": {
+      "count": 2,
+      "sha256": "ddd23b71237af0400e36adc213116a7d71730b12fb1c3cd24b34e9921cd448da"
+    },
+    "applications/i12-physics-photon-energy": {
+      "count": 2,
+      "sha256": "fcd2ff3b2a1115147fa1d8543982b5715f304dd299f5a6cf61a3030576d736c9"
+    },
+    "applications/sat-linear-equation": {
+      "count": 6,
+      "sha256": "94bee2db042ddfb1ff48a67bf59d91727a7df1ead8727f4ee15db7ce8a1618c4"
+    },
+    "applications/sat-linear-model": {
+      "count": 6,
+      "sha256": "81e6f8e30c2a3f319359a68837b9849cf62854cee3f9d20edbdd8e4cff3bd752"
+    },
+    "applications/sat-area-volume": {
+      "count": 6,
+      "sha256": "03a3461d9978eeba9d1c60d7ae69c988186e7df3dcc0e0fd8737364ebb5626ad"
+    },
+    "applications/sat-mean-median": {
+      "count": 6,
+      "sha256": "45d54bbe3bf11fed69c703096f10c0b2628f47f5e19dc5f58a16e4e0a397cb78"
+    },
+    "applications/sat-inferences": {
+      "count": 6,
+      "sha256": "9e91e18ee267bd0cf96b91f190f4cab52f129bdb3c6b6f1f6ec5ad07c348e6f3"
+    },
+    "applications/sat-quantitative-evidence": {
+      "count": 6,
+      "sha256": "ffb3c41a651cde2585c065100fce7089b384d436fad9d2483cf1727a3aa8c67b"
+    },
+    "applications/sat-transitions": {
+      "count": 6,
+      "sha256": "d5a0e2cc2bd251f32ef2ed3a6888dd77ec5b9dd7156946abf0a4159ed2643eb2"
+    },
+    "applications/sat-sentence-boundaries": {
+      "count": 6,
+      "sha256": "43d0bcf29de325b0009babe1ad5554ad18763ca8e64d1715cff77cf92c3d224e"
+    }
+  },
+  "issues": {
+    "longKey": [
+      "biology/enzyme#1",
+      "biology/replication#0",
+      "biology/replication#2",
+      "biology/division#7",
+      "biology/division#9",
+      "biology/autosomal#11",
+      "biology/immunity#1",
+      "biology/selection#1",
+      "biology/gas-exchange#11",
+      "biology/digestion-absorption#6",
+      "biology/digestion-absorption#7",
+      "biology/digestion-absorption#8",
+      "biology/cell-cycle-control#3",
+      "biology/cell-cycle-control#4",
+      "biology/cell-cycle-control#8",
+      "biology/respiration-coupling#1",
+      "biology/respiration-coupling#7",
+      "biology/respiration-coupling#9",
+      "foundations/organ#2",
+      "foundations/organ#3",
+      "foundations/organ#4",
+      "foundations/organ#5",
+      "foundations/nucleus#2",
+      "foundations/nucleus#4",
+      "foundations/inheritance#0",
+      "foundations/chromosomes#0",
+      "foundations/chromosomes#3",
+      "foundations/chromosomes#5",
+      "foundations/genome#2",
+      "foundations/genome#4",
+      "foundations/genome#5",
+      "foundations/proteins#1",
+      "foundations/proteins#3",
+      "foundations/translation#4",
+      "foundations/gene_expression#3",
+      "foundations/mitosis#2",
+      "foundations/meiosis#2",
+      "foundations/fertilisation#1",
+      "foundations/fertilisation#3",
+      "foundations/alleles#3",
+      "foundations/genotype#5",
+      "foundations/dominance#2",
+      "foundations/mutation#3",
+      "foundations/mutation#4",
+      "foundations/mutation#5",
+      "foundations/system#2",
+      "foundations/membrane#1",
+      "foundations/membrane#2",
+      "foundations/muscle#4",
+      "foundations/nerve#4",
+      "foundations/energy#0",
+      "foundations/nutrients#1",
+      "foundations/atp#1",
+      "foundations/respiration#5",
+      "foundations/photosynthesis#2",
+      "foundations/photosynthesis#4",
+      "foundations/roots#1",
+      "foundations/roots#5",
+      "foundations/digestion#1",
+      "foundations/digestion#2",
+      "foundations/digestion#5",
+      "foundations/absorption#0",
+      "foundations/absorption#2",
+      "foundations/absorption#4",
+      "foundations/gas_exchange#4",
+      "foundations/blood#1",
+      "foundations/blood#4",
+      "foundations/kidneys#0",
+      "foundations/hormones#0",
+      "foundations/hormones#4",
+      "foundations/feedback#5",
+      "foundations/immunity#2",
+      "foundations/immunity#3",
+      "foundations/ecosystem#2",
+      "foundations/ecosystem#4",
+      "foundations/food_web#5",
+      "foundations/matter_energy#0",
+      "foundations/matter_energy#1",
+      "foundations/matter_energy#4",
+      "foundations/reasoning_data#2",
+      "foundations/reasoning_experiment#4",
+      "foundations/reasoning_experiment#5",
+      "foundations/reasoning_correlation#5",
+      "foundations/reading_evidence#0",
+      "foundations/reading_evidence#5",
+      "chemistry/bonding_polarity#10",
+      "physics/electricity#11",
+      "physics/atomic_photons#1",
+      "physics/atomic_photons#9",
+      "applications/bio-nephron-cotransport#0",
+      "applications/i12-chem-polarity#1",
+      "applications/sat-linear-model#2",
+      "applications/sat-inferences#1",
+      "applications/sat-inferences#4",
+      "applications/sat-inferences#5",
+      "applications/sat-quantitative-evidence#0",
+      "applications/sat-quantitative-evidence#1",
+      "applications/sat-quantitative-evidence#3",
+      "applications/sat-quantitative-evidence#4"
+    ],
+    "echo": [
+      "biology/translation#1",
+      "biology/autosomal#11",
+      "biology/homeostasis#1",
+      "biology/digestion-absorption#6",
+      "biology/digestion-absorption#8",
+      "biology/nephron-filtration#2",
+      "biology/cell-cycle-control#0",
+      "biology/cell-cycle-control#8",
+      "biology/respiration-coupling#3",
+      "biology/respiration-coupling#6",
+      "biology/respiration-coupling#7",
+      "biology/respiration-coupling#9",
+      "biology/respiration-coupling#12",
+      "foundations/cell#3",
+      "foundations/tissue#4",
+      "foundations/dna_structure#3",
+      "foundations/inheritance#4",
+      "foundations/chromosome_pairs#5",
+      "foundations/proteins#2",
+      "foundations/transcription#5",
+      "foundations/gene_expression#2",
+      "foundations/mitosis#10",
+      "foundations/alleles#3",
+      "foundations/genotype#5",
+      "foundations/dominance#0",
+      "foundations/mutation#3",
+      "foundations/mutation#4",
+      "foundations/mutation#5",
+      "foundations/system#4",
+      "foundations/system#5",
+      "foundations/muscle#3",
+      "foundations/balance#4",
+      "foundations/nutrients#4",
+      "foundations/enzymes#2",
+      "foundations/enzymes#5",
+      "foundations/respiration#1",
+      "foundations/photosynthesis#4",
+      "foundations/roots#3",
+      "foundations/roots#5",
+      "foundations/absorption#4",
+      "foundations/circulation#2",
+      "foundations/circulation#4",
+      "foundations/hormones#0",
+      "foundations/feedback#5",
+      "foundations/ecosystem#1",
+      "foundations/ecosystem#5",
+      "foundations/reasoning_experiment#0",
+      "foundations/reasoning_experiment#4",
+      "support/independent_birth#0",
+      "chemistry/bonding_polarity#3",
+      "chemistry/bonding_polarity#4",
+      "chemistry/bonding_polarity#6",
+      "chemistry/bonding_polarity#7",
+      "chemistry/bonding_polarity#10",
+      "chemistry/bonding_polarity#12",
+      "chemistry/bonding_polarity#15",
+      "chemistry/bonding_polarity#16",
+      "physics/pressure#5",
+      "physics/atomic_photons#9",
+      "applications/bio-membrane-transport#0",
+      "applications/bio-gas-diffusion#1",
+      "applications/i12-chem-polarity#0",
+      "applications/i12-chem-polarity#1",
+      "applications/sat-linear-model#2",
+      "applications/sat-inferences#1",
+      "applications/sat-inferences#2",
+      "applications/sat-inferences#4",
+      "applications/sat-inferences#5",
+      "applications/sat-quantitative-evidence#3",
+      "applications/sat-quantitative-evidence#5"
+    ],
+    "formula": [
+      "physics/pressure#13",
+      "physics/energy_power#6",
+      "physics/electricity#13",
+      "physics/atomic_photons#2",
+      "physics/atomic_photons#3",
+      "physics/atomic_photons#4",
+      "physics/atomic_photons#5",
+      "physics/atomic_photons#12",
+      "physics/atomic_photons#14",
+      "physics/atomic_photons#16",
+      "maths/formulas_units#0",
+      "maths/formulas_units#1",
+      "maths/formulas_units#2",
+      "maths/formulas_units#3",
+      "maths/formulas_units#5",
+      "maths/formulas_units#6",
+      "maths/formulas_units#8",
+      "maths/formulas_units#9",
+      "maths/formulas_units#12",
+      "maths/formulas_units#14",
+      "maths/formulas_units#15",
+      "maths/formulas_units#16",
+      "maths/plane_geometry#2",
+      "maths/plane_geometry#6",
+      "maths/plane_geometry#14",
+      "maths/plane_geometry#16"
+    ],
+    "equalOperands": [
+      "physics/electricity#13"
+    ]
+  }
+}

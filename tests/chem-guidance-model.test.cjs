@@ -86,6 +86,6 @@ test('generic chemistry without the plan next marker keeps its completed result'
 });
 test('an explicit next request with no eligible ordinary item shows topic choice without duplicating the prior result',()=>{
  const s=E.fresh();let at=NOW-1000;
- for(const t of B.topics)for(const i of E.FIRST){E.startSkill(s,B,at,t.id,t.questions[i].skill);first(s,at+1,true);finish(s,at+2);at+=10;}
+ for(const t of B.topics)for(const i of Object.keys(t.followups)){E.startSkill(s,B,at,t.id,t.questions[i].skill);first(s,at+1,true);finish(s,at+2);at+=10;}
  assert.equal(E.candidate(s,B,NOW),null);const before=structuredClone(s.sessions),h=screen('?subject=chemistry&from=plan&next=1',s);assert.equal(E.active(h.state()),null);assert.deepEqual(h.state().sessions,before);assert.match(h.main.innerHTML,/Soovi korral vali harjutamiseks teema/);assert.equal(h.url,'./quant.html?subject=chemistry&from=plan');
 });

@@ -43,7 +43,7 @@ async function screen({search='',hash='',initial=null,medicalNext,encouragement,
  await vm.runInNewContext(SCRIPT,context,{filename:'ielts.js'});
  return {main,rows,writes,nodes,directMounts,
   tickAt(now){clock=now;events.tick();},focusTranscript(){return context.document.activeElement=nodes.get('speaking-text');},focused:()=>context.document.activeElement,
-  async reviewClick(action,editor=false,focusMode){const holder=nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback');holder.events.click?.({target:{closest:()=>({dataset:{reviewAction:action,reviewFocusMode:focusMode}})}});for(let i=0;i<8;i++)await new Promise(setImmediate);},
+  async reviewClick(action,editor=false,focusMode){const holder=nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback');return holder.events.click?.({target:{closest:()=>({dataset:{reviewAction:action,reviewFocusMode:focusMode}})}});},
   reviewNode(selector,editor=false){return nodes.get(editor?'en-direct-revision-feedback':'en-direct-feedback').querySelector(selector);},localRows,localWrites,copied,localStore,failLocalWrites(value=true){localWritesFail=value;},notebook:()=>JSON.parse(localRows.get(R.KEY)||'null'),state:()=>JSON.parse(rows.get(E.KEY)||'null'),url:()=>url,
   async click(action,data={}){await main.events.click({target:{closest:selector=>selector==='button[data-action]'?{dataset:{action,...data}}:null}});},
   focusRevision(field='text'){context.document.activeElement={matches:selector=>selector==='[data-revision-field]'||selector==='input,textarea,select'};},blur(){context.document.activeElement=null;},
@@ -612,16 +612,16 @@ function syntheticDirectReview(request){
 }
 
 test('valid background history and back-cache refresh preserve an active feedback request; source identity change cancels it',async()=>{
- const {state,a}=submittedProduction();let requestSignal,release;
- const pending=new Promise(resolve=>release=resolve);
- const h=await screen(reviewOptions(state,a,{directTransport:async(_request,options)=>{requestSignal=options.signal;return pending;}}));
- await h.reviewClick('original');assert.ok(requestSignal);assert.equal(requestSignal.aborted,false);assert.equal(h.directMounts.length,1);
+ const {state,a}=submittedProduction();let requestSignal,release,started;
+ const pending=new Promise(resolve=>release=resolve),transportStarted=new Promise(resolve=>started=resolve);
+ const h=await screen(reviewOptions(state,a,{directTransport:async(_request,options)=>{requestSignal=options.signal;started();return pending;}}));
+ const finished=h.reviewClick('original');await Promise.race([transportStarted,finished]);assert.ok(requestSignal);assert.equal(requestSignal.aborted,false);assert.equal(h.directMounts.length,1);
  const incoming=copy(state);E.addEvaluation(incoming,{sessionId:a.id,source:'Teacher',feedback:'A useful new comment.',band:''},NOW-100);
  h.sync(incoming);h.windowEvent('pageshow');h.windowEvent('storage',{key:R.KEY});
  assert.equal(h.directMounts.length,1);assert.equal(requestSignal.aborted,false);
  const changed=copy(incoming);changed.sessions[0].mode='full';h.sync(changed);
  assert.equal(requestSignal.aborted,true);assert.equal(h.directMounts.length,2);
- release({});for(let i=0;i<8;i++)await new Promise(setImmediate);
+ release({});await finished;
  assert.equal(h.reviewNode('[data-review-result]').innerHTML,'');
  for(const api of h.directMounts)api.destroy();
 });

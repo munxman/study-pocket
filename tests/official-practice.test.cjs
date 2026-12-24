@@ -81,3 +81,16 @@ test('winter rotates a single external option by Tallinn day, respecting choice 
  for(const id of ['sat','imat','science','academic'])assert.ok(html.includes('practice-log.html?exam='+id));
  assert.ok(!html.includes('exam=ielts'));
 });
+test('a scarce sample is first offered as an intact attempt, never as an opening exercise or an admission estimate',()=>{
+ for(const id of ['science','academic','imat']){
+  const r=O.resources.find(r=>r.id===id);
+  const html=E.renderOfficial([r]);
+  assert.match(r.reason,/ajaga|Võta aega/);assert.match(r.note+r.reason,/tuttav|Tuttav/);
+  assert.doesNotMatch(r.title+r.reason+r.note,/üht ametlikku|üks arvutus|ühest tabeli|ühest ülesandest/i);
+  assert.match(html,/Jätan proovi hilisemaks/);
+  assert.doesNotMatch(html,/href="#"|disabled/);
+  assert.ok(html.indexOf(r.reason)<html.indexOf(r.href));
+  if(id==='academic')assert.ok(html.indexOf(r.answersHref)>html.indexOf('Pärast lahendamist'));
+  if(id==='imat')assert.match(r.reason,/2025.*Õpitaskus/);
+ }
+});

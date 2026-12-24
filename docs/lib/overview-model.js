@@ -1,17 +1,20 @@
 import { summarizeEnglish } from './ielts-overview.js';
 import { trialParticipantName, quantSkillDetail } from './learning-report.js';
 import '../quant-engine.js';
+import '../imat-engine.js';
 const Quant=globalThis.QuantEngine;
 const quantBanks=Object.fromEntries([...Object.values(globalThis.QuantContent?.subjects||{}),globalThis.ChemistryContent].filter(Boolean).map(b=>[b.key,b]));
 const DAY=86400000;
 const array=x=>Array.isArray(x)?x:[];
 const unique=xs=>[...new Map(xs.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x])).values()];
 const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Tallinn',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
-const stats=()=>({attempts:0,correct:0,independent:0,independentCorrect:0,unsure:0,unknown:0,sureWrong:0,checks:0,checkCorrect:0,delayed:0,delayedCorrect:0,delayedSure:0,unclassified:0});
+const stats=()=>({attempts:0,correct:0,independent:0,independentCorrect:0,unsure:0,unknown:0,sureWrong:0,checks:0,checkCorrect:0,delayed:0,delayedCorrect:0,delayedSure:0,unclassified:0,
+ delayedFresh:0,delayedFreshCorrect:0,delayedFamiliar:0,delayedFamiliarCorrect:0,delayedUnknown:0,delayedUnknownCorrect:0,
+ delayedFormula:0,delayedFormulaCorrect:0,assisted:0,assistedCorrect:0,recent:0,recentCorrect:0});
 
 // Exact-skill support needs use the full saved history. A later success in a
 // different skill cannot clear a failure through the shared topic-card cache.
-function quantSupport(key,sessions,c,now,cards){
+function quantSupport(key,sessions,c,now,cards,probes){
  const bank=quantBanks[key],topic=bank?.topics.find(t=>t.id===c.id);
  if(!bank||!topic)return {...c,unresolvedSkills:[],skillEvidenceUnknown:true};
  let unknown=false,unknownWrong=false;
@@ -22,7 +25,7 @@ function quantSupport(key,sessions,c,now,cards){
   if(first&&!detail.initialSkill&&!a.correct||check&&!detail.checkSkill&&!a.checkCorrect)unknownWrong=true;
   return {...a,questionIndex:detail.initialSkill?a.questionIndex:-1,checkIndex:detail.checkSkill?a.checkIndex:-1,answeredAt:past(a.answeredAt)?a.answeredAt:0,taughtAt:past(a.taughtAt)?a.taughtAt:0,checkAnsweredAt:past(a.checkAnsweredAt)?a.checkAnsweredAt:0,completedAt:past(a.completedAt)?a.completedAt:0};
  });
- const evidence=Object.entries(Quant.skillEvidence({sessions:known,cards:cards||{}},bank,c.id)).filter(([,value])=>value.attempts>0);
+ const evidence=Object.entries(Quant.skillEvidence({sessions:known,cards:cards||{}},bank,c.id,probes)).filter(([,value])=>value.attempts>0);
  const unresolvedSkills=evidence.filter(([,value])=>value.needsHelp).map(([skill])=>({skill,title:Object.values(topic.followups||{}).find(r=>r.skill===skill)?.title||null}));
  return {...c,needsHelp:!!(unresolvedSkills.length||unknownWrong||unknown&&c.needsHelp),unresolvedSkills,skillEvidenceUnknown:unknown,due:evidence.length?Math.min(...evidence.map(([,value])=>value.due)):c.due};
 }
@@ -36,7 +39,21 @@ export function summarize(modules,period='7',now=Date.now()) {
   let lastAnswer=0;
   const report={period,since,now,modules:[],other:[],activeDays:0,lastAnswer:0,days:[],timeline:[]};
   for(const [key,id] of [['hendrik-bio-basics-v1','basics'],['hendrik-imat-bio-v1','imat'],['hendrik-maths-v1','maths'],['hendrik-physics-v1','physics'],['hendrik-chemistry-v1','chemistry']]) {
-    const data=modules[key]||{},sessions=unique(array(data.sessions));
+    const data=modules[key]||{},sessions=unique(array(data.sessions)).filter(a=>!a.paper&&!a.id.startsWith('trial-')&&(!a.participant||['learner','hendrik'].includes(a.participant)));
+    // Classify against the entire local record BEFORE selecting this period.
+    // Exposure evidence is read-only and stays separate from saved item flags.
+    const probes=new Map(),support=new Map(),bank=quantBanks[key];
+    for(const concept of new Set(sessions.map(a=>a.concept))){
+      if(id==='imat'){
+        const questions=globalThis.IMAT_CONTENT?.concepts.find(t=>t.id===concept)?.questions;
+        const history=globalThis.ImatEngine.probeHistory({sessions,cards:data.cards},concept,now,questions);
+        for(const [id,status] of history)probes.set(id,status);
+      }else if(bank){
+        const card=data.cards?.[concept];
+        const c={id:concept,needsHelp:!!card?.needsHelp||card?.failures>0,due:card?.due||0};
+        support.set(concept,quantSupport(key,sessions,c,now,data.cards,probes));
+      }
+    }
     const result={id,...stats(),completed:0,more:0,openedUnanswered:0,unfinished:0,unfinishedDay:0,concepts:[],readingSelfReport:0,supportChecks:0,supportCorrect:0,supportHistory:[]};
     const concepts=new Map();
     for(const a of sessions) {
@@ -56,19 +73,30 @@ export function summarize(modules,period='7',now=Date.now()) {
       if(first){
         // In foundations, assisted is assigned AFTER the first answer. That answer
         // still precedes the explanation. IMAT can expose teaching before answering.
-        const independent=id==='basics'||!a.assisted;
+        const helped=id!=='basics'&&(a.assisted===true||a.helpedAt>0&&a.helpedAt<=a.answeredAt);
+        const independent=id==='basics'||a.assisted===false&&!helped;
+        const status=probes.get(a.id);
+        const supplied=status==='Fresh'&&bank&&Quant.suppliedFormula(bank.topics.find(t=>t.id===a.concept)?.questions[a.questionIndex]);
         for(const target of [result,c]){
           target.attempts++;target.correct+=a.correct?1:0;
           target.independent+=independent?1:0;target.independentCorrect+=independent&&a.correct?1:0;
           target.unsure+=!a.unknown&&a.confidence==='unsure'?1:0;target.unknown+=a.unknown?1:0;
           target.sureWrong+=!a.unknown&&!a.correct&&a.confidence==='sure'?1:0;
-          if(a.delayedProbe===true&&independent){target.delayed++;target.delayedCorrect+=a.correct?1:0;target.delayedSure+=a.correct&&a.confidence==='sure'?1:0;}
-          else if(typeof a.delayedProbe!=='boolean')target.unclassified++;
+          if(helped){target.assisted++;target.assistedCorrect+=a.correct?1:0;}
+          else if(status==='Recent'){target.recent++;target.recentCorrect+=a.correct?1:0;}
+          else if(a.delayedProbe===true&&independent){
+            target.delayed++;target.delayedCorrect+=a.correct?1:0;target.delayedSure+=a.correct&&a.confidence==='sure'?1:0;
+            if(id!=='basics'){
+              const group='delayed'+(status||'Unknown');
+              target[group]++;target[group+'Correct']+=a.correct?1:0;
+              if(supplied){target.delayedFormula++;target.delayedFormulaCorrect+=a.correct?1:0;}
+            }
+          }else if(typeof a.delayedProbe!=='boolean'||!independent)target.unclassified++;
         }
         c.lastAnswer=Math.max(c.lastAnswer,a.answeredAt);touch(a.answeredAt);
         if(!a.completedAt){result.unfinished++;if(now-a.answeredAt>=DAY){result.unfinishedDay++;c.unfinishedDay++;}}
         if(a.error==='Lugesin valesti')result.readingSelfReport++;
-        c.history.push({at:a.answeredAt,correct:a.correct,confidence:a.unknown?null:a.confidence,unknown:!!a.unknown,independent,delayed:a.delayedProbe===true,level:a.level,completed:!!a.completedAt});
+        c.history.push({at:a.answeredAt,correct:a.correct,confidence:a.unknown?null:a.confidence,unknown:!!a.unknown,independent,delayed:a.delayedProbe===true&&independent&&status!=='Recent',exposure:status||null,level:a.level,completed:!!a.completedAt});
         timeline.push({at:a.answeredAt,module:id,concept:a.concept,correct:a.correct,unknown:!!a.unknown,completed:!!a.completedAt});
       }
       // Count the FIRST immediate check, not the eventually correct retry.
@@ -86,7 +114,7 @@ export function summarize(modules,period='7',now=Date.now()) {
       }
       if(completion){result.completed++;result.more+=a.moreChosen?1:0;touch(a.completedAt,0);}
     }
-    result.concepts=[...concepts.values()].map(c=>({...(['maths','physics','chemistry'].includes(id)?quantSupport(key,sessions,c,now,data.cards):c),history:c.history.sort((a,b)=>b.at-a.at).slice(0,8)})).sort((a,b)=>Number(b.needsHelp)-Number(a.needsHelp)||(b.attempts-b.correct)-(a.attempts-a.correct)||b.lastAnswer-a.lastAnswer);
+    result.concepts=[...concepts.values()].map(c=>({...c,...support.get(c.id),history:c.history.sort((a,b)=>b.at-a.at).slice(0,8)})).sort((a,b)=>Number(b.needsHelp)-Number(a.needsHelp)||(b.attempts-b.correct)-(a.attempts-a.correct)||b.lastAnswer-a.lastAnswer);
     result.supportHistory.sort((a,b)=>b.at-a.at);result.supportHistory=result.supportHistory.slice(0,12);
     report.modules.push(result);
   }

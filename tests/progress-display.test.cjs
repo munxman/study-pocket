@@ -95,3 +95,19 @@ test('the first screen and recovery area use a single export action',async()=>{
  assert.equal(v.nodes['progress-save'].listeners.click,v.nodes['export-backup'].listeners.click);
  assert.match(read('progress.html'),/href="#progress-backup"/);
 });
+test('Minu töö separates new delayed answers, previous checks, uncertain histories and recent support',async()=>{
+ const DAY=86400000;
+ const row=(id,n,questionIndex,extra={})=>({id,concept:'ribosome',startedAt:when+n*DAY,answeredAt:when+n*DAY+1,questionIndex,correct:true,assisted:false,delayedProbe:true,...extra});
+ const rows=[
+  row('a',0,0,{assisted:true,delayedProbe:false,retryIndex:2,completedAt:when+2,retryAnswers:[0]}),
+  row('b',2,1),row('c',4,2,{correct:false}),row('d',6,undefined),row('e',6.5,2,{delayedProbe:false})
+ ];
+ const v=await view({modules:{'hendrik-imat-bio-v1':{sessions:rows}}});
+ const summary=v.summary();
+ assert.match(summary,/abiga esimesed vastused 1\/1/);
+ assert.match(summary,/selles ajaloos uus küsimus 1\/1/);
+ assert.match(summary,/varem vastatud küsimus 0\/1/);
+ assert.match(summary,/varasem kokkupuude ebaselge 1\/1/);
+ assert.match(summary,/alla ööpäeva pärast eelmist harjutust või abi 1\/1/);
+ assert.doesNotMatch(summary,/hilisem iseseisev meenutamine|0\/0/);
+});
