@@ -236,3 +236,55 @@ test('fresh pool indices with forged delayed flags never become recovery or navi
     assert.deepEqual(bad, before);
   }
 });
+
+test('after a two-point model miss the unused matching practice takes one turn, even when both retrieval items are due repeats', () => {
+  for (const wait of [20, 3 * E.DAY]) {
+    const s = E.fresh(), id = 'sat-linear-model';
+    answer(s,id,T,{help:true});
+    const old = answer(s,id,T+2*E.DAY,{correct:false,help:true});
+    assert.equal(old.questionIndex,1);
+    const before = structuredClone(s), now = old.answeredAt + wait;
+    assert.equal(M.choose(s,B,now).videoId,id,'normal entry can check this exact skill before alternating');
+    assert.equal(pick(s,now).reason,'weak-practice');
+    assert.equal(pick(s,now,'english').section,'english');
+    assert.equal(E.nextQuestionIndex(s,B,now,id),3);
+    assert.deepEqual(s,before);
+    const check = answer(s,id,now);
+    assert.equal(E.question(B,check).practiceFacet,'linear_model_from_two_points');
+    assert.equal(check.repeatedQuestion,false);
+    assert.equal(check.initialProbe,false);
+    assert.equal(check.independent,true);
+    assert.equal(check.delayedEligibleAtStart,false);
+    assert.equal(check.delayedProbe,false);
+    assert.equal(s.cards[id].needsHelp,true);
+    assert.deepEqual(s.sessions.slice(0,2),before.sessions);
+    assert.equal(E.nextQuestionIndex(s,B,now+4,id),2,'the matching question cannot be spent twice');
+    assert.equal(E.nextQuestionIndex(s,B,now+3*E.DAY,id),0,'usual review rotation resumes');
+    assert.equal(M.choose(s,B,now+4).section,'english');
+    assert.deepEqual(E.restore(s,B),s);
+  }
+});
+
+test('one fresh two-point application requires a known eligible source and respects the existing question bank and unfinished work', () => {
+  const s = E.fresh(), id='sat-linear-model', now=T+5*E.DAY;
+  answer(s,id,T);
+  answer(s,id,T+2*E.DAY,{confidence:'unsure'});
+  assert.equal(E.nextQuestionIndex(s,B,now,id),3);
+  assert.notEqual(pick(s,now,'maths',{excludeVideoIds:[id]}).videoId,id);
+  for(const change of [{participant:'guest'},{participant:'unknown'},{id:'trial-synthetic'},{questionIndex:null},
+                       {questionId:'bad'},{answeredAt:now+5},{answerKeyAtSubmission:123}]) {
+    const bad=structuredClone(s);Object.assign(bad.sessions[1],change);
+    assert.notEqual(E.nextQuestionIndex(bad,B,now,id),3);
+    assert.notEqual(M.choose(bad,B,now).reason,'weak-practice');
+  }
+  const bank=structuredClone(B);
+  delete bank.videos.find(v=>v.id===id).questions[3].practiceFacet;
+  assert.equal(E.nextQuestionIndex(s,bank,now,id),0);
+  const a=E.start(s,B,now,english[0]);
+  a.selected=0;a.confidence='sure';
+  assert.equal(M.choose(s,B,now+10).sessionId,a.id);
+  const other=E.fresh();
+  answer(other,id,T);
+  answer(other,id,T+2*E.DAY);
+  assert.equal(E.nextQuestionIndex(other,B,now,id),0,'a correct, confident answer alone does not trigger a repair');
+});

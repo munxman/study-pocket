@@ -114,6 +114,29 @@
     return !!card && now >= card.due && now - card.lastExposure >= DAY;
   }
 
+  // Building a model from two observations is different from reading a rate
+  // out of a supplied equation. Use one unseen practice item for that exact
+  // move before recycling either retrieval question. Never earn delayed credit.
+  function modelFollowupIndex(state, item, now) {
+    if (item.id !== 'sat-linear-model' || item.questions[1]?.id !== 'sat-linear-model-later') return null;
+    const index = item.practiceQuestionIndices?.find(i => item.questions[i].practiceFacet === 'linear_model_from_two_points');
+    if (index === undefined) return null;
+    const history = state.sessions.filter(a => a.videoId === item.id);
+    if (history.some(a => a.questionIndex === index || a.stage !== 'done' ||
+        (a.participant != null && a.participant !== 'learner') || a.paper ||
+        !safeId(a.id) || a.id.startsWith('trial-') || a.kind !== 'video-practice' ||
+        a.concept !== item.id || !Number.isInteger(a.questionIndex) ||
+        item.questions[a.questionIndex]?.id !== a.questionId ||
+        !validTime(a.startedAt) || !validTime(a.answeredAt) || a.answeredAt < a.startedAt ||
+        a.answeredAt > now || a.completedAt !== a.answeredAt)) return null;
+    const last = history.filter(a => a.questionIndex === 1).sort((a,b) => b.answeredAt - a.answeredAt)[0];
+    if (!last || !CONFIDENCES.includes(last.confidence) || last.initialProbe !== false ||
+        !Number.isInteger(last.selected) || last.selected < 0 || last.selected >= item.questions[1].options.length ||
+        last.answerKeyAtSubmission !== item.questions[1].answer ||
+        last.correct !== (last.selected === last.answerKeyAtSubmission)) return null;
+    return !last.correct || last.confidence === 'unsure' ? index : null;
+  }
+
   // One read-only selector is shared by starting and SAT navigation. Existing
   // attempts keep their exact question; the extra SAT pool never spends the
   // original later-retrieval item or earns delayed-recall credit.
@@ -127,6 +150,8 @@
     const used = seen(state, videoId), due = eligible(state.cards[videoId], now);
     const practice = item.practiceQuestionIndices;
     if (practice) {
+      const followup = modelFollowupIndex(state, item, now);
+      if (followup !== null) return followup;
       answered.sort((a, b) => a.answeredAt - b.answeredAt || a.id.localeCompare(b.id));
       if (due) {
         if (!used.has(1)) return 1;
@@ -217,5 +242,5 @@
       .sort((a, b) => state.cards[a.id].due - state.cards[b.id].due);
   }
 
-  return {MODULE_ID, DAY, HELP_KINDS, CONFIDENCES, fresh, restore, active, video, question, isPracticeQuestion, seen, eligible, nextQuestionIndex, start, expose, submit, dueVideos};
+  return {MODULE_ID, DAY, HELP_KINDS, CONFIDENCES, fresh, restore, active, video, question, isPracticeQuestion, seen, eligible, modelFollowupIndex, nextQuestionIndex, start, expose, submit, dueVideos};
 });

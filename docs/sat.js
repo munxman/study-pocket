@@ -38,7 +38,41 @@
   if(candidate?.repeat&&!continueNow){unavailable='';pending=candidate;sessionId=null;help=false;address();draw();}else if(candidate)begin(candidate);else{pending=null;unavailable='Selle osa salvestus või küsimused vajavad kontrollimist. Varasem töö jääb alles. Võid proovida teist SAT-i osa või vaadata „Minu töö ja varukoopia”.';draw();}
   return !!candidate;
  }
- function support(v){return '<section class="video-support"><h2>Üks seos</h2><p lang="en">'+esc(v.gist)+'</p>'+(v.termsEt?'<p>'+esc(v.termsEt)+'</p>':'')+'<p><a class="backup-secondary" href="'+esc(v.url)+'" target="_blank" rel="noopener noreferrer" data-video-open>Soovi korral vaatan videot</a></p><p class="backup-muted">Video vajab internetti. Siinne selgitus ja ülesanne töötavad ka allalaaditud õppepakis.</p></section>';}
+ function modelTask(q){
+  return q.id==='sat-linear-model-later'||q.practiceFacet==='linear_model_from_two_points';
+ }
+ function modelExample(){
+  return '<h2>Üks teine näide</h2>'+
+   '<table class="sat-model-example"><caption>Rattalaenutus</caption><thead><tr><th scope="col">Aeg</th><th scope="col">Koguhind</th></tr></thead>'+
+   '<tbody><tr><th scope="row">1 tund</th><td>7 €</td></tr><tr><th scope="row">4 tundi</th><td>19 €</td></tr></tbody></table>'+
+   '<p><strong>Muutus tunnis.</strong> Kolme lisatunniga kasvas hind 12 €. Üks lisatund maksab 12 ÷ 3 = 4 €.</p>'+
+   '<p><strong>Algväärtus.</strong> Mine esimesest reast üks tund tagasi. Algtasu on 7 − 4 = 3 €.</p>'+
+   '<p>Seega on hind 3 + 4 × tundide arv. Proovi mõlemat rida. Kas saad 7 € ja 19 €?</p>'+
+   '<p>Vaata nüüd oma ülesannet. Kas väärtus suureneb või väheneb?</p>';
+ }
+ function modelCheck(q,a){
+  if(!modelTask(q))return '';
+  const tank=q.practiceFacet==='linear_model_from_two_points';
+  const hints=tank?[
+   '46 liitrit mõõdeti teisel minutil. Algkoguse leidmiseks liigu kaks minutit tagasi.',
+   'Kui vesi voolab välja, peab kogus aja jooksul vähenema.',
+   '18 liitrit on koguse muutuse suurus ja 3 minutit on ajavahe. Jaga need, et leida muutus minutis.',
+   ''
+  ]:[
+   '18 € on tasu nulli tunni korral. Tunnitasu leidmiseks arvesta ainult hinna muutust.',
+   'Kolme tunni hind sisaldab ka algtasu. Mis jääb alles, kui selle maha arvad?',
+   '',
+   '42 € on kolme tunni koguhind. Arv 3 näitab tunde.'
+  ];
+  const check=tank?'Kahe minuti järel on 58 − 6 × 2 = 46 l. Viie minuti järel on 58 − 6 × 5 = 28 l.':
+   'Nulli tunni eest tuleb tasuda 18 €. Kolme tunni eest tuleb tasuda 18 + 8 × 3 = 42 €.';
+  return '<div class="sat-model-check">'+(!a.correct?'<p>Valisid <strong>'+esc(q.options[a.selected])+'</strong>. '+esc(hints[a.selected])+'</p>':'')+
+   '<p><strong>Kontrolli mõlemat väärtust.</strong> '+check+'</p></div>';
+ }
+ function support(v,q){
+  const example=modelTask(q)?modelExample():'<h2>Üks seos</h2><p lang="en">'+esc(v.gist)+'</p>'+(v.termsEt?'<p>'+esc(v.termsEt)+'</p>':'');
+  return '<section class="video-support">'+example+'<p><a class="backup-secondary" href="'+esc(v.url)+'" target="_blank" rel="noopener noreferrer" data-video-open>Soovi korral vaatan videot</a></p><p class="backup-muted">Video vajab internetti. Siinne selgitus ja ülesanne töötavad ka allalaaditud õppepakis.</p></section>';
+ }
  function officialInvitation(){
   if(officialHidden||!window.SatOfficial||!window.MedicalPlan||!window.OfficialPractice?.satSuggestion)return '';
   const prefs=officialPrefs();if(!prefs)return '';
@@ -63,9 +97,9 @@
     const route=window.MedicalNext?.choose(store,E.MODULE_ID,state);
     const change=route&&!route.href.startsWith('./sat.html')&&route.href!=='./index.html'?'<p><a class="backup-secondary" href="'+esc(route.href)+'">'+esc(route.label)+'</a></p>':'';
     const encouragement=window.StudyEncouragement?.render({key:'video:'+a.id,module:'video',state,session:a,bank:B,lang:'et'})||'';
-    body+='<section class="backup-card"><h2>'+(a.correct?'See vastus on õige.':'Vaatame mõtte läbi.')+'</h2><p lang="en">'+esc(q.explanation)+'</p>'+(window.QuestionFocus?.render('video',q)||'')+'<p class="backup-muted">'+(a.delayedProbe?'Hilisem iseseisev vastus.':a.independent?'Vastasid enne selle ülesande abi avamist.':'Vastasid pärast abi avamist — see on toetatud harjutus.')+' '+(a.repeatedQuestion?'See oli tuttava küsimuse kordus.':'See oli selle küsimuse esimene salvestatud vastus.')+'</p><p>'+(a.correct&&a.confidence==='sure'?'Hilisem teistsugune ülesanne aitab kontrollida, kas oskad seost uuesti kasutada.':'See oskus jääb hilisemaks harjutamiseks. Praegu võid proovida teist mõtet või lõpetada.')+'</p><button class="backup-primary" data-action="next">Jätkan järgmise SAT-i ülesandega</button>'+change+'<p><button class="backup-secondary" data-section="maths">Valin matemaatika</button> <button class="backup-secondary" data-section="english">Valin inglise keele</button></p><p><a class="backup-secondary" href="./index.html">Peatun praegu</a></p></section>'+encouragement+'<button class="backup-secondary" data-action="help">'+(help?'Peidan lisaselgituse':'Soovin veel selgitust või videot')+'</button>'+(help?support(v):'')+officialInvitation()+footer();
+    body+='<section class="backup-card"><h2>'+(a.correct?'See vastus on õige.':'Vaatame mõtte läbi.')+'</h2><p lang="en">'+esc(q.explanation)+'</p>'+modelCheck(q,a)+(window.QuestionFocus?.render('video',q)||'')+'<p class="backup-muted">'+(a.delayedProbe?'Hilisem iseseisev vastus.':a.independent?'Vastasid enne selle ülesande abi avamist.':'Vastasid pärast abi avamist — see on toetatud harjutus.')+' '+(a.repeatedQuestion?'See oli tuttava küsimuse kordus.':'See oli selle küsimuse esimene salvestatud vastus.')+'</p><p>'+(a.correct&&a.confidence==='sure'?'Hilisem teistsugune ülesanne aitab kontrollida, kas oskad seost uuesti kasutada.':'See oskus jääb hilisemaks harjutamiseks. Praegu võid proovida teist mõtet või lõpetada.')+'</p><button class="backup-primary" data-action="next">Jätkan järgmise SAT-i ülesandega</button>'+change+'<p><button class="backup-secondary" data-section="maths">Valin matemaatika</button> <button class="backup-secondary" data-section="english">Valin inglise keele</button></p><p><a class="backup-secondary" href="./index.html">Peatun praegu</a></p></section>'+encouragement+'<button class="backup-secondary" data-action="help">'+(help?'Peidan lisaselgituse':modelTask(q)?'Näita näidet tabeliga':'Soovin veel selgitust või videot')+'</button>'+(help?support(v,q):'')+officialInvitation()+footer();
    }else{
-    body+='<p>'+(a.delayedEligibleAtStart?'Proovi kõigepealt meenutada.':'Proovi kõigepealt oma mõtet.')+' Kui vajad abi, võid selgituse kohe avada.</p>'+(a.repeatedQuestion?'<p class="backup-muted">See on varem vastatud küsimuse kordus.</p>':E.isPracticeQuestion(B,a)?'<p class="backup-muted">Uus ülesanne selle SAT-i teema harjutamiseks.</p>':'')+'<section class="backup-card"><h2 class="video-question" lang="en">'+esc(q.prompt)+'</h2><form id="sat-answer"><fieldset class="quant-options"><legend>Vali vastus</legend>'+q.options.map((o,i)=>'<label class="quant-option"><input type="radio" name="choice" value="'+i+'"'+(a.selected===i?' checked':'')+'><span lang="en">'+esc(o)+'</span></label>').join('')+'</fieldset><fieldset class="quant-options"><legend>Kui kindel oled?</legend>'+[['sure','Üsna kindel'],['unsure','Pole veel kindel']].map(([id,label])=>'<label><input type="radio" name="confidence" value="'+id+'"'+(a.confidence===id?' checked':'')+'> '+label+'</label> ').join('')+'</fieldset><button class="backup-primary" type="submit">Kontrollin mõtet</button></form><p><button class="backup-secondary" data-action="help">'+(help?'Peidan selgituse':'Soovin selgitust või videot')+'</button></p>'+(help?support(v):'')+'<p><a href="./index.html">Peatun praegu · vastusevalik jääb alles</a></p></section><p><button class="backup-secondary" data-section="'+other+'">Valin praegu '+(other==='maths'?'matemaatika':'inglise keele')+'</button></p>'+footer();
+    body+='<p>'+(a.delayedEligibleAtStart?'Proovi kõigepealt meenutada.':'Proovi kõigepealt oma mõtet.')+' Kui vajad abi, võid selgituse kohe avada.</p>'+(a.repeatedQuestion?'<p class="backup-muted">See on varem vastatud küsimuse kordus.</p>':E.isPracticeQuestion(B,a)?'<p class="backup-muted">Uus ülesanne selle SAT-i teema harjutamiseks.</p>':'')+'<section class="backup-card"><h2 class="video-question" lang="en">'+esc(q.prompt)+'</h2><form id="sat-answer"><fieldset class="quant-options"><legend>Vali vastus</legend>'+q.options.map((o,i)=>'<label class="quant-option"><input type="radio" name="choice" value="'+i+'"'+(a.selected===i?' checked':'')+'><span lang="en">'+esc(o)+'</span></label>').join('')+'</fieldset><fieldset class="quant-options"><legend>Kui kindel oled?</legend>'+[['sure','Üsna kindel'],['unsure','Pole veel kindel']].map(([id,label])=>'<label><input type="radio" name="confidence" value="'+id+'"'+(a.confidence===id?' checked':'')+'> '+label+'</label> ').join('')+'</fieldset><button class="backup-primary" type="submit">Kontrollin mõtet</button></form><p><button class="backup-secondary" data-action="help">'+(help?'Peidan selgituse':modelTask(q)?'Näita näidet tabeliga':'Soovin selgitust või videot')+'</button></p>'+(help?support(v,q):'')+'<p><a href="./index.html">Peatun praegu · vastusevalik jääb alles</a></p></section><p><button class="backup-secondary" data-section="'+other+'">Valin praegu '+(other==='maths'?'matemaatika':'inglise keele')+'</button></p>'+footer();
    }
   }
   main.innerHTML='<p class="video-save-error" role="alert">'+esc([error,exposureError,officialError].filter(Boolean).join(' '))+'</p>'+(!navigator.onLine?'<p role="status">Oled võrguühenduseta. Allalaaditud küsimus ja selgitus töötavad; video vajab internetti.</p>':'')+body;

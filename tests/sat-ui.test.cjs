@@ -440,3 +440,76 @@ test('only a fresh saved SAT completion signals the existing greeting and next p
  assert.match(failed.main.innerHTML,/Salvestamine ei õnnestunud/);
  assert.equal(events.length,1);
 });
+
+function modelMiss(){
+  const s=E.fresh(),id='sat-linear-model';
+  completed(s,id,NOW-7*E.DAY);
+  const a=E.start(s,B,NOW-3*E.DAY,id);
+  assert.equal(a.questionIndex,1);
+  E.expose(s,'gist',a.startedAt+1);
+  a.selected=0;a.confidence='sure';
+  E.submit(s,B,a.startedAt+2);
+  E.expose(s,'explanation',a.startedAt+3);
+  return s;
+}
+test('SAT direct, Math and ordinary entry offer the fresh two-point problem unaided and check both observations after submission',()=>{
+  for(const search of ['','?section=maths','?topic=sat-linear-model']){
+    const s=modelMiss(),h=screen({search,initial:{[E.MODULE_ID]:s}});
+    assert.equal(h.active().questionIndex,3);
+    assert.equal(h.active().assisted,false);
+    assert.match(h.main.innerHTML,/tank drains/i);
+    assert.doesNotMatch(h.main.innerHTML,/sat-model-example|sat-model-check|Rattalaenutus|video-support/);
+    answer(h);
+    assert.equal(h.active().independent,true);
+    assert.equal(h.active().delayedProbe,false);
+    assert.deepEqual(h.state().sessions.slice(0,2),s.sessions);
+    assert.match(h.main.innerHTML,/sat-model-check/);
+    assert.match(h.main.innerHTML,/58 − 6 × 2 = 46 l/);
+    assert.match(h.main.innerHTML,/58 − 6 × 5 = 28 l/);
+    h.click('data-action','help');
+    assert.equal(h.active().assisted,false);
+    assert.equal(h.active().independent,true);
+    assert.match(h.main.innerHTML,/data-action="next"/);
+    h.click('data-action','next');
+    assert.equal(M.getSection(h.active().videoId),'english');
+  }
+});
+test('two-row example is opt-in, uses other numbers offline and retains the draft and support status on resume',()=>{
+  const h=screen({initial:{[E.MODULE_ID]:modelMiss()},online:false});
+  h.change('choice',0);h.change('confidence','unsure');
+  h.click('data-action','help');
+  const body=h.main.innerHTML;
+  assert.match(body,/Näita|Peidan selgituse/);
+  const table=body.match(/<table class="sat-model-example">[\s\S]*?<\/table>/)[0];
+  assert.equal(table.match(/<th scope="row">/g).length,2);
+  assert.match(table,/Rattalaenutus/);
+  assert.match(table,/7 €/);assert.match(table,/19 €/);
+  assert.doesNotMatch(body.split('<section class="video-support">')[1].split('</section>')[0],/46|28|58/);
+  assert.equal(h.active().assisted,true);
+  assert.equal(h.active().exposures[0].kind,'gist');
+  h.click('data-action','help');
+  assert.doesNotMatch(h.main.innerHTML,/sat-model-example/);
+  const resumed=screen({search:'?topic=sat-linear-model',initial:Object.fromEntries(h.rows)});
+  assert.equal(resumed.active().id,h.active().id);
+  assert.equal(resumed.active().selected,0);
+  assert.equal(resumed.active().confidence,'unsure');
+  resumed.submit();
+  assert.equal(resumed.active().independent,false);
+  assert.equal(resumed.active().delayedProbe,false);
+  assert.equal(resumed.active().correct,false);
+  assert.match(resumed.main.innerHTML,/46 liitrit mõõdeti teisel minutil/);
+  assert.match(resumed.main.innerHTML,/data-action="next"/);
+  assert.match(resumed.main.innerHTML,/Peatun praegu/);
+});
+test('saved work takes precedence over a direct request for linear model practice and completed models receive relevant feedback',()=>{
+  const s=modelMiss();
+  const old=screen({search:'?session='+s.sessions[1].id,initial:{[E.MODULE_ID]:s}});
+  assert.match(old.main.innerHTML,/18 € on tasu nulli tunni korral/);
+  assert.match(old.main.innerHTML,/18 \+ 8 × 3 = 42 €/);
+  const pending=E.start(s,B,NOW-1000,'sat-inferences');
+  pending.selected=2;
+  const h=screen({search:'?topic=sat-linear-model',initial:{[E.MODULE_ID]:s}});
+  assert.equal(h.active().id,pending.id);
+  assert.equal(h.active().selected,2);
+  assert.equal(h.state().sessions.length,s.sessions.length);
+});

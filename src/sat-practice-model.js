@@ -71,7 +71,8 @@
       const freshPractice = !!history.length && !due &&
         E.isPracticeQuestion(bank, {videoId, questionIndex: nextIndex}) &&
         !history.some(a => a.questionIndex === nextIndex);
-      return {videoId, order, pending, history, unresolved, due, freshPractice, dueAt: card?.due || 0};
+      const modelFollowup = E.modelFollowupIndex(state, byId.get(videoId), now) === nextIndex;
+      return {videoId, order, pending, history, unresolved, due, freshPractice, modelFollowup, dueAt: card?.due || 0};
     }).filter(Boolean);
     const result = (item, reason, repeat = false) => item ? {
       videoId: item.videoId, section: getSection(item.videoId), reason, repeat, resume: !!item.pending,
@@ -81,6 +82,12 @@
       Number(b.pending.id === state?.activeId) - Number(a.pending.id === state?.activeId) ||
       a.pending.startedAt - b.pending.startedAt || a.order - b.order);
     if (pending.length) return result(pending[0], 'resume');
+    // One new application after a model-building miss. Keep explicit section
+    // choices and all drafts first. Once used, resume the ordinary rotation.
+    const followup = candidates.find(x => x.modelFollowup);
+    if (followup && (auto || followup.due || preferred.includes(followup.videoId) || !preferred.length)) {
+      return result(followup, 'weak-practice');
+    }
     // Alternation is a preference, not a gate. If one section has no safely
     // usable record, automatic navigation can still offer the other section.
     let inSection = candidates.filter(x => getSection(x.videoId) === section);
