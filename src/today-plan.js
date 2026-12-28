@@ -183,7 +183,11 @@ if(typeof window!=='undefined'&&window.document){(()=>{
    if(plan.focus){
     const practice=element('a','Pikemad IELTS-i proovid ja kõik neli oskust','home-practice');practice.href='./ielts.html#practice';extra.append(practice);
    }
-   const official=window.OfficialPractice?.suggest(modules,now,{model:window.MedicalPlan,bank,prefs:planPrefs,officialModel:window.SatOfficial,focus:plan.focus})||(!window.OfficialPractice&&!plan.focus&&plan.sat?{...plan.sat,id:'sat',action:'Vaata ametlikku SAT-i proovi',note:plan.sat.deviceNote}:null);
+   // Once installed, the January guide replaces only the optional weekly
+   // invitation. Older cached builds continue to use their existing fallback.
+   const january=window.BaselineHome?.active(window.MedicalPlan.day(now));
+   if(window.BaselineHome)window.dispatchEvent(new Event('baseline-refresh'));
+   const official=january?null:window.OfficialPractice?.suggest(modules,now,{model:window.MedicalPlan,bank,prefs:planPrefs,officialModel:window.SatOfficial,focus:plan.focus})||(!window.OfficialPractice&&!plan.focus&&plan.sat?{...plan.sat,id:'sat',action:'Vaata ametlikku SAT-i proovi',note:plan.sat.deviceNote}:null);
    if(official){const box=element('details',null,'today-sat-baseline'),title=element('summary',official.title),reason=element('p',official.reason),note=element('p',official.note,'backup-muted'),link=element('a',official.action,'backup-secondary');link.href=official.href;if(!official.local){link.target='_blank';link.rel='noopener noreferrer';}box.append(title,reason,note,link);
     if(official.deviceHref){const devices=element('a','Milline seade sobib?');devices.href=official.deviceHref;devices.target='_blank';devices.rel='noopener noreferrer';box.append(devices);}
     if(official.answersHref){const details=element('details',null,'home-official-answers'),summary=element('summary','Pärast lahendamist: vastused'),answers=element('a','Võrdlen TÜ vastustega');answers.href=official.answersHref;answers.target='_blank';answers.rel='noopener noreferrer';details.append(summary,answers);box.append(details);}
@@ -221,6 +225,6 @@ if(typeof window!=='undefined'&&window.document){(()=>{
  function ready(){draw();for(const key of window.BackupModel?.keys||[])window.StudySync?.subscribe(key,draw);}
  if(window.BackupStore)ready();else window.addEventListener('backup-ready',ready,{once:true});window.addEventListener('backup-changed',draw);
  window.addEventListener('paired-work-received',draw);
- window.addEventListener('storage',event=>{if(event.key?.startsWith('study-science:v1:')||event.key===planKey||event.key===feedbackNoticeKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
+ window.addEventListener('storage',event=>{if(event.key?.startsWith('study-science:v1:')||event.key?.startsWith('opitasku-practice-log:')||event.key===window.PracticeLog?.connection||event.key===planKey||event.key===feedbackNoticeKey||event.key===window.IELTSImprovementModel?.KEY)draw();});window.addEventListener('pageshow',draw);
  document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)draw();});
 })();}

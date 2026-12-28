@@ -55,3 +55,16 @@
 .pocket-home #science-home {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;color:#0c5748;font-size:.95rem;font-weight:650;text-decoration:none;border-top:1px solid #d6e1d8}
 .pocket-home #science-home:after {content:"→";font-size:1.15rem}
 .pocket-home #science-home:is(:focus-visible,:hover) {text-decoration:underline}
+#exam-summary .exam-summary-next,#baseline-summary .baseline-hint {display:block; font-size:.92rem; font-weight:500; color:#34695a; padding-inline-start:1rem}
+#baseline-guide {overflow-wrap:anywhere; line-height:1.45}
+#baseline-content {padding:0 0 10px 0}
+#baseline-content p {margin:8px 0}
+#baseline-content a,#baseline-content button {font:600 .94rem/1.35 system-ui; min-height:44px; padding:9px 5px; background:none; border:0; color:#175448; box-sizing:border-box; display:flex; align-items:center; max-width:100%; text-underline-offset:3px; cursor:pointer}
+#baseline-content .baseline-action {display:flex; justify-content:center; padding:11px 12px; margin:4px 0 12px; border-radius:12px; background:#e2f1e7; color:#104638; text-align:center; text-decoration:none}
+#baseline-content .baseline-picker {display:flex; flex-wrap:wrap; gap:4px; background:#eff4ed; padding:3px; border-radius:14px; margin:0 0 12px}
+#baseline-content .baseline-picker button {flex:1 1 4.5rem; justify-content:center; border-radius:11px}
+#baseline-content button[aria-pressed=true] {background:#15584a; color:white}
+#baseline-content .baseline-controls {display:flex; gap:0 10px; flex-wrap:wrap; border-top:1px solid #d6e1d8}
+#baseline-content .baseline-controls button {font-size:.875rem; font-weight:500; text-decoration:underline; text-align:left}
+#baseline-content .backup-muted:empty {display:none}
+.pocket-home .home-library:not([open]) #baseline-library {display:none}

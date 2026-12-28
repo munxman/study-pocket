@@ -18,6 +18,28 @@
     const time = Date.parse(day + 'T00:00:00Z');
     return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day ? time / DAY : NaN;
   }
+  function shortDate(date) {
+    const [, month, day] = date.split('-').map(Number);
+    return day + '. ' + months[month - 1];
+  }
+  // Only entries with an explicit home label can become a calendar hint.
+  // The detailed calendar also covers administrative and conditional dates.
+  function notices(dates, today, now) {
+    return dates.filter(d => d?.homeLabel && d.status === 'confirmed' &&
+      serial(d.date) >= serial(today) && (!d.closesAt || now < Date.parse(d.closesAt)))
+      .sort((a,b) => (a.startsOn || a.date).localeCompare(b.startsOn || b.date));
+  }
+  function summaryText(today, rows, hidden) {
+    if (hidden) return '';
+    const row = rows.find(d => d.status === 'confirmed');
+    if (!row || serial(row.startsOn || row.date) - serial(today) > 42) return '';
+    if (row.prepareBy && today <= row.prepareBy) {
+      return shortDate(row.prepareBy) + ' · San Raffaele dokumendid (soovitus)';
+    }
+    const date = row.startsOn ? row.label.replace(/ \d{4}$/, '') : shortDate(row.date);
+    const label = row.homeLabel || row.title;
+    return date + ' · ' + label + (row.kind === 'option' ? ' (valikuline)' : '');
+  }
   function calendar(today, dates, focus, confirmedDay, hidden) {
     const current = serial(today);
     const list = dates.filter(d => d?.kind === 'exam' && d.status === 'confirmed' &&
@@ -28,10 +50,7 @@
     }
     const items = list.map(d => ({...d, left:serial(d.date) - current})).filter(d => d.left >= 0)
       .sort((a,b) => a.left - b.left);
-    for (const d of items) {
-      const [, month, day] = d.date.split('-').map(Number);
-      d.short = day + '. ' + months[month - 1];
-    }
+    for (const d of items) d.short = shortDate(d.date);
     const next = items.find(d => d.status === 'confirmed');
     // Far-off exams live in the folded list. Never count down to a guess.
     if (hidden || !next || next.left > 42) return {items, line:''};
@@ -59,10 +78,10 @@
       } catch { memory.set(key, value); }
       refresh();
     }
-    let previousDay;
+    let previousDay, previousNoticeCount;
     function refresh() {
       try {
-        const today = plan.day(Date.now());
+        const now = Date.now(), today = plan.day(now);
         const hidden = read(HIDDEN) === '1';
         const {items, line, next} = calendar(today, dates, focus, read(IELTS), hidden);
         const title = target.querySelector('h2');
@@ -78,14 +97,25 @@
             : line;
         } else hint?.remove();
         list.replaceChildren();
-        // Optional registration windows belong in the folded list only.
-        // Never feed them to the learner's confirmed-exam countdown.
-        const options = dates.filter(d => d?.kind === 'option' && d.status === 'confirmed' &&
-          d.homeLabel && serial(d.date) >= serial(today));
-        const rows = [...items, ...options].sort((a,b) => a.date.localeCompare(b.date));
+        // Keep a single folded calendar. A date shown here never promotes a
+        // registration option to an exam countdown in the study card.
+        const options = notices(dates, today, now);
+        const rows = [...items, ...options.slice(0, 4)].sort((a,b) => (a.startsOn || a.date).localeCompare(b.startsOn || b.date));
+        const summary = byId('exam-summary');
+        if (summary) {
+          const text = summaryText(today, rows, hidden);
+          summary.replaceChildren();
+          summary.textContent = text ? 'Järgmine oluline kuupäev' : 'Eksamikuupäevad';
+          if (text) {
+            const sub = doc.createElement('span');
+            sub.className = 'exam-summary-next';
+            sub.textContent = text;
+            summary.append(sub);
+          }
+        }
         for (const d of rows) {
           const row = doc.createElement('li');
-          if (d.kind === 'option') {
+          if (d.homeLabel) {
             const link = doc.createElement('a');
             link.href = './exam-plan.html#date-' + encodeURIComponent(d.id);
             link.textContent = d.homeLabel + ' · ' + d.label;
@@ -108,6 +138,7 @@
         note.textContent = memory.size ? 'Valik kehtib praegu ainult sellel lehel.' : original;
         panel.hidden = !rows.length;
         previousDay = today;
+        previousNoticeCount = options.length;
       } catch { /* Study links and the recommendation always work independently. */ }
     }
     visible.addEventListener('change', () => change(HIDDEN, visible.checked ? '0' : '1'));
@@ -122,10 +153,12 @@
     doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refresh(); });
     // Refresh only the calendar on a long-open home page. Never redraw a task.
     root.setInterval(() => {
-      if (!doc.hidden && plan.day(Date.now()) !== previousDay) refresh();
+      if (doc.hidden) return;
+      const now = Date.now(), today = plan.day(now);
+      if (today !== previousDay || notices(dates, today, now).length !== previousNoticeCount) refresh();
     }, 60000);
     refresh();
     return {refresh};
   }
-  return {calendar, install};
+  return {calendar, notices, summaryText, install};
 });

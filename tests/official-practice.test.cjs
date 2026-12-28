@@ -74,7 +74,8 @@ test('winter rotates a single external option by Tallinn day, respecting choice 
   assert.equal(show(date,{officialUntil:Date.parse(date)+1}),null);
  }
  const review=S.markTestDone({},Date.parse('2027-01-17'));
- assert.equal(show('2027-01-18',review).stage,'review');
+ assert.equal(show('2027-01-18',review).id,'imat','a SAT review cannot preempt a whole winter rotation');
+ assert.equal(show('2027-02-01',review).stage,'review');
  const html=E.renderOfficial(O.resources);
  assert.match(html,/õiged vastused alati samal kohal/);
  assert.match(html,/segatud/);

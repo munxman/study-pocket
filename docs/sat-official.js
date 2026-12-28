@@ -7,7 +7,7 @@
  const exits='<nav class="sat-official-links" aria-label="Jätka lühiharjutustega"><a href="./sat.html">Lühike SAT-i ülesanne</a><a href="./ielts.html?guided=1">IELTS</a><a href="./quant.html?subject=chemistry&from=plan">Keemia</a><a href="./imat.html?guided=8">Bioloogia</a><a href="./index.html">Peatun praegu</a></nav>';
  const privacy='<p class="backup-muted">Valikud jäävad sellesse brauserisse; tulemust ei loeta College Boardist automaatselt. Pildilt loetud ülevaade või sinu teemavalik ei ole kontrollitud testitulemus. Skoori ega vastuseid siia sisestama ei pea.</p>';
  let prefs={},error='',message='',editing=false,selection=['',''];
- let reading=false,progress='',importError='',generation=0,controller=null;
+ let logged=false,reading=false,progress='',importError='',generation=0,controller=null;
  function read(){const raw=window.localStorage.getItem(M.PREF_KEY);if(!raw)return {};const p=JSON.parse(raw);if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Invalid preferences');return p;}
  try{prefs=read();}catch{error='Selle brauseri valikuid ei saanud lugeda. Neid ei kirjutata üle; õppimise ja ametlike proovide lingid töötavad edasi.';}
  function selected(){const r=M.getReview(prefs,Date.now());selection=[r?.topicIds[0]||'',r?.topicIds[1]||''];}
@@ -33,10 +33,12 @@
     (active?'Taastan tavapärase soovituse':'Soovin sagedamini loodusaineid')+'</button></details>';
  }
  function draw(){
-  const stage=M.stage(prefs,Date.now()),review=M.getReview(prefs,Date.now());
+  const now=Date.now(), saved=window.BaselineGuide?.logged(window,now).sat;
+  const previous=M.stage(prefs,now),stage=previous==='test'&&saved?'review':previous,review=M.getReview(prefs,now);
+  logged=!!saved;
   let body='<h1>SAT · Bluebook</h1>'+
     (stage==='test'?'<a class="sat-jump" href="#sat-upload-title">Tulemus juba olemas? Lisa ekraanipilt ↓</a>':'');
-  if(stage==='test')body+='<section class="backup-card"><h2>1. Vali täispikk proov</h2><p><strong>Bluebook on College Boardi ametlik äpp SAT-i täisprooviks.</strong> Vaja on toetatud Windowsi või Maci arvutit, iPadi või kooli hallatavat Chromebooki. iPhone selle täisproovi jaoks ei sobi. <a href="./sat.html">Telefonis proovin üht ülesannet</a>.</p><p>Paigalda Bluebook ja logi sisse College Boardi kontoga. Vali test, mida sa pole veel lahendanud ega läbi vaadanud. Hoia teine selline test hilisemaks võrdluseks.</p>'+link(TEST,'Ava ametlik Bluebooki proov',true)+'<p>'+link(DEVICES,'Kontrollin toetatud seadmeid')+'</p><p>Kui oled proovi juba teinud, saad kohe liikuda tulemuste juurde või lisada allpool tulemuse ekraanipildi.</p><button class="backup-secondary" data-action="done">Olen proovi teinud</button></section>';
+  if(stage==='test')body+='<section class="backup-card"><h2>1. Vali täispikk proov</h2><p><strong>Bluebook on College Boardi ametlik äpp SAT-i täisprooviks.</strong> Vaja on toetatud Windowsi või Maci arvutit, iPadi või kooli hallatavat Chromebooki. iPhone selle täisproovi jaoks ei sobi. <a href="./sat.html">Telefonis proovin üht ülesannet</a>.</p><p>Paigalda Bluebook ja logi sisse College Boardi kontoga. Vali „Practice and Prepare” → „Full-Length Practice” ja sealt SAT, mida sa pole veel lahendanud ega läbi vaadanud. Koos 10-minutilise pausiga kulub umbes 2 tundi ja 24 minutit. Hoia teine selline test hilisemaks võrdluseks.</p>'+link(TEST,'Ava ametlik Bluebooki proov',true)+'<p>'+link(DEVICES,'Kontrollin toetatud seadmeid')+'</p><p>Kui oled proovi juba teinud, saad kohe liikuda tulemuste juurde või lisada allpool tulemuse ekraanipildi.</p><button class="backup-secondary" data-action="done">Olen proovi teinud</button></section>';
   if(stage==='targets'&&review&&!editing)body+=targets(review);
   if(stage==='review'||editing)body+='<section class="backup-card"><h2>2. Tulemusest järgmise harjutuseni</h2><p>Ava My Practice’is oma Bluebooki tulemus ja lisa allpool teemade ülevaate ekraanipilt. Äpp valib lühikese kontrolli sinu eest. „Get Tailored Practice” pakub sinu tegeliku proovitulemusega seotud ametlikke harjutusi. Õpitasku sinu College Boardi kontot ega vastuseid ei loe.</p>'+link(RESULTS,'Ava My Practice · tulemused',true)+'</section>';
   if(review&&!editing&&Date.now()-review.reviewedAt>=21*86400000){
@@ -44,7 +46,7 @@
   }
   body+=upload()+balance(stage,Date.now());
   if(stage!=='targets'||editing)body+=form();
-  body+=privacy+'<p><a class="sat-jump" href="./practice-log.html?exam=sat">Panen Bluebooki punktid kirja</a></p><section aria-label="Ametlikud SAT-i lingid"><h2>Ametlik proov ja tulemused</h2>'+link(TEST,'Bluebook · täispikk proov')+link(RESULTS,'My Practice · tulemused ja harjutused')+link(DEVICES,'Sobivad seadmed')+'</section><p><a href="./exam-plan.html">Minu eksamiplaan · Itaalia ja Tartu</a></p>'+exits;
+  body+=privacy+(saved?'<p><a class="sat-jump" href="./practice-log.html?exam=sat#history">Vaatan salvestatud proove</a></p>':'<p><a class="sat-jump" href="./practice-log.html?exam=sat&amp;baseline=sat">Panen Bluebooki punktid kirja</a></p>')+'<section aria-label="Ametlikud SAT-i lingid"><h2>Ametlik proov ja tulemused</h2>'+link(TEST,'Bluebook · täispikk proov')+link(RESULTS,'My Practice · tulemused ja harjutused')+link(DEVICES,'Sobivad seadmed')+'</section><p><a href="./exam-plan.html">Minu eksamiplaan · Itaalia ja Tartu</a></p>'+exits;
   main.innerHTML='<p role="alert">'+esc(error)+'</p><p role="status">'+esc(message)+'</p>'+(!navigator.onLine?'<p role="status">Oled võrguühenduseta. Salvestatud valikud ja lühiharjutused töötavad edasi; esimest korda pildi lugemiseks ning College Boardi lehtedeks vajad internetti.</p>':'')+body;
  }
  function cancelReading(){generation++;controller?.abort();controller=null;reading=false;progress='';}
@@ -93,6 +95,13 @@
  window.addEventListener('pagehide',cancelReading);
  function refresh(){cancelReading();try{prefs=read();selected();error='';}catch{error='Selle brauseri valikuid ei saanud lugeda. Neid ei kirjutata üle; õppimise lingid töötavad edasi.';}draw();}
  window.addEventListener('pageshow',refresh);
- window.addEventListener('storage',e=>{if(e.key===M.PREF_KEY||e.key===null)refresh();});
+ function checkLog(){
+  if(!reading&&!editing&&!selection.some(Boolean)&&logged!==!!window.BaselineGuide?.logged(window,Date.now()).sat)draw();
+ }
+ window.addEventListener('paired-work-received',checkLog);
+ window.addEventListener('storage',e=>{
+  if(e.key===M.PREF_KEY||e.key===null)refresh();
+  else if(e.key===window.PracticeLog?.connection||e.key?.startsWith('opitasku-practice-log:'))checkLog();
+ });
  window.addEventListener('online',draw);window.addEventListener('offline',draw);draw();
 })();

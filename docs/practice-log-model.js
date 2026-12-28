@@ -194,7 +194,9 @@
       }
       return {newCount:add.length,existing:valid.length-add.length,rejected,counts,confirm};
     }
-    return {save,list,guard,exportFile,preview,paired:start!== 'opitasku-practice-log:v1:local:'};
+    // Navigation preferences are isolated like the log, outside the result keyspace.
+    const guidanceKey='opitasku-january-guide:v1:'+start.slice('opitasku-practice-log:v1:'.length);
+    return {save,list,guard,exportFile,preview,guidanceKey,paired:start!== 'opitasku-practice-log:v1:local:'};
   }
   return {exams,extent,scopes,familiarity,gaps,normalize,summary,next,day,open,connection,fileLimit,stored};
 });

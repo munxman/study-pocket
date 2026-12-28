@@ -8,6 +8,13 @@
 .exam-plan-dates>li,.exam-plan-coverage>li{padding:14px 0;border-bottom:1px solid #d4e1dc;margin:0}
 .exam-plan-dates>li:last-child,.exam-plan-coverage>li:last-child{border:0}
 .exam-plan-dates p,.exam-plan-coverage p{margin:.4rem 0}
+.exam-plan-suggestion{padding:.75rem .9rem;background:#edf5ef;border-radius:12px;line-height:1.45;margin:1rem 0}
+.exam-plan-suggestion a{color:#095346;text-underline-offset:.2em}
+.exam-plan-suggestion p{margin:.3rem 0}
+.exam-plan-suggestion a:first-child{font-weight:650}
+.exam-plan-dates>li,#exam-dates{scroll-margin-top:1rem}
+.exam-plan-dates>li:target{background:#f0f7f2;border-radius:12px;padding-inline:.8rem}
+#exam-dates details>summary{box-sizing:border-box;min-height:44px;padding-block:12px;color:#0b5544}
 .exam-plan-date{font-weight:650}
 .exam-plan-coverage h3{font-size:1.05rem;line-height:1.5;margin:.4rem 0}
 .exam-plan-source,.exam-plan-dates small{font-size:.8rem}

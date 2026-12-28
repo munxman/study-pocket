@@ -85,3 +85,44 @@ test('Tartu science, interview, fresh intake and SAT releases retain separate me
  assert.match(E.render(C,[],'2027-07-09'),/8\. või 9\. juuli/);
  assert.doesNotMatch(E.render(C,[],'2027-07-10'),/8\. või 9\. juuli/);
 });
+
+test('school actions, family decisions, conditional requests and the official application dates are distinct',()=>{
+  const html=E.renderDates(C,'2026-12-29');
+  const current=html.split('<details>')[0];
+  assert.match(current,/15\. jaanuar 2027/);
+  assert.match(current,/Ainult eritingimuste taotlemisel/);
+  assert.match(current,/Sinu samm.*20\. jaanuar 2027.*EIS-is.*matemaatika.*IELTS-i tunnistus/);
+  assert.match(current,/1\.–10\. märts 2027.*19\. märtsil/);
+  assert.equal(current.match(/<li id="date-/g).length,2);
+  assert.match(html,/Kooli ülesanne.*1\. veebruar 2027/);
+  assert.match(html,/Otsustage kodus.*12\. veebruar 2027 kell 13.00.*Soovitus.*5\. veebruariks.*vähemalt viis päeva.*koolidokumendid läbi vaadanud/);
+  assert.match(html,/20\. veebruar 2027.*SAT ja San Raffaele teine voor.*6\. märts 2027/);
+  for(const date of ['11. märts 2027 kell 13.00','18. või 19. märts 2027','1. aprill 2027 kell 13.00','8. või 9. aprill 2027'])assert.ok(html.includes(date));
+  for(const key of ['satArrangements','stateRegistration','english','uniSrPortal','humanitas','milanIntake','paviaIntake'])assert.ok(html.includes(C.sources[key].url));
+  assert.doesNotMatch(E.renderDates(C,'2027-02-06'),/5\. veebruariks|date-school-certificate|date-harno-certificate|date-sat-arrangements/);
+  assert.match(E.renderDates(C,'2027-02-06'),/vähemalt viis päeva/);
+  assert.doesNotMatch(E.renderDates(C,'2027-04-10'),/Humanitas|San Raffaele/);
+});
+
+test('precise Italian deadlines expire in the plan and home on Tallinn time, even across daylight saving',()=>{
+  const home=require('../src/home-exams.js');
+  const cutoffs={ 'unisr-register':'2027-02-12T11:00:00Z','humanitas-register':'2027-03-11T11:00:00Z','humanitas-second-register':'2027-04-01T10:00:00Z' };
+  for (const [id,iso] of Object.entries(cutoffs)){
+    const at = Date.parse(iso),day=E.tallinnDay(at);
+    for(const now of [at-1,at,at+1]){
+      assert.equal(E.renderDates(C,day,now).includes('id="date-'+id+'"'),now<at);
+      assert.equal(home.notices(C.dates,day,now).some(d=>d.id===id),now<at);
+    }
+  }
+});
+
+test('calendar deep links open folded entries and fall back to current dates after expiry',()=>{
+  const panel={open:false};
+  const calls=[];
+  const doc={getElementById:id=>id==='date-humanitas-register'?{closest:()=>panel,scrollIntoView:()=>calls.push('date')}:id==='exam-dates'?{scrollIntoView:()=>calls.push('dates')}:null};
+  E.openDate(doc,'#date-humanitas-register');
+  assert.equal(panel.open,true);
+  E.openDate(doc,'#date-school-certificate');
+  E.openDate(doc,'#other');
+  assert.deepEqual(calls,['date','dates']);
+});

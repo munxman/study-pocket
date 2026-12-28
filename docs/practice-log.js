@@ -10,7 +10,9 @@
   for(const [k,v] of Object.entries(M.exams))exam.add(new Option(v.name,k));
   el('seen').append(...options(M.familiarity));
   el('gap').append(...options(M.gaps));
-  const requested=new URLSearchParams(location.search).get('exam');
+  const params=new URLSearchParams(location.search),requested=params.get('exam');
+  const pick=params.get('baseline');
+  const guided=requested==='sat'&&pick==='sat'||requested==='science'&&['chemistry','physics'].includes(pick);
   if(requested&&Object.hasOwn(M.exams,requested))exam.value=requested;
   const number=(id,label,hint)=>{
     const l=tag('label',label),input=document.createElement('input');
@@ -18,7 +20,7 @@
     l.append(input);return l;
   };
   const draft=new Map();
-  let active;
+  let active,initial=guided,showBoth=false;
   function showFields(){
     const area=el('parts'),focus=el('focus');
     if(active)draft.set(active,{inputs:Array.from(area.querySelectorAll('input'),i=>[i.id,i.value]),focus:focus.value,gap:el('gap').value,seen:el('seen').value,scope:el('scope').value,timed:el('timed').checked,date:el('date').value});
@@ -39,12 +41,41 @@
       }
     }
     const last=draft.get(active);
+    // Preselect only the form and subject. Timing, familiarity and results
+    // are always explicit. Changing forms restores the actual draft.
+    if(initial && !last){
+      initial=false;
+      el('scope').value=sat?'full':'subject';
+      el('seen').closest('details').open=true;
+    }
     el('date').max=M.day();el('date').value=last?.date??M.day();
-    el('scope').value=last?.scope||'part';el('timed').checked=last?.timed||false;
-    el('gap').value=last?.gap||'none';el('seen').value=last?.seen||'unknown';focus.value=last?.focus||'';
+    if(last)el('scope').value=last.scope;
+    el('timed').checked=last?.timed||false;
+    el('gap').value=last?.gap||'none';el('seen').value=last?.seen||'unknown';if(last)focus.value=last.focus;
     for(const [k,v] of last?.inputs||[])el(k).value=v;
+    showScope();
     error.textContent='';
   }
+  function showScope(){
+    const subject=active==='science'&&el('scope').value==='subject';
+    const guidedScience=active==='science'&&requested==='science'&&guided;
+    const isolate=guidedScience && !showBoth && el('scope').value!=='full';
+    const toggle=el('both-subjects');
+    toggle.hidden=!isolate;
+    for(const field of el('parts').querySelectorAll('fieldset')){
+      const id=field.querySelector('input').id.split('-')[0];
+      // Never hide or discard anything the learner has already typed.
+      field.hidden=isolate&&id!==pick&&![...field.querySelectorAll('input')].some(i=>i.value!=='');
+      if(!field.hidden&&id!==pick)toggle.hidden=true;
+    }
+    if(active==='science'){
+      el('format').textContent=subject?
+        'Loenda ülesandeid, mitte punkte. Kui tegid ainult osa või jõudsid 60 minutiga poole peale, vali „Üks osa või valik”.':
+        'Sisesta kontrollitud ülesannete arv, mitte punktid. Arvesta ka tühje vastuseid. Kui tulemus pole teada, võid selle hiljem lisada.';
+    }
+  }
+  el('scope').addEventListener('change',showScope);
+  el('both-subjects').addEventListener('click',()=>{showBoth=true;showScope();});
   function collect(){
     const results={};
     for(const k of Object.keys(M.exams[active].parts)){
@@ -95,11 +126,14 @@
     catch(err){error.textContent=err.message;return;}
     try{book.save(item,crypto.randomUUID());changed();}
     catch{error.textContent='Proovi ei saanud salvestada. Sinu sisestus on siin alles ja saad ikka edasi õppida.';return;}
-    draft.delete(active);active=null;showFields();form.hidden=true;
+    draft.delete(active);active=null;showBoth=true;showFields();form.hidden=true;
     const add=tag('button','Lisan veel ühe proovi');add.className='backup-secondary';add.type='button';
     add.addEventListener('click',()=>{form.hidden=false;saved.hidden=true;exam.focus();});
     saved.replaceChildren(tag('h2','Proov salvestatud'));report(saved,item);
     if(item.exam==='sat'&&item.focus)saved.append(tag('br',''),link('Valin teema tulemuse pildi järgi','./sat-official.html'));
+    if(item.exam==='science'||item.exam==='sat'){
+      saved.append(tag('p','Tulemus on sinu enda märgitud. Vali üks keeruline koht ja proovi seda enne selgituse vaatamist uuesti.'),link('Tagasi õppima','./index.html'));
+    }
     saved.append(tag('br',''),add);saved.hidden=false;saved.focus();list();
   });
   el('export').addEventListener('click',()=>{

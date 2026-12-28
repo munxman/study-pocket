@@ -11,7 +11,8 @@
  function satSuggestion(modules,now,{model,bank,prefs={},officialModel=root.SatOfficial}={}){
   if(!Number.isSafeInteger(now)||now<=0)return null;
   if([prefs.officialUntil,prefs.satUntil,prefs.official?.sat?.until].some(t=>Number.isSafeInteger(t)&&t>now))return null;
-  const stage=officialModel?.stage(prefs,now)||'test';
+  const prior=officialModel?.stage(prefs,now)||'test';
+  const stage=prior==='test'&&root.BaselineGuide?.logged(root,now).sat?'review':prior;
   const phase=model?.season?.(model.day(now));
   if(stage==='test'&&!['break','winter'].includes(phase?.id)&&!model?.satPrompt(modules,bank,now,prefs))return null;
   const base={...resources.find(r=>r.id==='sat'),href:'./sat-official.html',local:true,stage,deviceHref:undefined};
@@ -55,12 +56,18 @@
    if(phase.id==='italy'||(phase.id==='science'&&today>'2027-07-09'))return sample('imat');
    if(!['break','winter'].includes(phase.id))return null;
    const invitation=prefs.deferred?.sat>now?null:satSuggestion(modules,now,{model,bank,prefs,officialModel});
-   if(phase.id==='break'||invitation?.stage==='review')return invitation;
+   if(phase.id==='break')return invitation;
    // The optional invitation rotates independently of the short study step.
    // Use local calendar days. Never infer completion from an opened resource.
    const week=Math.floor((Date.parse(today)-Date.parse('2027-01-04'))/(7*DAY));
    const id=['sat','science','imat','academic'][week%4];
-   if(id!=='sat')return sample(id);
+   if(id!=='sat'){
+    if(id==='science'){
+     const saved=root.BaselineGuide?.logged(root,now);
+     if(saved?.chemistry&&saved?.physics)return null;
+    }
+    return sample(id);
+   }
    return invitation?.stage==='targets'?sample('academic'):invitation;
   }
   const sat=satSuggestion(modules,now,{model,bank,prefs,officialModel});

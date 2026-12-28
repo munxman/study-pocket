@@ -90,17 +90,47 @@ test('unavailable storage keeps hide effective in memory and needs no interventi
  assert.equal(install({document:{getElementById:()=>null}}),undefined);
 });
 
-test('optional dates live only in folded home information and disappear on expiry', () => {
+test('one quiet dated summary with at most four deadline links, no inferred booking or optional countdown', () => {
   const f = fixture();
   const links = () => f.nodes['exam-dates'].children.map(row => row.children[0]).filter(a => a.href);
-  f.root.today = '2026-12-22'; f.events.tick();
+  const ids = () => links().map(a=>a.href.replace('./exam-plan.html#date-',''));
+  const summary = () => f.nodes['exam-summary'].children[0]?.textContent || '';
+  f.root.today = '2026-12-29'; f.events.tick();
   assert.equal(f.nodes.hint,undefined);
-  assert.deepEqual(links().map(a => a.href),['./exam-plan.html#date-sat-spring','./exam-plan.html#date-academic-register']);
-  assert.match(links()[1].textContent,/1\.–10\. märts 2027/);
+  assert.equal(f.nodes['exam-summary'].textContent,'Järgmine oluline kuupäev');
+  assert.equal(summary(),'20. jaanuar · EIS ja IELTS');
+  assert.deepEqual(ids(),['school-certificate','unisr-register','sat-spring','academic-register']);
+  assert.match(links()[3].textContent,/1\.–10\. märts 2027/);
+  f.root.today = '2027-01-21'; f.events.tick();
+  assert.match(summary(),/5\. veebruar.*San Raffaele.*soovitus/);
+  assert.equal(f.nodes.hint,undefined);
+  f.root.today = '2027-02-06'; f.events.tick();
+  assert.match(summary(),/12\. veebruar.*eelhindamine.*valikuline/);
+  f.root.today = '2027-02-13'; f.events.tick();
+  assert.match(summary(),/19\. veebruar.*SAT.*valikuline/);
+  assert.doesNotMatch(summary(),/päeva|!|jäänud/);
   f.root.today = '2027-03-01'; f.events.tick();
   assert.match(f.nodes.hint.textContent,/Eesti keele riigieksam/);
-  assert.equal(links().length,1);
+  assert.match(summary(),/1\.–10\. märts.*SAIS/);
+  assert.ok(!ids().includes('sat-spring'));
   f.root.today = '2027-03-11'; f.events.tick();
-  assert.equal(links().length,0);
+  assert.ok(!ids().includes('academic-register'));
+  assert.ok(ids().includes('humanitas-register'));
+  f.root.today = '2027-07-10'; f.events.tick();
+  assert.equal(summary(),'');
+  assert.equal(f.nodes['home-exams'].hidden,true);
   assert.deepEqual(f.writes,[]);
+});
+
+test('the same quiet option hides the deadline preview without hiding the date links',()=>{
+  const f=fixture();
+  f.root.today='2027-01-04';f.events.tick();
+  f.choose('exam-visible',false);
+  assert.equal(f.nodes['exam-summary'].textContent,'Eksamikuupäevad');
+  assert.deepEqual(f.nodes['exam-summary'].children,[]);
+  assert.ok(f.nodes['exam-dates'].children[0].children[0].href.includes('school-certificate'));
+  f.root.today='2027-01-24';f.events.pageshow();
+  assert.deepEqual(f.nodes['exam-summary'].children,[]);
+  f.choose('exam-visible',true);
+  assert.match(f.nodes['exam-summary'].children[0].textContent,/soovitus/);
 });

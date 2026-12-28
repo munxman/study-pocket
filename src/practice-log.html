@@ -20,20 +20,9 @@
 <header class="backup-header"><a href="./index.html">Õpitasku</a><a href="./progress.html">Minu töö</a></header>
 <main id="practice-log" class="backup-main">
   <h1>Minu proovid</h1>
-  <p>Pane tulemus soovi korral kirja. Ühendatud brauseris sünkroonivad salvestatud proovitulemused automaatselt kontoga. Ühendamata brauseris jäävad need ainult sellesse brauserisse.</p>
+  <p>Tulemuse lisamine on vabatahtlik. Ühendatud brauseris sünkroonib päevik automaatselt. Muidu jääb see ainult sellesse brauserisse.</p>
   <nav><a href="./index.html">Jätkan õppimist</a><a href="./exam-plan.html">Eksamiplaan</a></nav>
   <p id="storage-warning" role="alert"></p>
-  <details id="restore" hidden>
-    <summary>Taastan proovid failist</summary>
-    <p>Vali oma „Minu proovid” fail. Näed enne lisamist kokkuvõtet. Varasemad proovid jäävad alles.</p>
-    <label for="restore-file">Valin JSON-faili</label>
-    <input id="restore-file" type="file" accept=".json,application/json">
-    <p id="restore-status" role="status"></p>
-    <div id="restore-actions" hidden>
-      <button type="button" class="backup-primary" id="restore-confirm">Lisan oma proovid</button>
-      <button type="button" class="backup-secondary" id="restore-cancel">Loobun</button>
-    </div>
-  </details>
   <section id="saved" class="backup-card" tabindex="-1" hidden></section>
   <form id="entry" autocomplete="off" class="backup-card" hidden>
     <label>Proov<select id="exam"></select></label>
@@ -43,6 +32,7 @@
     </div>
     <p id="format"></p>
     <div id="parts"></div>
+    <button class="backup-secondary" id="both-subjects" type="button" hidden>Näita mõlemat ainet</button>
     <details>
       <summary>Varasem kokkupuude, aeg ja järgmine samm · soovi korral</summary>
       <label>Harjutan edasi<select id="focus"></select></label>
@@ -61,6 +51,17 @@
     <button type="button" class="backup-secondary" id="export">Salvestan proovid eraldi failina</button>
     <p class="backup-muted">Fail sisaldab kõiki siin kuvatud tulemusi. Hoia seda privaatselt. Taastamiseks vali „Taastan proovid failist”.</p>
   </section>
+  <details id="restore" hidden>
+    <summary>Taastan proovid failist</summary>
+    <p>Vali oma „Minu proovid” fail. Näed enne lisamist kokkuvõtet. Varasemad proovid jäävad alles.</p>
+    <label for="restore-file">Valin JSON-faili</label>
+    <input id="restore-file" type="file" accept=".json,application/json">
+    <p id="restore-status" role="status"></p>
+    <div id="restore-actions" hidden>
+      <button type="button" class="backup-primary" id="restore-confirm">Lisan oma proovid</button>
+      <button type="button" class="backup-secondary" id="restore-cancel">Loobun</button>
+    </div>
+  </details>
   <p id="paired-work-status" class="backup-muted"></p>
   <a href="./index.html">Tagasi õppima</a>
 </main>
