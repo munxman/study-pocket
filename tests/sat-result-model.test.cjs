@@ -153,3 +153,12 @@ test('unsupported, empty, mispositioned and untrusted OCR input fails closed',()
  for(const input of [null,{},'text',{text:'Algebra Difficulty level: Easy'},page([]),page([{text:'Algebra',confidence:95,bbox:{x0:0,y0:0,x1:NaN,y1:10}}])])assert.equal(M.analyse(input).status,'insufficient');
  const over=page([...card('Algebra','Easy'),...card('Advanced Math','Medium',2000,120)]);assert.equal(M.analyse(over).status,'insufficient');
 });
+
+test('single-line SAT topic measures work in photos without pairing ambiguous captions',()=>{
+ const first=row('Algebra: Difficulty level: Easy',20,10),last=row('Geometry and Trigonometry: Difficulty level: Hard',20,130);
+ const result=M.analyse(page([first,last]));
+ assert.equal(result.status,'ready');assert.equal(result.topicIds[0],'sat-linear-equation');
+ assert.equal(M.analyse(page([first,row('Difficulty level: Hard',20,40),last])).status,'ambiguous');
+ assert.notEqual(M.analyse(page([{...first,confidence:20},last])).status,'ready');
+ assert.notEqual(M.analyse(page([row('Algebra: 640'),last])).status,'ready');
+});

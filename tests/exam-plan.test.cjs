@@ -101,7 +101,8 @@ test('school actions, family decisions, conditional requests and the official ap
   for(const key of ['satArrangements','stateRegistration','english','uniSrPortal','humanitas','milanIntake','paviaIntake'])assert.ok(html.includes(C.sources[key].url));
   assert.doesNotMatch(E.renderDates(C,'2027-02-06'),/5\. veebruariks|date-school-certificate|date-harno-certificate|date-sat-arrangements/);
   assert.match(E.renderDates(C,'2027-02-06'),/vähemalt viis päeva/);
-  assert.doesNotMatch(E.renderDates(C,'2027-04-10'),/Humanitas|San Raffaele/);
+  assert.doesNotMatch(E.renderDates(C,'2027-04-10'),/date-humanitas-(first|second|register)|date-unisr-(first|register)/);
+  assert.match(E.renderDates(C,'2027-04-10'),/date-humanitas-offer.*date-unisr-interest/);
 });
 
 test('precise Italian deadlines expire in the plan and home on Tallinn time, even across daylight saving',()=>{
@@ -125,4 +126,37 @@ test('calendar deep links open folded entries and fall back to current dates aft
   E.openDate(doc,'#date-school-certificate');
   E.openDate(doc,'#other');
   assert.deepEqual(calls,['date','dates']);
+});
+
+test('application index links to active instructions, follow-ups and a genuinely undated IMAT',()=>{
+  const html=E.renderDates(C,'2027-03-09',Date.parse('2027-03-09T08:00:00Z'));
+  const box=html.split('id="applications"')[1].split('</section>')[0];
+  const visible=box.split('<details')[0];
+  assert.match(visible,/Kandideerimine ja registreerimine.*SAIS-is.*19\. märtsil.*Humanitas.*11\. märts/);
+  assert.match(box,/kood|avaldu[s]|avaldus/i);
+  assert.match(box,/IMAT-i registreerimisaeg on veel kinnitamata/);
+  for(const [,id] of box.matchAll(/href="#(date-[a-z-]+)"/g)) {
+    assert.equal(html.split('id="'+id+'"').length,2,id);
+  }
+  assert.match(html,/20\. aprill – 20\. mai.*olenemata kohast pingereas/);
+  assert.match(html,/tulemus.*6424.*e-kirjaga/);
+  assert.match(html,/15\. juuli 2027.*kaks kalendripäeva/);
+  assert.match(html,/Confirm and Close/);
+  assert.doesNotMatch(html,/<form|<input|type="submit"/);
+  let jumps=0;
+  E.openDate({getElementById:id=>id==='applications'?{closest:()=>null,scrollIntoView:()=>jumps++}:null},'#applications');
+  assert.equal(jumps,1);
+});
+
+test('offer cutoffs expire on both surfaces at the precise Tallinn minute',()=>{
+  const home=require('../src/home-exams.js');
+  const end={'humanitas-offer':'2027-04-28T10:00:00Z','unisr-interest':'2027-05-20T13:00:00Z',
+    'unisr-offer':'2027-07-19T13:00:00Z','tartu-late':'2027-08-19T13:00:00Z'};
+  for(const [id,iso] of Object.entries(end)){
+    const at=Date.parse(iso),day=E.tallinnDay(at);
+    for(const now of [at-1,at]){
+      assert.equal(E.renderDates(C,day,now).includes('date-'+id+'"'),now<at,id);
+      assert.equal(home.notices(C.dates,day,now).some(d=>d.id===id),now<at,id);
+    }
+  }
 });

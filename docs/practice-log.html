@@ -12,6 +12,12 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./study-icon-192.png">
   <script defer src="./practice-log-model.js"></script>
+  <script defer src="./sat-result-model.js"></script>
+  <script defer src="./sat-official-model.js"></script>
+  <script defer src="./sat-screenshot-reader.js"></script>
+  <script defer src="./result-reader-model.js"></script>
+  <script defer src="./result-focus.js"></script>
+  <script defer src="./result-photo.js"></script>
   <script defer src="./practice-log.js"></script>
   <script defer src="./pocket-update.js"></script>
   <script defer src="./backup-client.js"></script>
@@ -26,6 +32,14 @@
   <section id="saved" class="backup-card" tabindex="-1" hidden></section>
   <form id="entry" autocomplete="off" class="backup-card" hidden>
     <label>Proov<select id="exam"></select></label>
+    <section id="photo-import" hidden aria-label="Tulemus pildilt">
+      <input type="file" id="photo-files" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <button id="photo-select" type="button" class="backup-secondary">Lisa foto või ekraanipilt</button>
+      <p class="photo-hint" id="photo-hint"></p>
+      <p class="photo-hint">Pilt jääb sinu seadmesse. Esmakordsel lugemisel on vaja internetti.</p>
+      <p role="status" id="photo-message"></p>
+      <button type="button" id="photo-stop" hidden>Peatan lugemise</button>
+    </section>
     <div class="columns">
       <label>Kuupäev<input id="date" type="date" required></label>
       <label>Maht<select id="scope"></select></label>
@@ -40,6 +54,11 @@
       <label>Kas olid ülesandeid varem näinud?<select id="seen"></select></label>
       <label class="check"><input type="checkbox" id="timed">Tegin ajapiiranguga</label>
     </details>
+      <div id="photo-suggestion" hidden>
+        <p id="photo-why"></p>
+        <label class="check" id="photo-use-label"><input type="checkbox" id="photo-use">Jäta teema selles brauseris meelde</label>
+        <a id="photo-try">Proovin kohe tulemust salvestamata</a>
+      </div>
     <p id="error" role="alert"></p>
     <button class="backup-primary" type="submit">Salvestan tulemuse</button>
     <a id="review" href="./sat-official.html">Valin teema Bluebooki tulemuse pildi järgi</a>

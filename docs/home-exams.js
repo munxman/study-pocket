@@ -1,4 +1,4 @@
-/* A home-only calendar. No grades, study writes, reminders or exam registration. */
+/* In-app reminders only. No grades, study writes, notifications or registration. */
 (function (root, factory) {
   'use strict';
   const api = factory();
@@ -26,19 +26,37 @@
   // The detailed calendar also covers administrative and conditional dates.
   function notices(dates, today, now) {
     return dates.filter(d => d?.homeLabel && d.status === 'confirmed' &&
-      serial(d.date) >= serial(today) && (!d.closesAt || now < Date.parse(d.closesAt)))
+      serial(d.date) >= serial(today) && (!d.closesAt || now == null || now < Date.parse(d.closesAt)))
       .sort((a,b) => (a.startsOn || a.date).localeCompare(b.startsOn || b.date));
   }
   function summaryText(today, rows, hidden) {
     if (hidden) return '';
     const row = rows.find(d => d.status === 'confirmed');
     if (!row || serial(row.startsOn || row.date) - serial(today) > 42) return '';
+    if (row.homeNote && today >= row.remindFrom) return row.homeNote;
     if (row.prepareBy && today <= row.prepareBy) {
-      return shortDate(row.prepareBy) + ' · San Raffaele dokumendid (soovitus)';
+      const prep = shortDate(row.prepareBy) + ' · ' + (row.prepareLabel || row.homeLabel) + ' (soovitus)';
+      return row.startsOn ? prep + ' · ' + row.label.replace(/ \d{4}$/, '') + ' · ' + row.homeLabel : prep;
     }
-    const date = row.startsOn ? row.label.replace(/ \d{4}$/, '') : shortDate(row.date);
+    const date = row.closesAt ? shortDate(row.date) + ' kl ' + row.closesAt.slice(11,16).replace(':','.') :
+      row.startsOn ? row.label.replace(/ \d{4}$/, '') : shortDate(row.date);
     const label = row.homeLabel || row.title;
-    return date + ' · ' + label + (row.kind === 'option' ? ' (valikuline)' : '');
+    return date + ' · ' + label + (row.remindFrom ? ' (kui kandideerisid)' : row.kind === 'option' ? ' (valikuline)' : '');
+  }
+  // A school countdown already has its own place on the study card. Keep
+  // adjacent application actions visible even with the calendar collapsed.
+  function summaryLines(today, rows, hidden) {
+    if (hidden) return [];
+    const due = d => serial(d.date);
+    const start = d => serial(d.prepareBy || d.startsOn || d.date);
+    const actions = rows.filter(d => d.application && d.status === 'confirmed' &&
+      due(d) >= serial(today) && (!d.remindFrom || today >= d.remindFrom) &&
+      (!d.after || !rows.some(other => other.id === d.after)));
+    const near = actions.filter(d => d.remindFrom || start(d) - serial(today) <= 14)
+      .sort((a,b) => due(a) - due(b));
+    if (near.length) return near.map(d => summaryText(today, [d], false)).filter(Boolean);
+    const available = rows.filter(d => !d.remindFrom || today >= d.remindFrom);
+    return [summaryText(today, available, false)].filter(Boolean);
   }
   function calendar(today, dates, focus, confirmedDay, hidden) {
     const current = serial(today);
@@ -103,10 +121,11 @@
         const rows = [...items, ...options.slice(0, 4)].sort((a,b) => (a.startsOn || a.date).localeCompare(b.startsOn || b.date));
         const summary = byId('exam-summary');
         if (summary) {
-          const text = summaryText(today, rows, hidden);
+          const lines = summaryLines(today, rows, hidden);
           summary.replaceChildren();
-          summary.textContent = text ? 'Järgmine oluline kuupäev' : 'Eksamikuupäevad';
-          if (text) {
+          summary.textContent = !lines.length ? 'Eksamikuupäevad' : lines.length > 1 ? 'Lähenevad tähtajad' :
+            rows[0]?.homeNote ? 'Vastuvõtuteated' : 'Järgmine oluline kuupäev';
+          for (const text of lines) {
             const sub = doc.createElement('span');
             sub.className = 'exam-summary-next';
             sub.textContent = text;
@@ -160,5 +179,5 @@
     refresh();
     return {refresh};
   }
-  return {calendar, notices, summaryText, install};
+  return {calendar, notices, summaryText, summaryLines, install};
 });

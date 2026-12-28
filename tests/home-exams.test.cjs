@@ -117,6 +117,8 @@ test('one quiet dated summary with at most four deadline links, no inferred book
   assert.ok(!ids().includes('academic-register'));
   assert.ok(ids().includes('humanitas-register'));
   f.root.today = '2027-07-10'; f.events.tick();
+  assert.match(summary(),/15\. juuli.*SAIS-is/);
+  f.root.today = '2027-08-20'; f.events.tick();
   assert.equal(summary(),'');
   assert.equal(f.nodes['home-exams'].hidden,true);
   assert.deepEqual(f.writes,[]);
@@ -133,4 +135,47 @@ test('the same quiet option hides the deadline preview without hiding the date l
   assert.deepEqual(f.nodes['exam-summary'].children,[]);
   f.choose('exam-visible',true);
   assert.match(f.nodes['exam-summary'].children[0].textContent,/soovitus/);
+});
+
+test('overlapping applications are visible together even when collapsed, and hiding respects both',()=>{
+  const f=fixture();
+  const hints=day=>{
+    f.root.today=day;
+    f.events.pageshow();
+    return f.nodes['exam-summary'].children.map(child=>child.textContent);
+  };
+  const feb=hints('2027-02-05');
+  assert.match(feb[0],/5\. veebruar.*San Raffaele.*soovitus/);
+  assert.match(feb[1],/19\. veebruar.*SAT/);
+  assert.match(hints('2027-02-07')[0],/12\. veebruar kl 13\.00.*eelhindamine/);
+  const march=hints('2027-03-09');
+  assert.equal(march.length,2);
+  assert.match(march[0],/1\.–10\. märts.*SAIS/);
+  assert.match(march[1],/11\. märts kl 13\.00.*Humanitas/);
+  assert.match(f.nodes.hint.textContent,/Eesti keele riigieksam/);
+  assert.ok(!f.nodes['home-exams'].open);
+  assert.deepEqual(f.writes,[]);
+  f.choose('exam-visible',false);
+  assert.deepEqual(hints('2027-03-09'),[]);
+  assert.equal(f.nodes.hint,undefined);
+  assert.ok(f.nodes['exam-dates'].children.some(li=>li.children[0].href?.includes('humanitas-register')));
+});
+
+test('enrolment, dispatch and later offer reminders remain conditional and separate from an exam countdown',()=>{
+  const f=fixture();
+  const text=day=>{
+    f.root.today=day;
+    f.events.pageshow();
+    return f.nodes['exam-summary'].children.map(child=>child.textContent).join(' ');
+  };
+  assert.match(text('2027-04-20'),/28\. aprill kl 13\.00.*Humanitas.*kui kandideerisid.*20\. mai kl 16\.00.*San Raffaele/);
+  assert.match(text('2027-05-17'),/20\. mai.*San Raffaele.*21\. mai.*SAT/);
+  assert.match(text('2027-06-05'),/SAT-i tulemuse tellimine.*soovitus.*14\.–28\. juuni.*SAIS/);
+  assert.match(text('2027-06-24'),/14\.–28\. juuni.*SAIS/);
+  assert.match(text('2027-07-14'),/15\. juuli.*SAIS.*19\. juuli kl 16\.00.*San Raffaele/);
+  assert.match(text('2027-07-16'),/San Raffaele.*kaks kalendripäeva/);
+  assert.match(text('2027-07-30'),/Kui ootad TÜ pakkumist/);
+  assert.doesNotMatch(text('2027-07-30'),/19\. august|IMAT|jäänud/);
+  assert.equal(f.nodes.hint,undefined);
+  assert.deepEqual(f.writes,[]);
 });

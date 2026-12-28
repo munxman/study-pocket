@@ -54,7 +54,7 @@
     catch { return ''; }
   }
   function openDate(doc, hash) {
-    if (!/^#date-[a-z0-9-]+$/.test(hash)) return;
+    if (hash !== '#applications' && !/^#date-[a-z0-9-]+$/.test(hash)) return;
     const item = doc.getElementById(hash.slice(1));
     const more = item?.closest('details');
     if (more) more.open = true;
@@ -71,6 +71,29 @@
     return content.dates.filter(d => d.status === 'confirmed' && d.date >= today &&
       (!d.closesAt || now == null || now < Date.parse(d.closesAt)));
   }
+  function renderApplications(published, waiting, today) {
+    const actions = published.filter(d => d.application).sort((a,b) => a.date.localeCompare(b.date));
+    const pending = waiting.filter(d => d.application);
+    if (!actions.length && !pending.length) return '';
+    // Date links lead to the full instructions and their sources below.
+    const active = d => (!d.remindFrom || today >= d.remindFrom) &&
+      (!d.after || !actions.some(other => other.id === d.after)) &&
+      (d.remindFrom || Date.parse(d.prepareBy || d.startsOn || d.date) - Date.parse(today) <= 21 * 86400000);
+    let near = actions.filter(active);
+    if (!near.length) near = actions.filter(d => !d.remindFrom || today >= d.remindFrom).slice(0,1);
+    const later = actions.filter(d => !near.includes(d));
+    const link = d => '<a href="#date-' + escape(d.id) + '">' + escape(d.homeLabel || d.title) + '</a>';
+    const row = d => '<li>' + link(d) + ' ' + badge(d.family ? 'family' : d.kind) +
+      '<strong>' + escape(d.label) + '</strong>' +
+      (d.prepareBy && today <= d.prepareBy ? '<p class="exam-prep">' + escape(d.preparation) + '</p>' : '') +
+      '<p>' + escape(d.application) + '</p></li>';
+    return '<section id="applications" aria-labelledby="applications-heading"><h3 id="applications-heading">Kandideerimine ja registreerimine</h3>' +
+      '<p class="backup-muted">Vali tähtaeg, et näha juhiseid ja allikat. Tasulised valikud arutage kodus läbi. Äpp ei registreeri sind eksamitele.</p>' +
+      (near.length ? '<ul>' + near.map(row).join('') + '</ul>' : '') +
+      (later.length ? '<details class="exam-applications-later"><summary>Muud kandideerimise tähtajad</summary><ul>' + later.map(row).join('') + '</ul></details>' : '') +
+      pending.map(d => '<p class="exam-undated">' + link(d) + ' · ' + escape(d.application) + '</p>').join('') +
+      '</section>';
+  }
   function renderDates(content, today, now) {
     var published = publishedDates(content, today, now);
     var visible = 2;
@@ -80,7 +103,8 @@
     var waiting = content.dates.filter(d => d.status === 'awaiting');
     var list = rows => '<ul class="exam-plan-dates">' + rows.map(d => renderDate(content, d, today)).join('') + '</ul>';
     return '<section class="backup-card" id="exam-dates"><h2>Eksamid ja tähtajad</h2>' +
-      (published.length ? '<p class="backup-muted">Arutage tasulised valikud kodus läbi. Äpp ei registreeri sind eksamitele.</p>' + list(published.slice(0, visible)) : '') +
+      renderApplications(published, waiting, today) +
+      (published.length ? '<h3>Järgmised sündmused</h3>' + list(published.slice(0, visible)) : '') +
       reminder +
       (published.length > visible ? '<details><summary>Järgmised kuupäevad</summary>' + list(published.slice(visible)) + '</details>' : '') +
       (waiting.length ? '<details class="exam-pending"><summary>Millist 2027. aasta infot veel ootame?</summary>' + list(waiting) + '</details>' : '') +
@@ -91,7 +115,7 @@
     if (!sat) return '';
     var rules = sat.tartuRules, format = sat.format;
     var conversions = rules.conversions.map(function (row) { return '<tr><td>' + escape(row.sat) + '</td><td>' + escape(row.academic) + '</td></tr>'; }).join('');
-    var dates = sat.possibleDates.filter(row => row.date >= today).map(function (row) { return '<li><strong>' + escape(row.label) + '</strong> · ' + (row.registration < today ? 'tavaregistreerimine lõppenud' : 'tavaregistreerimise lõpp ' + escape(row.registrationLabel)) + ' · tulemused ' + escape(row.resultLabel) + '</li>'; }).join('');
+    var dates = sat.possibleDates.filter(row => row.date >= today).map(function (row) { return '<li><strong>' + escape(row.label) + '</strong> · ' + (row.registration < today ? 'tavaregistreerimine lõppenud' : 'tavaregistreerimise lõpp ' + escape(row.registrationLabel)) + (row.late && row.late >= today ? ' · hiline registreerimine lisatasuga kuni ' + escape(row.lateLabel) : '') + ' · tulemused ' + escape(row.resultLabel) + '</li>'; }).join('');
     return '<section class="backup-card" id="sat-route"><h2>' + escape(sat.title) + '</h2><p>' + escape(sat.intro) + '</p>' +
       '<a class="backup-primary" href="' + safeHref(sat.href) + '">' + escape(sat.action) + '</a>' +
       '<details><summary>Kuidas alustada ja mida tulemus näitab?</summary><ol>' + sat.steps.map(function (step) { return '<li>' + escape(step) + '</li>'; }).join('') + '</ol><p>' + escape(sat.practiceNote) + '</p>' + source(content, 'academicSample') + source(content, 'bluebook') + '</details>' +
@@ -123,7 +147,7 @@
     return '<p class="exam-plan-eyebrow">Meditsiiniõpe ' + escape(content.intakeYear) + '</p><h1>Itaalia sihiks.<br>Tartu võimalus avatuks.</h1>' +
       '<p>Ühised alusteadmised aitavad mõlemal teel. Siin on järgmised rõhuasetused ja ametlikest allikatest kontrollitud tähtajad.</p>' +
       '<section class="backup-card"><h2>Praegune fookus</h2><ul>' + focus.map(function (s) { return '<li>' + escape(s) + '</li>'; }).join('') + '</ul>' + step + '</section>' +
-      renderSat(content, today) + renderDates(content, today, now) + renderOfficial(resources) +
+      renderDates(content, today, now) + renderSat(content, today) + renderOfficial(resources) +
       '<section class="backup-card"><h2>' + escape(italy.title) + '</h2><p>' + escape(italy.intro) + '</p><details><summary>IMAT-i formaat ja ainevalik</summary>' + badge(italy.status) + '<p>' + escape(italy.questions) + ' küsimust · ' + escape(italy.minutes) + ' minutit · kuni ' + escape(italy.maximum) + ' punkti.</p><p>' + fields + '.</p><p>Õige +1,5 · vale −0,4 · vastamata 0.</p><p>' + escape(italy.note) + '</p>' + source(content, italy.sourceId) + '</details></section>' +
       '<section class="backup-card"><h2>' + escape(tartu.title) + '</h2><p>Harjuta ka eesti keeles. Kui alustad Tartus ja kandideerid hiljem Itaaliasse, planeeri uut sisseastumist. Varasemate õpingute arvestamise otsustab ülikool eraldi.</p><details><summary>Millest Tartu tulemus koosneb?</summary>' + badge(tartu.status) + '<table><caption>Tartu arstiteaduse ' + escape(tartu.applicableYear) + '. aasta konkursipunktide osakaalud</caption><thead><tr><th scope="col">Tulemus</th><th scope="col">Osakaal</th></tr></thead><tbody>' + weights + '</tbody></table><p>' + escape(tartu.note) + '</p>' + source(content, tartu.sourceId) + '</details></section>' +
       '<section class="backup-card"><h2>Mida selles õppepakis harjutada saab?</h2><p>See on alusteadmiste ja valitud seoste õpe, mitte kogu eksamite ainekava. Teemade arv ei näita sinu läbimist ega oskust.</p><details><summary>Vaata aineid ja järgmisi lünki</summary><ul class="exam-plan-coverage">' + content.coverage.map(function (c) { return '<li><h3><a href="' + safeHref(c.href) + '">' + escape(c.title) + '</a> · ' + escape(c.topics) + ' teemat</h3><p>' + escape(c.scope) + '</p><p class="backup-muted">' + escape(c.gap) + '</p></li>'; }).join('') + '</ul><p>' + escape(content.later) + '</p></details></section>' +

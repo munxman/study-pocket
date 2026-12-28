@@ -68,3 +68,8 @@
 #baseline-content .baseline-controls button {font-size:.875rem; font-weight:500; text-decoration:underline; text-align:left}
 #baseline-content .backup-muted:empty {display:none}
 .pocket-home .home-library:not([open]) #baseline-library {display:none}
+
+#exam-summary .exam-summary-next {overflow-wrap:anywhere;line-height:1.42;text-wrap:pretty}
+#exam-summary .exam-summary-next + .exam-summary-next {margin-top:.32rem}
+#home-exams #exam-dates li:has(a) {padding:0}
+#home-exams #exam-dates li a {display:flex;align-items:center;min-height:44px;color:#175448;padding-block:6px;box-sizing:border-box;line-height:1.4;text-underline-offset:.16em}

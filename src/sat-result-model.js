@@ -79,6 +79,13 @@
     const rows=page.lines.flatMap(splitLine).filter(l => l.bbox.x1 <= page.width+1 && l.bbox.y1 <= page.height+1);
     const anchors=[], measures=[];
     for (const row of rows) {
+      // Some crops put a domain and its labelled measure on a single line.
+      // Accept that exact pair only. A second possible measure is ambiguous.
+      const inline=row.text.trim().match(/^(.{1,100}?)\s*[:|]?\s+((?:difficulty level|performance)\b.{1,55})$/i);
+      if(inline){
+        const domain=labels.find(d=>norm(inline[1])===d.normalized),value=measure(inline[2]);
+        if(domain&&value){anchors.push({...row,domain,inline:value});continue;}
+      }
       // The current score-report layout appends the exam weight on the same
       // line as its domain. Remove only that explicit parenthesised metadata.
       const clean=norm(row.text.replace(/\s*\(\s*\d{1,2}%\s+of\s+test\s+section[^)]*\)\s*$/i,'')), found=labels.filter(d => clean === d.normalized);
@@ -94,6 +101,7 @@
       const sameColumn = row => Math.abs(row.bbox.x0-anchor.bbox.x0) <= tolerance;
       const next=anchors.filter(a => a !== anchor && sameColumn(a) && a.bbox.y0 > anchor.bbox.y0).sort((a,b) => a.bbox.y0-b.bbox.y0)[0];
       const candidates=measures.filter(m => sameColumn(m) && m.bbox.y0 >= anchor.bbox.y1-1 && m.bbox.y0-anchor.bbox.y1 <= maxGap && (!next || m.bbox.y0 < next.bbox.y0));
+      if(anchor.inline)candidates.push(anchor.inline);
       if (candidates.length > 1) return {domains:[],ambiguous:true};
       if (!candidates.length) continue;
       const match=candidates[0];if(used.has(match))return {domains:[],ambiguous:true};used.add(match);

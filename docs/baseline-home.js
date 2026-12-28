@@ -89,7 +89,7 @@
     after.open=review;
     after.append(make('summary','Pärast proovi · vaatan tulemust'));
     if (sat) {
-      after.append(make('p','Leia My Practice’is üks keeruline teema. Võid lisada teemade pildi või valida ise.'),
+      after.append(make('p','Lisa soovi korral osaskoorid ja My Practice’i „Knowledge and Skills” samast proovist. Sobib ka mitu pilti.'),
         link('Ava My Practice','https://mypractice.collegeboard.org/dashboard'),
         link('Valin harjutuse tulemuse järgi','./sat-official.html#sat-upload-title'));
     } else {
@@ -97,7 +97,7 @@
         muted('Otsi ülesannet teksti järgi. Kõiki lahendusi ei pruugi olla. Kui tulemus pole teada, jäta see lisamata.'));
     }
     if (!logged) after.append(muted('Märgi, kas lahendasid ajaga ja kas olid ülesandeid varem näinud. Ka tuttav proov sobib harjutamiseks.'));
-    if (!logged) after.append(link(sat?'Lisan mõlema osa punktid':'Lisan kontrollitud vastuste arvu',
+    if (!logged) after.append(link('Lisan tulemuse pildilt või ise',
       info.log||'./practice-log.html?exam=science&baseline='+id,true));
     else after.append(link('Minu proovitulemused','./practice-log.html#history'));
     after.append(link('Proovin üht lühikest ülesannet',sat?'./sat.html':'./quant.html?subject='+id+'&from=plan'));

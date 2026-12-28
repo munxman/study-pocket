@@ -24,6 +24,7 @@
 #practice-log #history{margin-top:22px}
 #practice-log :focus-visible{outline:3px solid #9a5c00;outline-offset:3px}
 #practice-log #records details{border-bottom:1px solid #ccded6}
+@media(max-width:540px){#practice-log .columns:not(#parts){grid-template-columns:minmax(0,1fr)}}
 @media(max-width:360px){#practice-log .columns{grid-template-columns:minmax(0,1fr)}}
 #practice-log #restore{border-block:1px solid #ccded6}
 #practice-log #restore[open]{padding-bottom:10px}
@@ -31,3 +32,13 @@
 #practice-log #restore-cancel{width:100%;margin:8px 0 0;min-height:44px}
 #practice-log #restore-file{overflow:hidden;text-overflow:ellipsis}
 #practice-log #restore-file::file-selector-button{font:inherit;background:#e8f4ec;color:#12574a;border:0;border-radius:6px;min-height:44px}
+#practice-log #photo-import{background:#edf5ef;border-radius:14px;padding:12px;margin:2px 0 14px}
+#practice-log #photo-select,#practice-log #photo-stop{font:600 1rem system-ui;min-height:46px;color:#0c5348;border-radius:10px;border:1px solid #498676;background:white;width:100%;padding:8px 10px}
+#practice-log #photo-select::before{content:'＋';margin-right:.3em}
+#practice-log .photo-hint{font-size:.92rem;color:#35564e;margin:6px 0 0}
+#practice-log #photo-message,#practice-log #photo-why{font-weight:550;white-space:pre-line}
+#practice-log #photo-suggestion{background:#edf5ef;border-radius:12px;padding:4px 12px 8px;margin:10px 0}
+#practice-log #photo-import #photo-suggestion{padding:0;border-top:1px solid #b3cfc5;border-radius:0}
+#practice-log #photo-use{flex:none}
+#practice-log #photo-try{font-weight:650}
+#practice-log #parts input[data-photo]{background-color:#edf8ef;border-color:#197560}

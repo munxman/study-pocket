@@ -20,11 +20,11 @@
     l.append(input);return l;
   };
   const draft=new Map();
-  let active,initial=guided,showBoth=false;
+  let photo,active,initial=guided,showBoth=false;
   function showFields(){
     const area=el('parts'),focus=el('focus');
     if(active)draft.set(active,{inputs:Array.from(area.querySelectorAll('input'),i=>[i.id,i.value]),focus:focus.value,gap:el('gap').value,seen:el('seen').value,scope:el('scope').value,timed:el('timed').checked,date:el('date').value});
-    active=exam.value;
+    photo?.reset();active=exam.value;
     el('scope').replaceChildren(...options(M.scopes(active)));
     const sat=active==='sat',parts=M.exams[active].parts;
     el('review').hidden=!sat;
@@ -99,7 +99,7 @@
     restore.hidden=true;clearPreview();
     history.hidden=saved.hidden=form.hidden=true;el('records').replaceChildren();saved.replaceChildren();form.reset();
     warning.textContent='Päevik pole selles brauseris praegu kättesaadav. Varasemad kirjed jäävad alles. Võid õppimist jätkata.';
-    book=null;draft.clear();
+    book=null;draft.clear();photo?.reset();
   }
   function list(){
     if(!book)return;
@@ -126,12 +126,18 @@
     catch(err){error.textContent=err.message;return;}
     try{book.save(item,crypto.randomUUID());changed();}
     catch{error.textContent='Proovi ei saanud salvestada. Sinu sisestus on siin alles ja saad ikka edasi õppida.';return;}
+    const target=photo?.confirm();
     draft.delete(active);active=null;showBoth=true;showFields();form.hidden=true;
     const add=tag('button','Lisan veel ühe proovi');add.className='backup-secondary';add.type='button';
     add.addEventListener('click',()=>{form.hidden=false;saved.hidden=true;exam.focus();});
     saved.replaceChildren(tag('h2','Proov salvestatud'));report(saved,item);
-    if(item.exam==='sat'&&item.focus)saved.append(tag('br',''),link('Valin teema tulemuse pildi järgi','./sat-official.html'));
-    if(item.exam==='science'||item.exam==='sat'){
+    if(target){
+      const a=link('Proovin · '+target.label,target.href);a.className='backup-primary';
+      if(target.external){a.target='_blank';a.rel='noopener noreferrer';}
+      saved.insertBefore(a,saved.querySelector('a'));
+    }
+    if(!target&&item.exam==='sat'&&item.focus)saved.append(tag('br',''),link('Valin teema tulemuse pildi järgi','./sat-official.html'));
+    if(!target&&(item.exam==='science'||item.exam==='sat')){
       saved.append(tag('p','Tulemus on sinu enda märgitud. Vali üks keeruline koht ja proovi seda enne selgituse vaatamist uuesti.'),link('Tagasi õppima','./index.html'));
     }
     saved.append(tag('br',''),add);saved.hidden=false;saved.focus();list();
@@ -198,6 +204,10 @@
   });
   try{book=M.open(window.localStorage);showFields();form.hidden=false;restore.hidden=false;list();}
   catch{stop();}
+  try{
+    if(book)photo=window.ResultPhoto?.install({guard,book,showScope,
+      subject:()=>active==='science'&&!el('both-subjects').hidden?pick:''});
+  }catch{el('photo-import').hidden=true;}
   window.addEventListener('paired-work-received',list);
   window.addEventListener('storage',e=>{if(e.key===M.connection||e.key===null||e.key.startsWith('opitasku-practice-log:'))list();});
   window.addEventListener('pageshow',list);
