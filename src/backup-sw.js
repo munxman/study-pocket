@@ -33,6 +33,7 @@ async function status(){const cache=await caches.open(CACHE);let audio=0;for(con
 let download=null;
 self.addEventListener('message',event=>{
  const reply=value=>event.ports?.[0]?.postMessage(value);
+ if(event.data?.type==='study-reminder-version')reply({version:1});
  if(event.data?.type==='status')event.waitUntil(status().then(reply));
  if(event.data?.type==='activate'){self.skipWaiting();reply({ok:true});}
  // Automatic entry has stricter rules than an explicit in-study update.
@@ -49,4 +50,37 @@ self.addEventListener('fetch',event=>{
  let path=u.pathname.slice(new URL(base).pathname.length);if(!path)path='index.html';const a=PACK.find(a=>a.path===path);if(!a)return;
  event.respondWith((async()=>{const cache=await caches.open(CACHE),hit=await cache.match(absolute(path));if(hit){if(event.request.headers.has('range')&&a.group==='audio'){const bytes=await hit.arrayBuffer(),r=range(event.request.headers.get('range'),bytes.byteLength);if(!r)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.byteLength}});return new Response(bytes.slice(r.start,r.end+1),{status:206,headers:{'Content-Type':hit.headers.get('Content-Type')||'audio/mp4','Content-Length':String(r.end-r.start+1),'Content-Range':`bytes ${r.start}-${r.end}/${bytes.byteLength}`,'Accept-Ranges':'bytes'}});}return hit;}
  try{if(a.group==='ocr'){const response=await verified(a);try{await cache.put(absolute(path),response.clone());}catch{/* Full storage must not block online reading. */}return response;}return await fetch(event.request);}catch{return new Response('This item has not been downloaded. Open the backup online and download the offline pack.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});}})());
+});
+
+// A push may select a phrase, never supply lock-screen text, a URL or a learner ID.
+self.addEventListener('push',event=>{
+ const lines=[
+  'Kas proovime üht SAT-i ülesannet?',
+  'Üks väike samm Itaalia poole? SAT-i harjutus on valmis.',
+  'Üks SAT-i küsimus. Edasi otsustad ise.'
+ ];
+ let variant=0;
+ try{
+  const v=event.data?.json()?.variant;
+  if(Number.isInteger(v)&&v>=0&&v<lines.length)variant=v;
+ }catch{/* Every push needs a visible, safe fallback. */}
+ event.waitUntil(self.registration.showNotification('Õpitasku',{
+  body:lines[variant],lang:'et',tag:'study-reminder',silent:true,
+  icon:absolute('study-icon-192.png')
+ }));
+});
+self.addEventListener('notificationclick',event=>{
+ if(event.notification.tag!=='study-reminder')return;
+ event.notification.close();
+ event.waitUntil((async()=>{
+  // The normal SAT entry resumes a draft or chooses one short task. Never
+  // navigate another study window away from a running timer or a draft.
+  const target=absolute('sat.html');
+  const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const page of pages){
+   if(page.url.split(/[?#]/,1)[0]!==target)continue;
+   try{return await page.focus();}catch{/* The tab may have closed meanwhile. */}
+  }
+  return self.clients.openWindow(target);
+ })());
 });

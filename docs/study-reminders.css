@@ -1,0 +1,24 @@
+#reminder-invite,#study-reminder {
+  font: normal 1rem/1.5 system-ui,sans-serif;
+  color:#214d42;
+  overflow-wrap:anywhere;
+}
+#reminder-invite[hidden],#study-reminder[hidden] {display:none}
+#reminder-invite {display:flex;align-items:center;gap:6px;border-bottom:1px solid #d6e1d8}
+#reminder-invite button,#study-reminder summary {
+  font:inherit;font-weight:600;cursor:pointer;min-height:44px;box-sizing:border-box;
+  background:none;color:#185548;border:none;padding:.68rem 0;text-align:left;
+}
+#reminder-invite button:first-child {flex:1}
+#reminder-invite button:last-child {width:44px;color:#496960;text-align:center;font-size:1.28rem}
+#study-reminder {margin:.75rem 0;border-radius:16px;background:#edf5ef;padding:0 1rem;scroll-margin-block:1rem}
+#study-reminder[open] {padding-bottom:.9rem}
+#study-reminder p {margin:0 0 .7rem}
+#study-reminder .reminder-actions {display:flex;flex-wrap:wrap;gap:.45rem}
+#study-reminder button {
+  min-height:44px;padding:.55rem .85rem;max-width:100%;
+  border-radius:12px;border:1px solid #92b1a6;background:white;color:#185548;
+  cursor:pointer;font:inherit;font-weight:600;white-space:normal;
+}
+#study-reminder button[data-choice="enable"] {background:#0b5044;color:#fff;border-color:#0b5044}
+#study-reminder :focus-visible,#reminder-invite :focus-visible {outline:3px solid #a34a10;outline-offset:3px}
